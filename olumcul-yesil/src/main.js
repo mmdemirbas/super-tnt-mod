@@ -1,0 +1,146 @@
+// Olumcul Yesil — yesil bir bloga DEGEN oyuncu olur, esyalari silinir.
+//
+// Kural tek cumle: oyuncunun govde kutusu yesil bir blogun kutusuna degiyorsa
+// olur. Uzaktan kazmak, kazilan blogu yerden almak, yesil bir blogu elde ya da
+// envanterde tasimak degmek DEGILDIR; bunlar icin ayrica kod yok, kural zaten
+// yalniz dunyadaki bloklara bakiyor.
+//
+// Betik API'si @minecraft/server 2.3.0: bataklik suyunu ayirt etmek icin
+// dimension.getBiome gerekir, o da 2.3.0'da geldi.
+import { world, system, GameMode, EquipmentSlot } from "@minecraft/server";
+
+// blok kimligi -> sekil. build.py doldurur (liste orada, tek yerde).
+const YESIL = __YESIL__;
+
+// Sekil: blogun hucre icinde kapladigi kutu.
+//   ic  — yatayda kenarlardan iceri cekilme
+//   boy — yukseklik
+//   pay — "degme" payi. Kati bloklarda oyuncu blogun ICINE giremez, ustunde
+//         durur ya da yanina yaslanir; kutular yalniz yuzey yuzeye gelir. Pay
+//         bu temasi yakalar. Icinden yurunen bitkilerde ve suda pay 0: gercek
+//         ic ice gecme aranir, yoksa yanindan gecen de olurdu.
+const SEKIL = {
+  dolu:  { ic: 0,   boy: 1,   pay: 0.02 },
+  yassi: { ic: 0,   boy: 0.1, pay: 0.02 },
+  bitki: { ic: 0.1, boy: 1,   pay: 0 },
+  su:    { ic: 0,   boy: 0.9, pay: 0 },
+};
+const SU = new Set(["minecraft:water", "minecraft:flowing_water"]);
+const EN_BUYUK_PAY = 0.02;
+const YARI_EN = 0.3;                 // oyuncu 0.6 blok genisliginde
+const KORUMA = 200;                  // dogunca 10 saniye (20 tick = 1 sn)
+const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
+              EquipmentSlot.Feet, EquipmentSlot.Offhand];
+
+// oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod }
+const durum = new Map();
+
+function oyuncuBoyu(p) {
+  if (p.isSleeping) return 0.2;
+  if (p.isSwimming || p.isGliding) return 0.6;
+  if (p.isSneaking) return 1.5;
+  return 1.8;
+}
+
+function bataklikMi(dim, yer) {
+  // Bedrock'ta kimlikler: swampland, swampland_mutated, mangrove_swamp.
+  return dim.getBiome(yer).id.includes("swamp");
+}
+
+// Oyuncunun degdigi ilk yesil blok; yoksa undefined.
+function degdigiYesil(p) {
+  const dim = p.dimension;
+  const { x, y, z } = p.location;
+  const ust = y + oyuncuBoyu(p);
+  const sinir = dim.heightRange;
+  const y0 = Math.max(Math.floor(y - EN_BUYUK_PAY), sinir.min);
+  const y1 = Math.min(Math.floor(ust + EN_BUYUK_PAY), sinir.max - 1);
+  for (let bx = Math.floor(x - YARI_EN - EN_BUYUK_PAY); bx <= Math.floor(x + YARI_EN + EN_BUYUK_PAY); bx++) {
+    for (let bz = Math.floor(z - YARI_EN - EN_BUYUK_PAY); bz <= Math.floor(z + YARI_EN + EN_BUYUK_PAY); bz++) {
+      for (let by = y0; by <= y1; by++) {
+        const yer = { x: bx, y: by, z: bz };
+        const blok = dim.getBlock(yer);
+        if (!blok) continue;                       // yuklenmemis chunk
+        let ad = YESIL[blok.typeId];
+        if (!ad && SU.has(blok.typeId)) ad = "su";
+        if (!ad) continue;
+        const s = SEKIL[ad];
+        const degiyor =
+          x - YARI_EN < bx + 1 - s.ic + s.pay && x + YARI_EN > bx + s.ic - s.pay &&
+          z - YARI_EN < bz + 1 - s.ic + s.pay && z + YARI_EN > bz + s.ic - s.pay &&
+          y < by + s.boy + s.pay && ust > by - s.pay;
+        if (!degiyor) continue;
+        if (ad === "su" && !bataklikMi(dim, yer)) continue;
+        return blok;
+      }
+    }
+  }
+  return undefined;
+}
+
+function esyalariSil(p) {
+  p.getComponent("minecraft:inventory").container.clearAll();
+  const kusam = p.getComponent("minecraft:equippable");
+  for (const yuva of ZIRH) kusam.setEquipment(yuva, undefined);
+  p.getComponent("minecraft:cursor_inventory").clear();
+}
+
+function oldur(p, blok, d, simdi) {
+  // Once sil, sonra oldur: olurken yere tek esya dusmemeli.
+  esyalariSil(p);
+  const neye = SU.has(blok.typeId) ? { text: "bataklık suyu" } : { translate: blok.localizationKey };
+  world.sendMessage({ rawtext: [
+    { text: "§2☠ §f" + p.name + " §7yeşile dokundu (§a" }, neye, { text: "§7). Eşyaları silindi." },
+  ] });
+  if (p.kill()) d.oldu = true;
+  else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
+}
+
+function denetle(p, simdi) {
+  const mod = p.getGameMode();
+  let d = durum.get(p.id);
+  // Ilk gorus (dunya acildi, betik yeniden yuklendi) ya da yaraticidan
+  // hayatta kalmaya gecis: dogmus gibi koruma ver.
+  if (!d || d.mod !== mod) {
+    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod };
+    durum.set(p.id, d);
+  }
+  if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;
+  if (d.oldu) return;
+  const kalan = d.koruma - simdi;
+  if (kalan <= 0) {
+    const blok = degdigiYesil(p);
+    if (blok) oldur(p, blok, d, simdi);
+    return;
+  }
+  if (kalan % 10 === 0) {
+    const sn = Math.ceil(kalan / 20);
+    p.onScreenDisplay.setActionBar(degdigiYesil(p)
+      ? "§c☠ Yeşile değiyorsun! §f" + sn + " sn içinde uzaklaş"
+      : "§aKoruma: §f" + sn + " sn");
+  }
+}
+
+world.afterEvents.playerSpawn.subscribe((ev) => {
+  const eski = durum.get(ev.player.id);
+  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined });
+});
+
+world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });
+
+let sonUyari = -KORUMA;
+system.runInterval(() => {
+  const simdi = system.currentTick;
+  for (const p of world.getAllPlayers()) {
+    try {
+      denetle(p, simdi);
+    } catch (e) {
+      // Tek oyuncudaki hata digerlerinin denetimini durdurmasin; gunluge en
+      // cok 10 saniyede bir dusur.
+      if (simdi - sonUyari >= KORUMA) {
+        sonUyari = simdi;
+        console.warn("[olumcul-yesil] " + (e && e.stack ? e.stack : e));
+      }
+    }
+  }
+}, 1);

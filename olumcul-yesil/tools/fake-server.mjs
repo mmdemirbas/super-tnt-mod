@@ -1,0 +1,110 @@
+// @minecraft/server 2.3.0'in bu paketin kullandigi kadarinin taklidi.
+//
+// Yalniz gercek API'de VAR olan uyeler burada: betik olmayan bir seyi cagirirsa
+// sim "is not a function" ile duser — Minecraft'ta ise butun betik sessizce
+// olurdu. Yeni bir API yuzeyi kullanilirsa once gercek imzasina bak
+// (npm: @minecraft/server@2.3.0, index.d.ts), sonra buraya ekle.
+
+export const GameMode = { Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator" };
+export const EquipmentSlot = { Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet", Offhand: "Offhand", Mainhand: "Mainhand" };
+
+const anahtar = (x, y, z) => `${x},${y},${z}`;
+
+class Dimension {
+  heightRange = { min: -64, max: 320 };
+  bloklar = new Map();
+  yuklenmemis = new Set();
+  biyom = () => "minecraft:plains";
+  getBlock({ x, y, z }) {
+    if (y < this.heightRange.min || y >= this.heightRange.max) throw new Error("LocationOutOfWorldBoundariesError");
+    if (this.yuklenmemis.has(anahtar(x, y, z))) return undefined;
+    const typeId = this.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air";
+    return { typeId, localizationKey: "tile." + typeId.split(":")[1] + ".name", location: { x, y, z } };
+  }
+  getBiome(yer) { return { id: this.biyom(yer) }; }
+}
+
+class Player {
+  isSleeping = false; isSwimming = false; isGliding = false; isSneaking = false;
+  mod = GameMode.Survival;
+  olu = false;
+  olumAninda = null;               // kill() cagrildiginda uzerinde ne vardi
+  eylemCubugu = [];
+  constructor(id, dimension, location) {
+    this.id = id; this.name = id; this.dimension = dimension; this.location = location;
+    this.envanter = ["minecraft:oak_leaves", "minecraft:diamond_sword"];
+    this.kusam = { Head: "minecraft:iron_helmet", Offhand: "minecraft:shield" };
+    this.imlec = "minecraft:apple";
+    const p = this;
+    this.onScreenDisplay = { setActionBar(metin) { p.eylemCubugu.push(metin); } };
+  }
+  esyaSayisi() { return this.envanter.length + Object.keys(this.kusam).length + (this.imlec ? 1 : 0); }
+  getGameMode() { return this.mod; }
+  getComponent(ad) {
+    const p = this;
+    if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
+    if (ad === "minecraft:equippable") return { setEquipment(yuva, esya) {
+      if (!(yuva in EquipmentSlot)) throw new Error("gecersiz yuva: " + yuva);
+      if (esya === undefined) delete p.kusam[yuva]; else p.kusam[yuva] = esya;
+      return true;
+    } };
+    if (ad === "minecraft:cursor_inventory") return { clear() { p.imlec = null; } };
+    return undefined;
+  }
+  kill() {
+    if (this.olu) return false;
+    this.olu = true;
+    this.olumAninda = this.esyaSayisi();
+    return true;
+  }
+}
+
+function sinyal() {
+  const dinleyenler = [];
+  return { subscribe(f) { dinleyenler.push(f); return f; }, yay(ev) { for (const f of dinleyenler) f(ev); } };
+}
+
+const araliklar = [];
+export const system = {
+  currentTick: 0,
+  runInterval(f, n = 1) { araliklar.push({ f, n }); return araliklar.length; },
+};
+
+const oyuncular = [];
+const mesajlar = [];
+export const world = {
+  afterEvents: { playerSpawn: sinyal(), playerLeave: sinyal() },
+  getAllPlayers() { return [...oyuncular]; },
+  sendMessage(m) { mesajlar.push(m); },
+};
+
+let sayac = 0;
+export const __sim = {
+  mesajlar,
+  // Her senaryo temiz bir dunya ve yeni bir oyuncu kimligiyle baslar.
+  yeniDunya() {
+    oyuncular.length = 0;
+    mesajlar.length = 0;
+    return new Dimension();
+  },
+  oyuncu(dim, x, y, z) {
+    const p = new Player("oyuncu" + ++sayac, dim, { x, y, z });
+    oyuncular.push(p);
+    return p;
+  },
+  blok(dim, x, y, z, typeId) { dim.bloklar.set(anahtar(x, y, z), typeId); },
+  tick(n = 1) {
+    for (let i = 0; i < n; i++) {
+      system.currentTick++;
+      for (const a of araliklar) if (system.currentTick % a.n === 0) a.f();
+    }
+  },
+  dogur(p, initialSpawn = false) {
+    p.olu = false;
+    world.afterEvents.playerSpawn.yay({ player: p, initialSpawn });
+  },
+  ayril(p) {
+    oyuncular.splice(oyuncular.indexOf(p), 1);
+    world.afterEvents.playerLeave.yay({ playerId: p.id, playerName: p.name });
+  },
+};
