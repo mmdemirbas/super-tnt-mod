@@ -63,6 +63,7 @@ class Player {
   setDynamicProperty(ad, deger) { this.ozellikler.set(ad, deger); }
   getComponent(ad) {
     const p = this;
+    if (ad === "minecraft:health") return { currentValue: p.olu ? 0 : 20 };
     if (ad === "minecraft:riding") return p.binek ? { entityRidingOn: p.binek } : undefined;
     if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
     if (ad === "minecraft:equippable") return { setEquipment(yuva, esya) {
@@ -133,9 +134,11 @@ export const __sim = {
     p.olu = false;
     world.afterEvents.playerSpawn.yay({ player: p, initialSpawn });
   },
-  // Baska bir nedenle olum (iskelet, dusme): oyun entityDie yayar.
-  baskaOlum(p) {
+  // Baska bir nedenle olum (iskelet, dusme): oyun entityDie yayar. Olay
+  // tick'in SONUNDA gelir; olayGecikir ile aradaki tick'ler de oynatilir.
+  baskaOlum(p, olayGecikir = 0) {
     p.olu = true;
+    this.tick(olayGecikir);
     world.afterEvents.entityDie.yay({ deadEntity: p, damageSource: { cause: "projectile" } });
   },
   ayril(p) {

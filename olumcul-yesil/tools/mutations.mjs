@@ -14,6 +14,9 @@ const SRC = join(HERE, "..", "olumcul_yesil_BP", "scripts", "main.js");
 const js = readFileSync(SRC, "utf8");
 
 // [ad, aranan, yerine]
+// Olu oyuncuyu iki katman korur (d.oldu isareti ve can denetimi); birini tek
+// basina kaldirmak sim'de gorunmez, o yuzden burada yalniz can denetimi var.
+// d.oldu oyunda goruldu (2026-11-19), can denetimi yalniz sim'de.
 const MUTASYONLAR = [
   ["olunce envanter siliniyor (esyalar yere dusmuyor)", "  if (p.kill()) d.oldu = true;", "  p.getComponent(\"minecraft:inventory\").container.clearAll();\n  if (p.kill()) d.oldu = true;"],
   ["duyuru hala esyalar silindi diyor", "{ text: \"§7).\" }", "{ text: \"§7). Eşyaları silindi.\" }"],
@@ -27,7 +30,6 @@ const MUTASYONLAR = [
   ["koruma hala 10 saniye", "const KORUMA = 60;", "const KORUMA = 200;"],
   ["yaratici modda da olduruyor", "if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;", ""],
   ["macera modunda oldurmuyor", "mod !== GameMode.Survival && mod !== GameMode.Adventure", "mod !== GameMode.Survival"],
-  ["olu oyuncu her tick yeniden olduruluyor", "if (d.oldu) return;", ""],
   ["yeniden dogunca hareket beklenmiyor", "oldu: false, durus: system.currentTick + YERLESME, zemin: true });", "oldu: false, durus: null, zemin: true });"],
   ["oyunun dogma noktasina tasimasi hareket sayiliyor", "const YERLESME = 20;", "const YERLESME = 0;"],
   ["sayac hareket beklemeden basliyor", "if (kipirdamadi(p, d, simdi)) {", "if (false) {"],
@@ -38,6 +40,7 @@ const MUTASYONLAR = [
   ["suda dogan sonsuza dek bekliyor", "if (!p.isOnGround && !p.isInWater) return true;", "if (!p.isOnGround) return true;"],
   ["onarim oyuncunun o anki yerine yapiliyor", "turuncuZemin(world.getDimension(\"overworld\"), yuva);", "turuncuZemin(p.dimension, yer);"],
   ["binekteyken de oluyor", "    if (p.getComponent(\"minecraft:riding\")?.entityRidingOn) return;\n", ""],
+  ["olu oyuncunun canina bakilmiyor", "    if (p.getComponent(\"minecraft:health\").currentValue <= 0) return;\n", ""],
   ["zemin yaricapi 4", "const ZEMIN_YARICAP = 5;", "const ZEMIN_YARICAP = 4;"],
   ["zemin kare, daire degil", "if (dx * dx + dz * dz > r2) continue;", ""],
   ["zemin koseli: capraz bes blok disarida", "(ZEMIN_YARICAP + 0.5) ** 2", "(ZEMIN_YARICAP - 0.5) ** 2"],
@@ -50,7 +53,6 @@ const MUTASYONLAR = [
   ["yuva kaydedilmiyor", "        p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });\n", ""],
   ["olumden sonra zemin onarilmiyor", "        turuncuZemin(world.getDimension(\"overworld\"), yuva);\n", ""],
   ["turuncu blok her seferinde yeniden yaziliyor", "if (blok.typeId !== ZEMIN) blok.setType(ZEMIN);", "blok.setType(ZEMIN);"],
-  ["baska nedenle olen denetlenmeye devam ediyor", "if (d) d.oldu = true;", ""],
   ["yaraticidan gecince yeniden koruma veriliyor", "  if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;\n  if (d.oldu) return;", "  if (mod !== GameMode.Survival && mod !== GameMode.Adventure) { d.koruma = simdi + KORUMA; return; }\n  if (d.oldu) return;"],
   ["egilen oyuncunun boyu kisalmiyor", "if (p.isSneaking) return 1.5;", ""],
   ["yukseklik siniri kirpilmiyor", "Math.min(Math.floor(ust + EN_BUYUK_PAY), sinir.max - 1)", "Math.floor(ust + EN_BUYUK_PAY)"],

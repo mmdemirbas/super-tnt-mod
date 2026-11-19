@@ -177,6 +177,10 @@ function denetle(p, simdi) {
     // Binekteyken (tekne, at, vagon) yesile degen oyuncu degil binektir: arada
     // baska bir sey var. Inince kural yeniden isler.
     if (p.getComponent("minecraft:riding")?.entityRidingOn) return;
+    // Bu tick'te baska bir nedenle olen oyuncu: entityDie olayi tick'in sonunda
+    // gelir, o yuzden cana da bakilir. Yoksa bogularak olen icin de "yesile
+    // dokundu" duyurusu cikar (emulatorde oldu, 2026-11-20).
+    if (p.getComponent("minecraft:health").currentValue <= 0) return;
     const blok = degdigiYesil(p);
     if (blok) oldur(p, blok, d, simdi);
     return;

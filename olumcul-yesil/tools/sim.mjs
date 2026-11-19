@@ -239,6 +239,16 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.baskaOlum(p);
   __sim.tick(100);
   ok(__sim.mesajlar.length === 0, "baska nedenle olen icin duyuru cikmaz", `${__sim.mesajlar.length} mesaj`);
+}
+{
+  // Ayni durum, ama olum olayi betigin denetiminden SONRA geliyor.
+  const { p } = sahne((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"));
+  p.location = { x: 0.5, y: 66, z: 0.5 };            // havada: yesile degmiyor
+  korumadanSonra();
+  p.location = { x: 0.5, y: 64, z: 0.5 };            // dustu, oldu, cimde yatiyor
+  __sim.baskaOlum(p, 2);
+  __sim.tick(50);
+  ok(__sim.mesajlar.length === 0, "olum olayi gec gelse de olu icin duyuru cikmaz", `${__sim.mesajlar.length} mesaj`);
   ok(p.esyaSayisi() === 5, "baska nedenle olenin esyalarina da dokunulmaz", `kalan ${p.esyaSayisi()}`);
 }
 
