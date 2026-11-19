@@ -1,35 +1,30 @@
 #:schema ../ajans/schema/project-2.schema.json
-# Bu depodaki Minecraft modlarının (Super TNT, Ölümcül Yeşil) işlemleri. Mod adı
-# verilmezse işlem hepsine uygulanır; modlar ctl içindeki MODLAR tablosundadır.
+# Bu depodaki Minecraft modlarının (tnt = Super TNT, yesil = Ölümcül Yeşil)
+# işlemleri. Modlar ctl içindeki MODLAR tablosundadır.
 # Her anahtar `./ctl <anahtar>` ile çalışır ve ctl'de
 # bir op_ fonksiyonudur. Sözleşme: ajans/docs/project-contract.md.
 contract = 2
 
 [verbs]
-deploy = "Derle ve bir cihaza ya da hedefe gönder"
+deploy = "Bir modu derle ve gönder: deploy <tnt|yesil|all> <cihaz>"
 setup = "Cihaz kurulumu"
 
 [operations.build]
-summary = "Yalnız derle — [tnt|yesil], verilmezse bütün modlar"
+summary = "Yalnız derle — <tnt|yesil|all>"
 
 [operations.verify]
-summary = "Tam kapı: ajans.toml + modların testleri — [tnt|yesil], verilmezse bütün modlar"
+summary = "Tam kapı: ajans.toml + modların testleri — [tnt|yesil], verilmezse hepsi"
 
-[operations."deploy android"]
-summary = "Tabletlere gönder, kablosuz ya da kabloyla (adb ile dosya) — [tnt|yesil] [zeynep|omer]"
-target = "device:android"
+# Gonderimde hedef moddur; cihaz ondan sonra yazilir:
+#   ./ctl deploy <tnt|yesil|all> <android|android-emu|icloud|ios-sim> [tablet]
+[operations."deploy tnt"]
+summary = "Super TNT'yi gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
 
-[operations."deploy icloud"]
-summary = "iPhone için iCloud Drive'a bırak (Dosyalar > iCloud Drive > SuperTNT)"
-target = "handoff:icloud-drive"
+[operations."deploy yesil"]
+summary = "Ölümcül Yeşil'i gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
 
-[operations."deploy android-emu"]
-summary = "Android emülatörüne gönder, Minecraft'ı aç (emülatör kapalıysa açar) — [tnt|yesil], AVD=<ad>"
-target = "emulator:android"
-
-[operations."deploy ios-sim"]
-summary = "iPhone simülatörünü aç (SINIRLI: Minecraft simülatörde çalışmaz) — IOS_SIM=<ad>"
-target = "simulator:ios"
+[operations."deploy all"]
+summary = "Bütün modları gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
 
 [operations."setup wifi"]
 summary = "Tabletlere kablosuz bağlan; yeni tablet: ./ctl setup wifi kur (bir kerelik kablo)"

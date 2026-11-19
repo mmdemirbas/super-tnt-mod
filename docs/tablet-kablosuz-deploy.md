@@ -12,9 +12,9 @@ olmasıdır.
 ## Günlük kullanım
 
 ```bash
-./ctl deploy android           # derle + iki tablete birden gönder
-./ctl deploy android zeynep    # yalnız Zeynep'in tableti
-./ctl deploy android omer      # yalnız Ömer'in tableti
+./ctl deploy tnt android           # derle + iki tablete birden gönder
+./ctl deploy tnt android zeynep    # yalnız Zeynep'in tableti
+./ctl deploy tnt android omer      # yalnız Ömer'in tableti
 ```
 
 **Tek giriş noktası `./ctl`.** Kablosuz bağlantıyı kendisi kuruyor; ayrı bir
@@ -153,7 +153,7 @@ transport seçiyor — varsa kablosuz olanı, çünkü asıl yol o.
 | Yeni tablet eklendi | Bir kereliğine kabloyla: `./ctl setup wifi kur` |
 | Tablet bulunamıyor | Ekranı aç, aynı wifi'da mı bak. Misafir ağı çalışmaz (cihaz yalıtımı) |
 | Fabrika ayarı / OS güncellemesi | `family-link-usb-debug-setup.md` adımlarını gözden geçir, sonra `./ctl setup wifi kur` |
-| Tablet yeniden başladı | Tabletin kilidini bir kez aç. Sonra `./ctl deploy android` çalışır |
+| Tablet yeniden başladı | Tabletin kilidini bir kez aç. Sonra `./ctl deploy tnt android` çalışır |
 | Router değişti / IP değişti | Bir şey yapma. Bağlantı IP ile değil `.local` adıyla kuruluyor |
 
 ## Yeniden başlatma: adb, tablet açılana kadar kapalı
@@ -185,7 +185,7 @@ katman; bu repodaki düzen onu kullanmıyor ama kapatılması da istenmedi.
 | Repo | Komut | Ne gönderir |
 |---|---|---|
 | Bilgebaykuş | `./ctl deploy android all` | kendi içeriği |
-| Bu repo | `./ctl deploy android` | `SuperTNT.mcaddon` |
+| Bu repo | `./ctl deploy tnt android` | `SuperTNT.mcaddon` |
 
 İkisi de aynı iki tablete, aynı kablosuz altyapı üzerinden bağlanıyor. Tablet
 kod adları Bilgebaykuş tarafında: `zeynep` = `R5GYC4BGAQW`, `omer` =

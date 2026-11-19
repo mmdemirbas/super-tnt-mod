@@ -4,9 +4,9 @@
 çağırmazsın** — tek giriş noktası `./ctl`.
 
 ```bash
-./ctl deploy android           # derle + bağlı tabletlere gönder (kablosuz)
-./ctl deploy android zeynep    # yalnız bir çocuğun tableti
-./ctl deploy icloud            # iCloud Drive kanalıyla
+./ctl deploy tnt android           # derle + bağlı tabletlere gönder (kablosuz)
+./ctl deploy tnt android zeynep    # yalnız bir çocuğun tableti
+./ctl deploy tnt icloud            # iCloud Drive kanalıyla
 ./ctl setup wifi kur           # yeni tablet: bir kereliğine kablo
 ./ctl status                   # ne bağlı
 ```

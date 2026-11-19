@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 **The Bedrock Add-On under `bedrock/` is the product.** The kids play it on
-their tablets (`./ctl deploy android`); every new feature goes into
+their tablets (`./ctl deploy tnt android`); every new feature goes into
 `bedrock/build.py`. Nothing is played from the Java side any more — see
 "The Add-On" below and `bedrock/PORT-DURUMU.md` (the changelog and the
 source of truth for what the pack does).
@@ -20,8 +20,8 @@ for the kids.
 touching a green block kills the player and deletes their items). It shares
 nothing with Super TNT but the repo and `./ctl`: its own UUIDs, its own
 `VERSION`, its own gate (`bash olumcul-yesil/tools/test.sh`), script API 2.3.0.
-`./ctl` manages both: its `MODLAR` table lists the mods, and every operation
-takes optional mod names (`./ctl deploy android yesil`; none = all mods). See
+`./ctl` manages both: its `MODLAR` table lists the mods (`tnt`, `yesil`), and
+deploy names one right after the verb: `./ctl deploy <tnt|yesil|all> <device>`. See
 `olumcul-yesil/README.md`.
 
 ## Build, test, deploy
@@ -30,8 +30,8 @@ takes optional mod names (`./ctl deploy android yesil`; none = all mods). See
 python3 bedrock/build.py       # the Add-On -> bedrock/out/SuperTNT.mcaddon
 bash bedrock/tools/test.sh     # build + check_pack + sim + mutations, one command
 ./ctl verify                   # ./ctl --check (ajans.toml vs ctl), then test.sh
-./ctl deploy android           # build, then send to both tablets over wifi
-./ctl deploy android-emu       # the same, to the Android emulator (Minecraft must be installed there)
+./ctl deploy tnt android           # build, then send to both tablets over wifi
+./ctl deploy tnt android-emu       # the same, to the Android emulator (Minecraft must be installed there)
 ./ctl status                   # what is connected; AVD and simulator names
 ```
 
@@ -44,8 +44,8 @@ capture frames — see `docs/emulator.md` for the AVD settings that make it
 work (software GPU, keyboards disabled, vanilla TNT as the trigger).
 
 **Every new feature goes through the emulator before a tablet:** `test.sh`
-green → `./ctl deploy android-emu` → see it work in-game (the pack loads, the
-block renders, the effect happens) → only then `./ctl deploy android`. Anything
+green → `./ctl deploy tnt android-emu` → see it work in-game (the pack loads, the
+block renders, the effect happens) → only then `./ctl deploy tnt android`. Anything
 the tests cannot see — geometry, textures, particles, "does it feel right" —
 is checked here, not on the kids' tablets. Say which parts were seen in-game
 and which were not.
@@ -89,8 +89,8 @@ Bump `VERSION` in `build.py` every time, otherwise Minecraft treats the import a
 a duplicate instead of an update.
 
 ```bash
-./ctl deploy android           # build + send to both tablets, over wifi
-./ctl deploy android zeynep    # just one child's tablet
+./ctl deploy tnt android           # build + send to both tablets, over wifi
+./ctl deploy tnt android zeynep    # just one child's tablet
 ```
 
 `./ctl` is the only entry point — build, the gate, deploy, wifi setup and status

@@ -6,22 +6,20 @@
 # asagida bir op_<fiil>[_<hedef>] fonksiyonu (sozlesme:
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
-# Mod adi verilmezse islem BUTUN modlara uygulanir; verilirse yalniz onlara.
-# Mod adlari ile tablet adlari ayni satirda, herhangi bir sirada yazilabilir.
+# Gonderimde mod adi SARTTIR ve fiilden hemen sonra gelir:
+#     ./ctl deploy <tnt|yesil|all> <android|android-emu|icloud|ios-sim> [tablet]
 # Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
 # (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
 #
 # ORNEKLER
-#   ./ctl deploy android                # butun modlar, iki tablete, kablosuz
-#   ./ctl deploy android zeynep         # butun modlar, yalniz Zeynep'in tableti
-#   ./ctl deploy android yesil          # yalniz Olumcul Yesil, iki tablete
-#   ./ctl deploy android tnt omer       # yalniz Super TNT, yalniz Omer'in tableti
-#   ./ctl build yesil                   # yalniz derle
-#   ./ctl verify                        # butun modlarin test kapisi
+#   ./ctl deploy tnt android            # Super TNT, iki tablete, kablosuz
+#   ./ctl deploy yesil android zeynep   # Olumcul Yesil, yalniz Zeynep'in tableti
+#   ./ctl deploy all android            # butun modlar, iki tablete
+#   ./ctl deploy tnt android-emu        # emulatore (AVD=bb_tablet ile baska AVD)
+#   IOS_SIM='iPhone 17 Pro' ./ctl deploy tnt ios-sim
+#   ./ctl build yesil                   # yalniz derle (all: hepsi)
+#   ./ctl verify                        # butun modlarin test kapisi (ya da: verify tnt)
 #   ./ctl setup wifi kur                # ILK kurulum (bir kereligine kablo)
-#   ./ctl deploy android-emu
-#   AVD=bb_tablet ./ctl deploy android-emu
-#   IOS_SIM='iPhone 17 Pro' ./ctl deploy ios-sim
 #   ./ctl status                        # modlar, cihazlar, AVD ve simulator adlari
 #
 # NOTLAR
@@ -177,26 +175,17 @@ mod_alan()    { printf '%s\n' "$MODLAR" | awk -F'|' -v m="$1" -v n="$2" '$1==m {
 mod_baslik()  { mod_alan "$1" 2; }
 mod_paket()   { printf '%s/%s\n' "$ROOT" "$(mod_alan "$1" 4)"; }
 
-# Argumanlari ikiye ayirir: mod adlari SECILI'ye, gerisi (tablet adi vb.)
-# KALAN'a. Mod adi verilmediyse SECILI butun modlardir.
-SECILI=""; KALAN=""
-ayir() {
-  local a
-  SECILI=""; KALAN=""
-  for a in "$@"; do
-    if mod_mu "$a"; then
-      case " $SECILI " in *" $a "*) ;; *) SECILI="$SECILI $a" ;; esac
-    else
-      KALAN="$KALAN $a"
-    fi
-  done
-  SECILI="${SECILI# }"; KALAN="${KALAN# }"
-  [ -n "$SECILI" ] || SECILI="$(mod_adlari | tr '\n' ' ')"; SECILI="${SECILI% }"
+# mod_sec <mod|all>: SECILI'yi doldurur. Bos ya da bilinmeyen ad = kullanim hatasi.
+SECILI=""
+mod_sec() {
+  case "${1:-}" in
+    all) SECILI="$(mod_adlari | tr '\n' ' ')"; SECILI="${SECILI% }" ;;
+    *)   if [ -n "${1:-}" ] && mod_mu "$1"; then SECILI="$1"
+         else err "mod adi gerekli: $(mod_adlari | tr '\n' '|')all  (verilen: '${1:-}')"; exit 64; fi ;;
+  esac
 }
-# Bu islem mod adindan baska arguman almaz.
-yalniz_mod() {
-  [ -z "$KALAN" ] || { err "bilinmeyen mod: $KALAN  (modlar: $(mod_adlari | tr '\n' ' '))"; exit 64; }
-}
+# Bu islem baska arguman almaz.
+fazla_yok() { [ $# -eq 0 ] || { err "fazladan arguman: $*"; exit 64; }; }
 
 # ---- ortak adimlar --------------------------------------------------------
 derle() {   # derle <mod>
@@ -275,15 +264,15 @@ android_launch_mc() {
 # Islemler — ajans.toml'daki her anahtar icin bir op_ fonksiyonu.
 # ==========================================================================
 
-# ./ctl build [mod...]
-op_build() { ayir "$@"; yalniz_mod; secilenleri_derle; }
+# ./ctl build <mod|all>
+op_build() { mod_sec "${1:-}"; shift; fazla_yok "$@"; secilenleri_derle; }
 
 # Tablete gondermeden onceki tam kapi. Once ajans.toml ile buradaki op_
 # fonksiyonlarinin uyusmasi (pano islemleri oradan okuyor), sonra secilen her
 # modun kendi test kapisi (CI de onlari kosar).
-# ./ctl verify [mod...]
+# ./ctl verify [mod|all]   — mod verilmezse hepsi: kapi eksik kosulmasin
 op_verify() {
-  ayir "$@"; yalniz_mod
+  mod_sec "${1:-all}"; [ $# -eq 0 ] || shift; fazla_yok "$@"
   header "ajans.toml ve ctl"
   "$ROOT/ctl" --check || { err "ajans.toml ile ctl uyusmuyor (yukari bak)"; exit 1; }
   local m kalan=0
@@ -294,12 +283,13 @@ op_verify() {
   [ "$kalan" -eq 0 ] || { err "$kalan modun testi gecmedi"; exit 1; }
 }
 
-# ./ctl deploy android [mod...] [tablet]
-#   mod verilmezse butun modlar, tablet verilmezse bagli butun tabletler
-op_deploy_android() {
-  ayir "$@"
-  local hedef="${KALAN:-all}" devs
-  case "$hedef" in *" "*) err "tek tablet adi ver: $hedef"; exit 64 ;; esac
+# ---- gonderim: ./ctl deploy <mod|all> <cihaz> [tablet] --------------------
+# Asagidaki gonder_* fonksiyonlari SECILI'deki modlari bir cihaz turune yollar.
+
+# gonder_android [tablet]   — tablet verilmezse bagli butun tabletler
+gonder_android() {
+  local hedef="${1:-all}" devs
+  [ $# -le 1 ] || { err "tek tablet adi ver: $*"; exit 64; }
   need "$ADB"
   secilenleri_derle
   # Kablosuz baglantiyi KENDI kurar; ayri bir komut calistirmak gerekmez.
@@ -312,7 +302,7 @@ op_deploy_android() {
   fi
   if [ -z "$devs" ]; then
     if [ "$hedef" != "all" ]; then
-      hold "'$hedef' bagli degil (mod da degil: $(mod_adlari | tr '\n' ' ')). Bagli olanlar icin: ./ctl status"
+      hold "'$hedef' bagli degil. Bagli olanlar icin: ./ctl status"
     fi
     hold "tablet yok. Tablet acik ve ayni wifi'da mi? Ilk kurulum: ./ctl setup wifi kur"
   fi
@@ -330,8 +320,8 @@ op_deploy_android() {
 
 # iPhone'a uygulama KURMAZ: paketi iCloud Drive'a birakir, iPhone'da Dosyalar
 # uygulamasindan Minecraft ile acilir.
-op_deploy_icloud() {
-  ayir "$@"; yalniz_mod
+gonder_icloud() {
+  fazla_yok "$@"
   need xcrun
   secilenleri_derle
   header "iPhone'a gonder (iCloud Drive)"
@@ -357,8 +347,8 @@ op_deploy_icloud() {
 EOF
 }
 
-op_deploy_android_emu() {
-  ayir "$@"; yalniz_mod
+gonder_android_emu() {
+  fazla_yok "$@"
   need "$ADB"
   secilenleri_derle
   local serial m; serial="$(ensure_emulator)"
@@ -369,8 +359,8 @@ op_deploy_android_emu() {
   android_launch_mc "$serial"
 }
 
-op_deploy_ios_sim() {
-  ayir "$@"; yalniz_mod
+gonder_ios_sim() {
+  fazla_yok "$@"
   need xcrun
   secilenleri_derle
   header "iPhone simulator"
@@ -382,9 +372,27 @@ op_deploy_ios_sim() {
   cat <<EOF
   SINIRLAMA: Minecraft Bedrock iOS Simulator'da CALISMAZ — App Store yalnizca
   gercek cihaz (arm64) surumunu dagitir, simulator surumu yoktur. Bu komut
-  simulatoru acmaktan oteye gidemez. Gercek iOS denemesi icin: ./ctl deploy icloud
+  simulatoru acmaktan oteye gidemez. Gercek iOS denemesi icin: ./ctl deploy <mod> icloud
 EOF
 }
+
+CIHAZLAR="android android-emu icloud ios-sim"
+# gonder <mod|all> <cihaz> [arg...]
+gonder() {
+  mod_sec "$1"; shift
+  local cihaz="${1:-}"; [ $# -eq 0 ] || shift
+  case " $CIHAZLAR " in
+    *" $cihaz "*) "gonder_$(printf '%s' "$cihaz" | tr '-' '_')" "$@" ;;
+    *) err "cihaz gerekli: ./ctl deploy $SECILI_AD <$(printf '%s' "$CIHAZLAR" | tr ' ' '|')>  (verilen: '$cihaz')"; exit 64 ;;
+  esac
+}
+# ajans sozlesmesi islemi "fiil hedef" olarak adlandirir; burada hedef moddur:
+# op_deploy_tnt, op_deploy_yesil, ... ve op_deploy_all. Tablodan uretilir, yeni
+# bir mod icin yalniz MODLAR'a satir ve ajans.toml'a [operations."deploy <ad>"].
+for _m in $(mod_adlari) all; do
+  eval "op_deploy_$(printf '%s' "$_m" | tr '.-' '__')() { SECILI_AD=$_m; gonder $_m \"\$@\"; }"
+done
+unset _m
 
 # ./ctl setup wifi        -> yayindaki tabletlere baglan
 # ./ctl setup wifi kur    -> ILK kurulum; bir kereligine KABLO ister
@@ -402,7 +410,7 @@ op_setup_wifi() {
       header "servisin yayina cikmasi bekleniyor"
       sleep 4
       wifi_bagla || hold "yayin gorunmedi. Tablette Ayarlar > Gelistirici Secenekleri > Kablosuz hata ayiklama ACIK mi?"
-      ok "kablo cikarilabilir. Bundan sonra: ./ctl deploy android"
+      ok "kablo cikarilabilir. Bundan sonra: ./ctl deploy <mod> android"
       ;;
     bagla|connect)
       header "Bonjour ile taraniyor (${TARAMA_SN} sn)"
@@ -413,7 +421,7 @@ op_setup_wifi() {
 }
 
 op_status() {
-  header "modlar  (./ctl build|verify|deploy <hedef> [mod...])"
+  header "modlar  (./ctl deploy <mod|all> <android|android-emu|icloud|ios-sim>)"
   local m
   for m in $(mod_adlari); do printf '  %-10s %-16s %s\n' "$m" "$(mod_baslik "$m")" "$(mod_alan "$m" 4)"; done
   header "bagli Android cihazlar (kod adi — transport — baglanti)"
@@ -432,10 +440,10 @@ op_status() {
   done
   [ "$var" = 1 ] || warn "cihaz yok. Kablosuz icin: ./ctl setup wifi"
   [ -f "$ADLAR" ] || warn "kod adi dosyasi yok: $ADLAR"
-  header "AVD'ler  (AVD=<ad> ./ctl deploy android-emu)"
+  header "AVD'ler  (AVD=<ad> ./ctl deploy <mod> android-emu)"
   if [ -x "$EMU_BIN" ]; then "$EMU_BIN" -list-avds 2>/dev/null || true
   else warn "emulator bulunamadi: $EMU_BIN"; fi
-  header "iOS simulatorleri  (IOS_SIM=<ad> ./ctl deploy ios-sim)"
+  header "iOS simulatorleri  (IOS_SIM=<ad> ./ctl deploy <mod> ios-sim)"
   if command -v xcrun >/dev/null 2>&1; then
     xcrun simctl list devices available 2>/dev/null | grep -E '^\s+iPhone|^\s+iPad' | sed 's/ *(.*//' | sed 's/^ */  /' || true
   else warn "xcrun yok"; fi

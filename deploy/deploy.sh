@@ -15,7 +15,7 @@
 #   deploy/deploy.sh R5GYC4BGJJZ     # sadece tek cihaz (seri no ya da ip:port)
 #   deploy/deploy.sh --no-build --file <yol.mcaddon> <cihaz>   # baska bir modun paketi
 #
-# Normalde bu script dogrudan CAGRILMAZ: ./ctl deploy android onu surer.
+# Normalde bu script dogrudan CAGRILMAZ: ./ctl deploy tnt android onu surer.
 #
 # NEDEN ELLE IMPORT: Minecraft'i adb ile otomatik acmak kirilgan (bkz. asagi).
 # Script dosyayi hazirlar; son adimi (Dosyalarim'dan acma) kullanici yapar.
