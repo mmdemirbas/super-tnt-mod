@@ -28,6 +28,13 @@ jobs:
         with:
           name: SuperTNT.mcaddon
           path: bedrock/out/SuperTNT.mcaddon
+      # Ikinci, bagimsiz paket: Olumcul Yesil (olumcul-yesil/).
+      - name: olumcul yesil - build, simulate, mutate
+        run: bash olumcul-yesil/tools/test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OlumculYesil.mcaddon
+          path: olumcul-yesil/out/OlumculYesil.mcaddon
 
   # Kullanicilarin cogu gelistirici degil: depoyu klonlayip Python calistirmak
   # yerine tek bir dosyaya dokunabilmeliler. Yukaridaki artifact buna UYGUN

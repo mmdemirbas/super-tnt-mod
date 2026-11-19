@@ -22,7 +22,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-FILE="$ROOT/bedrock/out/SuperTNT.mcaddon"
+# ./ctl, MOD ile secilen paketin yolunu MCADDON olarak verir (--no-build ile).
+FILE="${MCADDON:-$ROOT/bedrock/out/SuperTNT.mcaddon}"
 
 BUILD=1; EMU=0; ICLOUD=0; ONLY=""
 for arg in "$@"; do

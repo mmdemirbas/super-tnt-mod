@@ -11,7 +11,7 @@ setup = "Cihaz kurulumu"
 summary = "Yalnız SuperTNT.mcaddon'u derle (bedrock/build.py)"
 
 [operations.verify]
-summary = "Tam kapı: ajans.toml + derleme + check_pack + sim + mutasyonlar (bedrock/tools/test.sh)"
+summary = "Tam kapı: ajans.toml + iki paketin testleri (bedrock/tools/test.sh, olumcul-yesil/tools/test.sh)"
 
 [operations."deploy android"]
 summary = "Tabletlere gönder, kablosuz ya da kabloyla (adb ile dosya) — [zeynep|omer|all]"

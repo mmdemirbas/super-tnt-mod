@@ -18,6 +18,7 @@
 #   AVD=bb_tablet ./ctl deploy android-emu
 #   IOS_SIM='iPhone 17 Pro' ./ctl deploy ios-sim
 #   ./ctl status                        # hangi AVD ve simulator adlari var
+#   MOD=yesil ./ctl deploy android      # ikinci paket: Olumcul Yesil
 #
 # NOTLAR
 #   * android: kablo GEREKMEZ. Ayni wifi yeterli; baglantiyi ./ctl kendi kurar.
@@ -37,7 +38,15 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 DEPLOY="$ROOT/deploy/deploy.sh"
-MCADDON="$ROOT/bedrock/out/SuperTNT.mcaddon"
+# Depoda iki bagimsiz paket var; MOD hangisinin derlenip gonderilecegini secer.
+#   ./ctl deploy android              -> Super TNT (varsayilan)
+#   MOD=yesil ./ctl deploy android    -> Olumcul Yesil (olumcul-yesil/)
+case "${MOD:-tnt}" in
+  tnt)   BUILD_PY="$ROOT/bedrock/build.py";       MCADDON="$ROOT/bedrock/out/SuperTNT.mcaddon" ;;
+  yesil) BUILD_PY="$ROOT/olumcul-yesil/build.py"; MCADDON="$ROOT/olumcul-yesil/out/OlumculYesil.mcaddon" ;;
+  *) printf '✗ MOD=%s: tnt ya da yesil olmali\n' "$MOD" >&2; exit 64 ;;
+esac
+export MCADDON                            # deploy/deploy.sh bunu gonderir
 ADB="${ADB:-adb}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"
@@ -163,7 +172,7 @@ tablet_sec() {
 # ---- ortak adimlar --------------------------------------------------------
 derle() {
   header "derle"
-  python3 "$ROOT/bedrock/build.py" | tail -3
+  python3 "$BUILD_PY" | tail -3
   [ -f "$MCADDON" ] || { err "derleme ciktisi yok: $MCADDON"; exit 1; }
   ok "hazir: $(basename "$MCADDON")"
 }
@@ -244,6 +253,7 @@ op_verify() {
   header "ajans.toml ve ctl"
   "$ROOT/ctl" --check || { err "ajans.toml ile ctl uyusmuyor (yukari bak)"; exit 1; }
   bash "$ROOT/bedrock/tools/test.sh"
+  bash "$ROOT/olumcul-yesil/tools/test.sh"
 }
 
 # ./ctl deploy android            -> bagli tum tabletler
