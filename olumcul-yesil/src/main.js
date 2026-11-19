@@ -32,7 +32,8 @@ const KORUMA = 200;                  // dogunca 10 saniye (20 tick = 1 sn)
 const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
               EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
-// oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod }
+// oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod,
+//                    durus: hareket bekleniyorsa dogdugu andaki yer ve bakis }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -96,17 +97,36 @@ function oldur(p, blok, d, simdi) {
   else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
 }
 
+// Dogdugu yerde, dogdugu yone bakarak mi duruyor? Dusmek (y) hareket sayilmaz.
+function kipirdamadi(p, d) {
+  const yer = p.location, bakis = p.getRotation();
+  if (d.durus === true) d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
+  const s = d.durus;
+  return Math.abs(yer.x - s.x) < 0.05 && Math.abs(yer.z - s.z) < 0.05 && bakis.x === s.bx && bakis.y === s.by;
+}
+
 function denetle(p, simdi) {
   const mod = p.getGameMode();
   let d = durum.get(p.id);
   // Ilk gorus (dunya acildi, betik yeniden yuklendi) ya da yaraticidan
   // hayatta kalmaya gecis: dogmus gibi koruma ver.
   if (!d || d.mod !== mod) {
-    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod };
+    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod, durus: d ? null : true };
     durum.set(p.id, d);
   }
   if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;
   if (d.oldu) return;
+  // Sayac oyuncunun ilk hareketiyle baslar. playerSpawn, ekran daha yuklenirken
+  // gelir; sayac o an baslasa yavas bir cihazda oyuncu dunyayi gormeden olur
+  // (emulatorde oldu, 2026-11-19).
+  if (d.durus) {
+    if (kipirdamadi(p, d)) {
+      d.koruma = simdi + KORUMA;
+      if (simdi % 20 === 0) p.onScreenDisplay.setActionBar("§aKoruma: §fhareket edince " + KORUMA / 20 + " sn başlar");
+      return;
+    }
+    d.durus = null;
+  }
   const kalan = d.koruma - simdi;
   if (kalan <= 0) {
     const blok = degdigiYesil(p);
@@ -123,7 +143,7 @@ function denetle(p, simdi) {
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
   const eski = durum.get(ev.player.id);
-  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined });
+  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined, durus: true });
 });
 
 world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });

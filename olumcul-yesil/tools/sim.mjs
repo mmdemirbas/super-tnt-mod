@@ -41,12 +41,21 @@ if (yukleme) rapor();
 const KORUMA = 200;       // main.js ile ayni: dogunca 10 saniye
 const TAS = "minecraft:stone";
 
-// Zemini y=63'te tas olan, oyuncusu (0.5, 64, 0.5)'te duran dunya.
+// Sayac ilk hareketle baslar: oyuncu dogdugu yerde bir tick gorulur, sonra
+// basini cevirir. Bundan sonraki KORUMA tick'i koruma suresidir.
+function kipirdat(p) {
+  __sim.tick(1);
+  p.bakis = { x: 0, y: p.bakis.y + 10 };
+}
+
+// Zemini y=63'te tas olan, oyuncusu (0.5, 64, 0.5)'te duran ve korumasi
+// saymaya baslamis dunya.
 function sahne(ek = () => {}) {
   const dim = __sim.yeniDunya();
   for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) __sim.blok(dim, x, 63, z, TAS);
   const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
   ek(dim, p);
+  kipirdat(p);
   return { dim, p };
 }
 // Korumayi gecir, sonra bir saniye daha oyna.
@@ -73,7 +82,7 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   const { p } = sahne((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"));
   __sim.tick(KORUMA - 1);
   ok(!p.olu, "cimin ustunde, koruma surerken: yasar");
-  ok(p.eylemCubugu.length > 0 && p.eylemCubugu.every((m) => m.includes("Yeşile değiyorsun")),
+  ok(p.eylemCubugu.length > 0 && p.eylemCubugu.some((m) => m.includes("Yeşile değiyorsun")),
      "koruma surerken uyari gosterilir", JSON.stringify(p.eylemCubugu.slice(0, 1)));
   __sim.tick(2);
   ok(p.olu, "cimin ustunde, koruma bitince: olur");
@@ -86,6 +95,10 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
 
   // Yeniden dogunca yine koruma, sonra yine kural.
   __sim.dogur(p);
+  __sim.tick(KORUMA + 100);
+  ok(!p.olu, "yeniden dogan oyuncu kipirdamadan sayac baslamaz (ekran yuklenirken olmez)");
+  ok(p.eylemCubugu.at(-1).includes("hareket edince"), "beklerken ne bekledigi yazar", p.eylemCubugu.at(-1));
+  kipirdat(p);
   __sim.tick(KORUMA - 1);
   ok(!p.olu, "yeniden dogunca koruma yeniden baslar");
   __sim.tick(2);
@@ -116,6 +129,17 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   p.isSneaking = true;
   korumadanSonra();
   ok(!p.olu, "egilen oyuncunun boyu kisalir: basi yapraga degmez");
+}
+
+{
+  // Basini cevirmeden yuruyen oyuncunun da sayaci baslar.
+  const dim = __sim.yeniDunya();
+  for (let x = -3; x <= 3; x++) __sim.blok(dim, x, 63, 0, "minecraft:grass_block");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.tick(1);
+  p.location = { x: 1.5, y: 64, z: 0.5 };
+  __sim.tick(KORUMA + 20);
+  ok(p.olu, "yurumek de sayaci baslatir");
 }
 
 // ------------------------------------------------- 4. bitkiler ve yassi bloklar

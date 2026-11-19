@@ -29,13 +29,17 @@ const MUTASYONLAR = [
   ["yaratici modda da olduruyor", "if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;", ""],
   ["macera modunda oldurmuyor", "mod !== GameMode.Survival && mod !== GameMode.Adventure", "mod !== GameMode.Survival"],
   ["olu oyuncu her tick yeniden olduruluyor", "if (d.oldu) return;", ""],
-  ["yeniden dogunca koruma yok", "{ koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined }", "{ koruma: 0, oldu: false, mod: eski ? eski.mod : undefined }"],
+  ["yeniden dogunca hareket beklenmiyor", "mod: eski ? eski.mod : undefined, durus: true }", "mod: eski ? eski.mod : undefined, durus: null }"],
+  ["sayac hareket beklemeden basliyor", "if (kipirdamadi(p, d)) {", "if (false) {"],
+  ["yurumek sayaci baslatmiyor", "Math.abs(yer.x - s.x) < 0.05 && Math.abs(yer.z - s.z) < 0.05 && bakis", "bakis"],
+  ["bakinmak sayaci baslatmiyor", " && bakis.x === s.bx && bakis.y === s.by", ""],
   ["mod degisince koruma yok", "if (!d || d.mod !== mod) {", "if (!d) {"],
   ["egilen oyuncunun boyu kisalmiyor", "if (p.isSneaking) return 1.5;", ""],
   ["yukseklik siniri kirpilmiyor", "Math.min(Math.floor(ust + EN_BUYUK_PAY), sinir.max - 1)", "Math.floor(ust + EN_BUYUK_PAY)"],
   ["yuklenmemis chunk hata atiyor", "if (!blok) continue;", ""],
   ["olmayan API cagrisi", "p.kill()", "p.oldur()"],
-  ["uyari gosterilmiyor", "p.onScreenDisplay.setActionBar(", "(()=>{})("],
+  ["geri sayim gosterilmiyor", "p.onScreenDisplay.setActionBar(degdigiYesil(p)", "(()=>{})(degdigiYesil(p)"],
+  ["beklerken yazi gosterilmiyor", "if (simdi % 20 === 0) p.onScreenDisplay.setActionBar(", "if (simdi % 20 === 0) (()=>{})("],
 ];
 
 const gecici = mkdtempSync(join(tmpdir(), "olumcul-yesil-mut-"));

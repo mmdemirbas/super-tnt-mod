@@ -28,7 +28,9 @@ açılabilir.
 Bunlar istenen kuralın üstüne eklendi, çünkü onlarsız oyun oynanmıyor:
 
 - **Doğunca 10 saniye koruma.** Dünyaların çoğunda doğma noktası çimdir; koruma
-  olmasa oyuncu doğar doğmaz ölür ve bu sonsuza dek sürer. Koruma süresince
+  olmasa oyuncu doğar doğmaz ölür ve bu sonsuza dek sürer. Sayaç oyuncunun ilk
+  hareketiyle (yürümek ya da bakınmak) başlar, yoksa dünya yüklenirken akıp
+  biter. Koruma süresince
   ekranda geri sayım görünür; o sürede yeşilden uzaklaşmak (ya da altındaki çimi
   kazıp toprağa inmek) gerekir. Yaratıcıdan hayatta kalmaya geçince de verilir.
 - **Yaratıcı ve izleyici modunda kural işlemez.** Yalnız hayatta kalma ve macera

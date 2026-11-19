@@ -28,6 +28,7 @@ class Player {
   isSleeping = false; isSwimming = false; isGliding = false; isSneaking = false;
   mod = GameMode.Survival;
   olu = false;
+  bakis = { x: 0, y: 0 };
   olumAninda = null;               // kill() cagrildiginda uzerinde ne vardi
   eylemCubugu = [];
   constructor(id, dimension, location) {
@@ -40,6 +41,7 @@ class Player {
   }
   esyaSayisi() { return this.envanter.length + Object.keys(this.kusam).length + (this.imlec ? 1 : 0); }
   getGameMode() { return this.mod; }
+  getRotation() { return { ...this.bakis }; }
   getComponent(ad) {
     const p = this;
     if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
