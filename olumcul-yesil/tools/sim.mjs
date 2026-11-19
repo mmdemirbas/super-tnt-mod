@@ -87,7 +87,8 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   ok(!p.eylemCubugu.some((m) => m.includes("uzakla")), "'uzaklas' diye ayri bir sure yok");
   __sim.tick(2);
   ok(p.olu, "cimin ustunde, koruma bitince: olur");
-  ok(p.olumAninda === 0, "olmeden ONCE butun esyalar silinir (envanter, kusam, imlec)", `olurken ${p.olumAninda} esya vardi`);
+  ok(p.olumAninda === 5 && p.esyaSayisi() === 5, "esyalara dokunulmaz: oyun onlari olunen yere dusurur", `olurken ${p.olumAninda}, sonra ${p.esyaSayisi()} esya`);
+  ok(!JSON.stringify(__sim.mesajlar[0] ?? "").includes("silindi"), "duyuru 'silindi' demez");
   ok(__sim.mesajlar.length === 1, "olum bir kez duyurulur", `${__sim.mesajlar.length} mesaj`);
   const m = JSON.stringify(__sim.mesajlar[0] ?? "");
   ok(m.includes("tile.grass_block.name") && m.includes(p.name), "duyuru kimi ve hangi blogu soyler", m);
@@ -238,7 +239,7 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.baskaOlum(p);
   __sim.tick(100);
   ok(__sim.mesajlar.length === 0, "baska nedenle olen icin duyuru cikmaz", `${__sim.mesajlar.length} mesaj`);
-  ok(p.esyaSayisi() === 5, "baska nedenle olenin esyalari silinmez (onlari oyun yere dusurur)", `kalan ${p.esyaSayisi()}`);
+  ok(p.esyaSayisi() === 5, "baska nedenle olenin esyalarina da dokunulmaz", `kalan ${p.esyaSayisi()}`);
 }
 
 // ------------------------------------------------- 6b. dogulan yer turuncu

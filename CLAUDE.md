@@ -17,7 +17,7 @@ explicitly asks for Java. A feature that exists only in `src/` does not exist
 for the kids.
 
 **A second, independent pack lives in `olumcul-yesil/`** ("Ölümcül Yeşil":
-touching a green block kills the player and deletes their items). It shares
+touching a green block kills the player; their items drop where they died). It shares
 nothing with Super TNT but the repo and `./ctl`: its own UUIDs, its own
 `VERSION`, its own gate (`bash olumcul-yesil/tools/test.sh`), script API 2.3.0.
 `./ctl` manages both: its `MODLAR` table lists the mods (`tnt`, `yesil`), and

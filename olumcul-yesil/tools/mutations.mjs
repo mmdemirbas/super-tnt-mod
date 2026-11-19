@@ -15,10 +15,8 @@ const js = readFileSync(SRC, "utf8");
 
 // [ad, aranan, yerine]
 const MUTASYONLAR = [
-  ["envanter silinmiyor", "p.getComponent(\"minecraft:inventory\").container.clearAll();", ""],
-  ["kusam silinmiyor", "for (const yuva of ZIRH) kusam.setEquipment(yuva, undefined);", ""],
-  ["imlecteki esya silinmiyor", "p.getComponent(\"minecraft:cursor_inventory\").clear();", ""],
-  ["once oldur sonra sil", "esyalariSil(p);\n  const neye", "const neye"],
+  ["olunce envanter siliniyor (esyalar yere dusmuyor)", "  if (p.kill()) d.oldu = true;", "  p.getComponent(\"minecraft:inventory\").container.clearAll();\n  if (p.kill()) d.oldu = true;"],
+  ["duyuru hala esyalar silindi diyor", "{ text: \"§7).\" }", "{ text: \"§7). Eşyaları silindi.\" }"],
   ["degme payi yok: ustunde durmak degmek sayilmiyor", "dolu:  { ic: 0,   boy: 1,   pay: 0.02 }", "dolu:  { ic: 0,   boy: 1,   pay: 0 }"],
   ["bitkinin yanindan gecen oluyor", "bitki: { ic: 0.1, boy: 1,   pay: 0 }", "bitki: { ic: 0.1, boy: 1,   pay: 0.3 }"],
   ["nilufer tam blok sayiliyor", "yassi: { ic: 0,   boy: 0.1, pay: 0.02 }", "yassi: { ic: 0,   boy: 1, pay: 0.02 }"],

@@ -1,4 +1,5 @@
-// Olumcul Yesil — yesil bir bloga DEGEN oyuncu olur, esyalari silinir.
+// Olumcul Yesil — yesil bir bloga DEGEN oyuncu olur. Esyalarina dokunulmaz:
+// oyun onlari her olumde oldugu gibi oyuncunun oldugu yere dusurur.
 //
 // Kural tek cumle: oyuncunun govde kutusu yesil bir blogun kutusuna degiyorsa
 // olur. Uzaktan kazmak, kazilan blogu yerden almak, yesil bir blogu elde ya da
@@ -7,7 +8,7 @@
 //
 // Betik API'si @minecraft/server 2.3.0: bataklik suyunu ayirt etmek icin
 // dimension.getBiome gerekir, o da 2.3.0'da geldi.
-import { world, system, GameMode, EquipmentSlot } from "@minecraft/server";
+import { world, system, GameMode } from "@minecraft/server";
 
 // blok kimligi -> sekil. build.py doldurur (liste orada, tek yerde).
 const YESIL = __YESIL__;
@@ -39,8 +40,6 @@ const ZEMIN = "minecraft:orange_concrete";
 const ZEMIN_YARICAP = 5;
 const ZEMIN_BOSLUK = 4;              // dairenin ustunde temizlenen yukseklik (ziplama payiyla)
 const YUVA = "olumcul_yesil:yuva";   // oyuncunun bu dunyada ILK dogdugu yer; her olumden sonra oraya doner
-const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
-              EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
@@ -113,19 +112,10 @@ function turuncuZemin(dim, yer) {
   }
 }
 
-function esyalariSil(p) {
-  p.getComponent("minecraft:inventory").container.clearAll();
-  const kusam = p.getComponent("minecraft:equippable");
-  for (const yuva of ZIRH) kusam.setEquipment(yuva, undefined);
-  p.getComponent("minecraft:cursor_inventory").clear();
-}
-
 function oldur(p, blok, d, simdi) {
-  // Once sil, sonra oldur: olurken yere tek esya dusmemeli.
-  esyalariSil(p);
   const neye = SU.has(blok.typeId) ? { text: "bataklık suyu" } : { translate: blok.localizationKey };
   world.sendMessage({ rawtext: [
-    { text: "§2☠ §f" + p.name + " §7yeşile dokundu (§a" }, neye, { text: "§7). Eşyaları silindi." },
+    { text: "§2☠ §f" + p.name + " §7yeşile dokundu (§a" }, neye, { text: "§7)." },
   ] });
   if (p.kill()) d.oldu = true;
   else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
@@ -203,7 +193,7 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
 });
 
 // Baska bir nedenle olen (iskelet, dusme) oyuncu da yeniden dogana kadar
-// denetlenmez: yoksa cimde yatan olu icin esya silinir ve duyuru cikar
+// denetlenmez: yoksa cimde yatan olu icin ikinci bir duyuru cikar
 // (emulatorde oldu, 2026-11-19).
 world.afterEvents.entityDie.subscribe((ev) => {
   const d = durum.get(ev.deadEntity.id);

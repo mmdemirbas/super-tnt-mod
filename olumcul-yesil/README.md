@@ -4,7 +4,7 @@ Minecraft Bedrock için bir davranış paketi. Super TNT'den bağımsızdır: ke
 kimlikleri ve kendi sürümü vardır, aynı dünyada onunla birlikte ya da tek başına
 açılabilir.
 
-**Kural:** yeşil bir bloğa *değen* oyuncu ölür ve bütün eşyaları silinir.
+**Kural:** yeşil bir bloğa *değen* oyuncu ölür; eşyaları öldüğü yere düşer.
 
 ## Ne ölüm, ne değil?
 
@@ -20,8 +20,9 @@ açılabilir.
 | Bataklık dışındaki suya girmek | yaşar |
 | Bataklık suyunun üstünde kayıkla gitmek | yaşar (suya oyuncu değil kayık değiyor) |
 
-Ölen oyuncunun envanteri, zırhı, öbür elindeki ve imlecindeki eşya ölmeden
-önce silinir; yere bir şey düşmez. Ender sandığına dokunulmaz.
+Pakette eşyaya dokunan kod yoktur: ölen oyuncunun eşyaları, her ölümde olduğu
+gibi, öldüğü yere düşer. Onları geri almak için oraya yeşile değmeden dönmek
+gerekir. Dünyada "envanteri koru" açıksa eşyalar oyuncuda kalır.
 
 ## Doğulan yer turuncu
 

@@ -24,7 +24,7 @@ VANILLA = HERE.parent / "bedrock" / "tools" / "vanilla_ids.json"
 
 # Minecraft ice aktarmayi kimlik + surume gore tekiller: tablete giden HER
 # derlemede artir, yoksa "zaten var" der ve eskisi calismaya devam eder.
-VERSION = [1, 2, 1]
+VERSION = [1, 3, 0]
 # getBiome @minecraft/server 2.3.0 ile geldi; o da Minecraft 1.21.120 ister.
 MIN_ENGINE = [1, 21, 120]
 SERVER_API = "2.3.0"
@@ -136,10 +136,10 @@ def simge(olcek=8):
 
 DIL = {
     "en_US": ("Deadly Green",
-              "Touch anything green and you die, and your items are gone. "
+              "Touch anything green and you die; your items drop where you died. "
               "Digging it from a distance is safe."),
     "tr_TR": ("Ölümcül Yeşil",
-              "Yeşil bir şeye dokunursan ölürsün, eşyaların da silinir. "
+              "Yeşil bir şeye dokunursan ölürsün, eşyaların öldüğün yere düşer. "
               "Değmeden uzaktan kazmak serbest."),
 }
 
