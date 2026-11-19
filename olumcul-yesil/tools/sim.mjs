@@ -43,8 +43,9 @@ const TAS = "minecraft:stone";
 
 // Sayac ilk hareketle baslar: oyuncu dogdugu yerde bir tick gorulur, sonra
 // basini cevirir. Bundan sonraki KORUMA tick'i koruma suresidir.
+const YERLESME = 20;      // main.js ile ayni: durus dogustan 1 sn sonra kaydedilir
 function kipirdat(p) {
-  __sim.tick(1);
+  __sim.tick(YERLESME + 1);
   p.bakis = { x: 0, y: p.bakis.y + 10 };
 }
 
@@ -95,6 +96,10 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
 
   // Yeniden dogunca yine koruma, sonra yine kural.
   __sim.dogur(p);
+  // Oyun, oyuncuyu dogustan hemen sonra dogma noktasina tasir: bu hareket degil.
+  __sim.tick(3);
+  p.location = { x: 0.5, y: 64, z: 0.4 };
+  p.bakis = { x: 0, y: 90 };
   __sim.tick(KORUMA + 100);
   ok(!p.olu, "yeniden dogan oyuncu kipirdamadan sayac baslamaz (ekran yuklenirken olmez)");
   ok(p.eylemCubugu.at(-1).includes("hareket edince"), "beklerken ne bekledigi yazar", p.eylemCubugu.at(-1));
@@ -136,7 +141,7 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   const dim = __sim.yeniDunya();
   for (let x = -3; x <= 3; x++) __sim.blok(dim, x, 63, 0, "minecraft:grass_block");
   const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
-  __sim.tick(1);
+  __sim.tick(YERLESME + 1);
   p.location = { x: 1.5, y: 64, z: 0.5 };
   __sim.tick(KORUMA + 20);
   ok(p.olu, "yurumek de sayaci baslatir");

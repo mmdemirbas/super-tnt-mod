@@ -29,11 +29,16 @@ const SU = new Set(["minecraft:water", "minecraft:flowing_water"]);
 const EN_BUYUK_PAY = 0.02;
 const YARI_EN = 0.3;                 // oyuncu 0.6 blok genisliginde
 const KORUMA = 200;                  // dogunca 10 saniye (20 tick = 1 sn)
+// Dogustan sonra durusun kaydedilmesine kadar gecen sure. Oyun, oyuncuyu
+// playerSpawn'dan SONRA dogma noktasina tasiyabiliyor; durus hemen kaydedilirse
+// o tasima "hareket" sayilir ve sayac kendiliginden baslar.
+const YERLESME = 20;
 const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
               EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod,
-//                    durus: hareket bekleniyorsa dogdugu andaki yer ve bakis }
+//                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
+//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -98,9 +103,12 @@ function oldur(p, blok, d, simdi) {
 }
 
 // Dogdugu yerde, dogdugu yone bakarak mi duruyor? Dusmek (y) hareket sayilmaz.
-function kipirdamadi(p, d) {
+function kipirdamadi(p, d, simdi) {
   const yer = p.location, bakis = p.getRotation();
-  if (d.durus === true) d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
+  if (typeof d.durus === "number") {
+    if (simdi < d.durus) return true;
+    d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
+  }
   const s = d.durus;
   return Math.abs(yer.x - s.x) < 0.05 && Math.abs(yer.z - s.z) < 0.05 && bakis.x === s.bx && bakis.y === s.by;
 }
@@ -111,7 +119,7 @@ function denetle(p, simdi) {
   // Ilk gorus (dunya acildi, betik yeniden yuklendi) ya da yaraticidan
   // hayatta kalmaya gecis: dogmus gibi koruma ver.
   if (!d || d.mod !== mod) {
-    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod, durus: d ? null : true };
+    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod, durus: d ? null : simdi + YERLESME };
     durum.set(p.id, d);
   }
   if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;
@@ -120,7 +128,7 @@ function denetle(p, simdi) {
   // gelir; sayac o an baslasa yavas bir cihazda oyuncu dunyayi gormeden olur
   // (emulatorde oldu, 2026-11-19).
   if (d.durus) {
-    if (kipirdamadi(p, d)) {
+    if (kipirdamadi(p, d, simdi)) {
       d.koruma = simdi + KORUMA;
       if (simdi % 20 === 0) p.onScreenDisplay.setActionBar("§aKoruma: §fhareket edince " + KORUMA / 20 + " sn başlar");
       return;
@@ -143,7 +151,7 @@ function denetle(p, simdi) {
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
   const eski = durum.get(ev.player.id);
-  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined, durus: true });
+  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined, durus: system.currentTick + YERLESME });
 });
 
 world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });

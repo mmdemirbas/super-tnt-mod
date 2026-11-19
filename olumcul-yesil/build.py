@@ -24,7 +24,7 @@ VANILLA = HERE.parent / "bedrock" / "tools" / "vanilla_ids.json"
 
 # Minecraft ice aktarmayi kimlik + surume gore tekiller: tablete giden HER
 # derlemede artir, yoksa "zaten var" der ve eskisi calismaya devam eder.
-VERSION = [1, 0, 1]
+VERSION = [1, 0, 2]
 # getBiome @minecraft/server 2.3.0 ile geldi; o da Minecraft 1.21.120 ister.
 MIN_ENGINE = [1, 21, 120]
 SERVER_API = "2.3.0"
@@ -151,6 +151,7 @@ def build():
         raise SystemExit("src/main.js icinde tam bir tane __YESIL__ olmali")
     betik = kaynak.replace("__YESIL__", json.dumps(tablo, indent=2))
 
+    surum = ".".join(map(str, VERSION))
     shutil.rmtree(BP, ignore_errors=True)
     (BP / "scripts").mkdir(parents=True)
     (BP / "texts").mkdir()
@@ -158,7 +159,10 @@ def build():
     (BP / "pack_icon.png").write_bytes(simge())
     (BP / "texts" / "languages.json").write_text(json.dumps(list(DIL)))
     for dil, (ad, aciklama) in DIL.items():
-        (BP / "texts" / f"{dil}.lang").write_text(f"pack.name={ad}\npack.description={aciklama}\n")
+        # Surum adin icinde: Minecraft ayni paketin iki surumunu listede yan yana
+        # gosterir ve baska hicbir yerde hangisinin hangisi oldugunu soylemez.
+        (BP / "texts" / f"{dil}.lang").write_text(
+            f"pack.name={ad} v{surum}\npack.description={aciklama}\n")
     manifest = {
         "format_version": 2,
         "header": {"name": "pack.name", "description": "pack.description",
@@ -177,7 +181,6 @@ def build():
         for dosya in sorted(BP.rglob("*")):
             if dosya.is_file():
                 z.write(dosya, f"{BP.name}/{dosya.relative_to(BP)}")
-    surum = ".".join(map(str, VERSION))
     print(f"Olumcul Yesil {surum}: {len(tablo)} yesil blok + bataklik suyu")
     print(f"paket: {OUT}")
 
