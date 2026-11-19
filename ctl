@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
-# Super TNT — tek komut derleme + dagitim.
+# Bu depodaki Minecraft modlari icin tek komut: derleme, test, dagitim.
+# Hangi modlar oldugu asagidaki MODLAR tablosunda; yeni mod = yeni satir.
 #
 # Ne yaptigini ./ctl --list soyler; islemler ajans.toml'da tanimli, her biri
 # asagida bir op_<fiil>[_<hedef>] fonksiyonu (sozlesme:
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
-# Derleme (bedrock/build.py) her gonderimde bir kez calisir. Android tarafi
-# mevcut deploy/deploy.sh'i (push + dogrulama + Samsung MediaStore duzeltmesi)
-# yeniden kullanir.
+# Mod adi verilmezse islem BUTUN modlara uygulanir; verilirse yalniz onlara.
+# Mod adlari ile tablet adlari ayni satirda, herhangi bir sirada yazilabilir.
+# Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
+# (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
 #
 # ORNEKLER
-#   ./ctl deploy android                # iki tablete birden, kablosuz
-#   ./ctl deploy android zeynep         # yalniz Zeynep'in tableti
-#   ./ctl deploy android omer           # yalniz Omer'in tableti
+#   ./ctl deploy android                # butun modlar, iki tablete, kablosuz
+#   ./ctl deploy android zeynep         # butun modlar, yalniz Zeynep'in tableti
+#   ./ctl deploy android yesil          # yalniz Olumcul Yesil, iki tablete
+#   ./ctl deploy android tnt omer       # yalniz Super TNT, yalniz Omer'in tableti
+#   ./ctl build yesil                   # yalniz derle
+#   ./ctl verify                        # butun modlarin test kapisi
 #   ./ctl setup wifi kur                # ILK kurulum (bir kereligine kablo)
 #   ./ctl deploy android-emu
 #   AVD=bb_tablet ./ctl deploy android-emu
 #   IOS_SIM='iPhone 17 Pro' ./ctl deploy ios-sim
-#   ./ctl status                        # hangi AVD ve simulator adlari var
-#   MOD=yesil ./ctl deploy android      # ikinci paket: Olumcul Yesil
+#   ./ctl status                        # modlar, cihazlar, AVD ve simulator adlari
 #
 # NOTLAR
 #   * android: kablo GEREKMEZ. Ayni wifi yeterli; baglantiyi ./ctl kendi kurar.
@@ -38,15 +42,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 DEPLOY="$ROOT/deploy/deploy.sh"
-# Depoda iki bagimsiz paket var; MOD hangisinin derlenip gonderilecegini secer.
-#   ./ctl deploy android              -> Super TNT (varsayilan)
-#   MOD=yesil ./ctl deploy android    -> Olumcul Yesil (olumcul-yesil/)
-case "${MOD:-tnt}" in
-  tnt)   BUILD_PY="$ROOT/bedrock/build.py";       MCADDON="$ROOT/bedrock/out/SuperTNT.mcaddon" ;;
-  yesil) BUILD_PY="$ROOT/olumcul-yesil/build.py"; MCADDON="$ROOT/olumcul-yesil/out/OlumculYesil.mcaddon" ;;
-  *) printf '✗ MOD=%s: tnt ya da yesil olmali\n' "$MOD" >&2; exit 64 ;;
-esac
-export MCADDON                            # deploy/deploy.sh bunu gonderir
+# ---- modlar ---------------------------------------------------------------
+# ad | baslik | derleyici | urettigi paket | test kapisi   (yollar depo kokune gore)
+# Yeni bir mod eklemek = buraya bir satir. Ad, tablet kod adlariyla cakismamali.
+MODLAR='tnt|Super TNT|bedrock/build.py|bedrock/out/SuperTNT.mcaddon|bedrock/tools/test.sh
+yesil|Olumcul Yesil|olumcul-yesil/build.py|olumcul-yesil/out/OlumculYesil.mcaddon|olumcul-yesil/tools/test.sh'
 ADB="${ADB:-adb}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"
@@ -169,13 +169,44 @@ tablet_sec() {
   printf '%s\n' "${secilen# }"
 }
 
-# ---- ortak adimlar --------------------------------------------------------
-derle() {
-  header "derle"
-  python3 "$BUILD_PY" | tail -3
-  [ -f "$MCADDON" ] || { err "derleme ciktisi yok: $MCADDON"; exit 1; }
-  ok "hazir: $(basename "$MCADDON")"
+# ---- modlar: tablo okuma ve arguman ayirma ---------------------------------
+mod_adlari()  { printf '%s\n' "$MODLAR" | cut -d'|' -f1; }
+mod_mu()      { mod_adlari | grep -qx -- "$1"; }
+# mod_alan <ad> <sutun>: 2 baslik, 3 derleyici, 4 paket, 5 test kapisi
+mod_alan()    { printf '%s\n' "$MODLAR" | awk -F'|' -v m="$1" -v n="$2" '$1==m {print $n}'; }
+mod_baslik()  { mod_alan "$1" 2; }
+mod_paket()   { printf '%s/%s\n' "$ROOT" "$(mod_alan "$1" 4)"; }
+
+# Argumanlari ikiye ayirir: mod adlari SECILI'ye, gerisi (tablet adi vb.)
+# KALAN'a. Mod adi verilmediyse SECILI butun modlardir.
+SECILI=""; KALAN=""
+ayir() {
+  local a
+  SECILI=""; KALAN=""
+  for a in "$@"; do
+    if mod_mu "$a"; then
+      case " $SECILI " in *" $a "*) ;; *) SECILI="$SECILI $a" ;; esac
+    else
+      KALAN="$KALAN $a"
+    fi
+  done
+  SECILI="${SECILI# }"; KALAN="${KALAN# }"
+  [ -n "$SECILI" ] || SECILI="$(mod_adlari | tr '\n' ' ')"; SECILI="${SECILI% }"
 }
+# Bu islem mod adindan baska arguman almaz.
+yalniz_mod() {
+  [ -z "$KALAN" ] || { err "bilinmeyen mod: $KALAN  (modlar: $(mod_adlari | tr '\n' ' '))"; exit 64; }
+}
+
+# ---- ortak adimlar --------------------------------------------------------
+derle() {   # derle <mod>
+  local paket; paket="$(mod_paket "$1")"
+  header "derle: $(mod_baslik "$1")"
+  python3 "$ROOT/$(mod_alan "$1" 3)" | tail -3
+  [ -f "$paket" ] || { err "derleme ciktisi yok: $paket"; exit 1; }
+  ok "hazir: $(basename "$paket")"
+}
+secilenleri_derle() { local m; for m in $SECILI; do derle "$m"; done; }
 
 # Calisan emulatorlerden AVD adi $1 olanin seri numarasi. Baska bir proje
 # (bilgebaykus) ayni anda kendi AVD'siyle calisabilir; "ilk emulator" onunki
@@ -236,7 +267,7 @@ android_launch_mc() {
     "$ADB" -s "$serial" shell monkey -p "$MC_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
     ok "Minecraft acildi — Ayarlar > Global Kaynaklar/Davranislar'da paketi etkinlestir"
   else
-    warn "Minecraft bu cihazda kurulu degil. Dosya gonderildi: Indirilenler > $(basename "$MCADDON")"
+    warn "Minecraft bu cihazda kurulu degil. Dosyalar gonderildi: Indirilenler"
   fi
 }
 
@@ -244,24 +275,33 @@ android_launch_mc() {
 # Islemler — ajans.toml'daki her anahtar icin bir op_ fonksiyonu.
 # ==========================================================================
 
-op_build() { derle; }
+# ./ctl build [mod...]
+op_build() { ayir "$@"; yalniz_mod; secilenleri_derle; }
 
 # Tablete gondermeden onceki tam kapi. Once ajans.toml ile buradaki op_
-# fonksiyonlarinin uyusmasi (pano islemleri oradan okuyor), sonra paketin dort
-# katmani (bedrock/tools/test.sh; CI de onu kosar).
+# fonksiyonlarinin uyusmasi (pano islemleri oradan okuyor), sonra secilen her
+# modun kendi test kapisi (CI de onlari kosar).
+# ./ctl verify [mod...]
 op_verify() {
+  ayir "$@"; yalniz_mod
   header "ajans.toml ve ctl"
   "$ROOT/ctl" --check || { err "ajans.toml ile ctl uyusmuyor (yukari bak)"; exit 1; }
-  bash "$ROOT/bedrock/tools/test.sh"
-  bash "$ROOT/olumcul-yesil/tools/test.sh"
+  local m kalan=0
+  for m in $SECILI; do
+    header "test: $(mod_baslik "$m")"
+    bash "$ROOT/$(mod_alan "$m" 5)" || kalan=$((kalan + 1))
+  done
+  [ "$kalan" -eq 0 ] || { err "$kalan modun testi gecmedi"; exit 1; }
 }
 
-# ./ctl deploy android            -> bagli tum tabletler
-# ./ctl deploy android zeynep     -> yalniz o cocugun tableti
+# ./ctl deploy android [mod...] [tablet]
+#   mod verilmezse butun modlar, tablet verilmezse bagli butun tabletler
 op_deploy_android() {
-  local hedef="${1:-all}" devs
+  ayir "$@"
+  local hedef="${KALAN:-all}" devs
+  case "$hedef" in *" "*) err "tek tablet adi ver: $hedef"; exit 64 ;; esac
   need "$ADB"
-  derle
+  secilenleri_derle
   # Kablosuz baglantiyi KENDI kurar; ayri bir komut calistirmak gerekmez.
   # Zaten bagliysa "already connected" doner, zararsiz.
   devs="$(tablet_sec "$hedef")"
@@ -272,11 +312,11 @@ op_deploy_android() {
   fi
   if [ -z "$devs" ]; then
     if [ "$hedef" != "all" ]; then
-      hold "'$hedef' bagli degil. Bagli olanlar icin: ./ctl status"
+      hold "'$hedef' bagli degil (mod da degil: $(mod_adlari | tr '\n' ' ')). Bagli olanlar icin: ./ctl status"
     fi
     hold "tablet yok. Tablet acik ve ayni wifi'da mi? Ilk kurulum: ./ctl setup wifi kur"
   fi
-  local d ad
+  local d ad m
   for d in $devs; do
     ad="$(seri_to_ad "$(transport_seri "$d")")"
     if transport_usb_mu "$d"; then
@@ -284,29 +324,33 @@ op_deploy_android() {
     else
       header "gonder: ${ad:-$d} (kablosuz)"
     fi
-    "$DEPLOY" --no-build "$d"
+    for m in $SECILI; do "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$d"; done
   done
 }
 
 # iPhone'a uygulama KURMAZ: paketi iCloud Drive'a birakir, iPhone'da Dosyalar
 # uygulamasindan Minecraft ile acilir.
 op_deploy_icloud() {
+  ayir "$@"; yalniz_mod
   need xcrun
-  derle
+  secilenleri_derle
   header "iPhone'a gonder (iCloud Drive)"
   if xcrun devicectl list devices 2>/dev/null | grep -qiE 'iphone'; then
     ok "USB'de iPhone algilandi (dosya iCloud ile senkronlanir)"
   else
     warn "USB'de iPhone gorunmuyor — iCloud yine de acik oturuma senkronlar"
   fi
-  local name dir
-  name="$(basename "$MCADDON")"
+  # Klasorun adi SuperTNT kaliyor: iPhone'da bakilan yer orasi.
+  local m paket dir
   dir="$HOME/Library/Mobile Documents/com~apple~CloudDocs/SuperTNT"
   mkdir -p "$dir"
-  cp "$MCADDON" "$dir/$name"
-  ok "iCloud Drive'a kopyalandi: iCloud Drive > SuperTNT > $name"
+  for m in $SECILI; do
+    paket="$(mod_paket "$m")"
+    cp "$paket" "$dir/$(basename "$paket")"
+    ok "iCloud Drive'a kopyalandi: iCloud Drive > SuperTNT > $(basename "$paket")"
+  done
   cat <<EOF
-  iPhone'da: Dosyalar (Files) > iCloud Drive > SuperTNT > $name
+  iPhone'da: Dosyalar (Files) > iCloud Drive > SuperTNT
              dosyaya dokun -> Minecraft ile ac.
   Neden iCloud: App Store Minecraft'ina USB'den dogrudan dosya yazilamaz
   (Apple uygulama kutusu erisimi kapali); iCloud tek guvenilir kanaldir.
@@ -314,17 +358,21 @@ EOF
 }
 
 op_deploy_android_emu() {
+  ayir "$@"; yalniz_mod
   need "$ADB"
-  derle
-  local serial; serial="$(ensure_emulator)"
+  secilenleri_derle
+  local serial m; serial="$(ensure_emulator)"
   header "emulatore gonder ($serial)"
-  "$DEPLOY" --no-build "$serial"  # yalnizca bu emulator hedeflenir
+  for m in $SECILI; do   # yalnizca bu emulator hedeflenir
+    "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$serial"
+  done
   android_launch_mc "$serial"
 }
 
 op_deploy_ios_sim() {
+  ayir "$@"; yalniz_mod
   need xcrun
-  derle
+  secilenleri_derle
   header "iPhone simulator"
   local dev="${IOS_SIM:-iPhone 17}"
   xcrun simctl boot "$dev" 2>/dev/null || true      # zaten aciksa hata verir -> yut
@@ -335,7 +383,6 @@ op_deploy_ios_sim() {
   SINIRLAMA: Minecraft Bedrock iOS Simulator'da CALISMAZ — App Store yalnizca
   gercek cihaz (arm64) surumunu dagitir, simulator surumu yoktur. Bu komut
   simulatoru acmaktan oteye gidemez. Gercek iOS denemesi icin: ./ctl deploy icloud
-  .mcaddon: $MCADDON
 EOF
 }
 
@@ -366,6 +413,9 @@ op_setup_wifi() {
 }
 
 op_status() {
+  header "modlar  (./ctl build|verify|deploy <hedef> [mod...])"
+  local m
+  for m in $(mod_adlari); do printf '  %-10s %-16s %s\n' "$m" "$(mod_baslik "$m")" "$(mod_alan "$m" 4)"; done
   header "bagli Android cihazlar (kod adi — transport — baglanti)"
   local t seri ad var=0
   for t in $("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}'); do

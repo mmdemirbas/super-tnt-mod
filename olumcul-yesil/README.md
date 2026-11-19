@@ -58,8 +58,9 @@ yaprakları, çarpık (warped) bloklar, oksitlenmiş bakır.
 
 ```bash
 bash olumcul-yesil/tools/test.sh      # build + sim + mutasyonlar
-MOD=yesil ./ctl deploy android-emu    # emülatöre
-MOD=yesil ./ctl deploy android        # tabletlere
+./ctl verify yesil                    # aynısı, ctl üzerinden
+./ctl deploy android-emu yesil        # emülatöre
+./ctl deploy android yesil            # tabletlere (mod adı yazılmazsa bütün modlar)
 ```
 
 | Dosya | İş |

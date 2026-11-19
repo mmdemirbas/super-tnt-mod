@@ -17,8 +17,8 @@ Paketi cihaza gönderir, boyutunu doğrular ve Samsung MediaStore kaydını
 temizler (bu temizlik olmadan Samsung "Dosyalarım" `.mcaddon`'ı Minecraft'a
 değil Google Play'e yönlendiriyor).
 
-`./ctl` cihazları seçip her biri için `deploy.sh --no-build <transport>`
-çağırıyor; kablosuz keşif, kod adı çözümleme ve aynı tableti iki kez
+`./ctl` cihazları seçip her cihaz ve her mod için
+`deploy.sh --no-build --file <paket> <transport>` çağırıyor; kablosuz keşif, kod adı çözümleme ve aynı tableti iki kez
 göndermeme `ctl`'de.
 
 ## secim-test.sh

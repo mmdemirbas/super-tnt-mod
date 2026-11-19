@@ -13,6 +13,7 @@
 #   deploy/deploy.sh --emu           # emulatorleri de dahil et
 #   deploy/deploy.sh --icloud        # iPhone/iPad icin iCloud Drive'a da kopyala
 #   deploy/deploy.sh R5GYC4BGJJZ     # sadece tek cihaz (seri no ya da ip:port)
+#   deploy/deploy.sh --no-build --file <yol.mcaddon> <cihaz>   # baska bir modun paketi
 #
 # Normalde bu script dogrudan CAGRILMAZ: ./ctl deploy android onu surer.
 #
@@ -22,19 +23,26 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-# ./ctl, MOD ile secilen paketin yolunu MCADDON olarak verir (--no-build ile).
-FILE="${MCADDON:-$ROOT/bedrock/out/SuperTNT.mcaddon}"
+FILE="$ROOT/bedrock/out/SuperTNT.mcaddon"
 
 BUILD=1; EMU=0; ICLOUD=0; ONLY=""
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --no-build) BUILD=0 ;;
     --emu) EMU=1 ;;
     --icloud) ICLOUD=1 ;;
-    --*) echo "bilinmeyen secenek: $arg" >&2; exit 2 ;;
-    *) ONLY="$arg" ;;
+    --file) [ $# -ge 2 ] || { echo "--file bir yol ister" >&2; exit 2; }
+            FILE="$2"; shift ;;
+    --*) echo "bilinmeyen secenek: $1" >&2; exit 2 ;;
+    *) ONLY="$1" ;;
   esac
+  shift
 done
+# Buradaki build adimi yalniz Super TNT'yi derler; baska bir paket (--file)
+# onceden derlenmis gelir.
+if [ "$BUILD" = 1 ] && [ "$FILE" != "$ROOT/bedrock/out/SuperTNT.mcaddon" ]; then
+  echo "--file, --no-build ile birlikte verilir" >&2; exit 2
+fi
 
 # 1) build
 if [ "$BUILD" = 1 ]; then
