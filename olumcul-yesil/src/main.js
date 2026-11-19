@@ -192,6 +192,14 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
   durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: ev.player.getGameMode(), durus: system.currentTick + YERLESME, zemin });
 });
 
+// Baska bir nedenle olen (iskelet, dusme) oyuncu da yeniden dogana kadar
+// denetlenmez: yoksa cimde yatan olu icin esya silinir ve duyuru cikar
+// (emulatorde oldu, 2026-11-19).
+world.afterEvents.entityDie.subscribe((ev) => {
+  const d = durum.get(ev.deadEntity.id);
+  if (d) d.oldu = true;
+});
+
 world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });
 
 let sonUyari = -KORUMA;

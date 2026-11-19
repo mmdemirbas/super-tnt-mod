@@ -46,6 +46,7 @@ const MUTASYONLAR = [
   ["dunyaya her giriste zemin doseniyor", "!ev.initialSpawn || !ev.player.getDynamicProperty(DOGDU)", "true"],
   ["olumden sonra zemin dosenmiyor", "!ev.initialSpawn || !ev.player.getDynamicProperty(DOGDU)", "ev.initialSpawn"],
   ["turuncu blok her seferinde yeniden yaziliyor", "if (blok.typeId !== ZEMIN) blok.setType(ZEMIN);", "blok.setType(ZEMIN);"],
+  ["baska nedenle olen denetlenmeye devam ediyor", "if (d) d.oldu = true;", ""],
   ["mod degisince koruma yok", "if (!d || d.mod !== mod) {", "if (!d) {"],
   ["egilen oyuncunun boyu kisalmiyor", "if (p.isSneaking) return 1.5;", ""],
   ["yukseklik siniri kirpilmiyor", "Math.min(Math.floor(ust + EN_BUYUK_PAY), sinir.max - 1)", "Math.floor(ust + EN_BUYUK_PAY)"],

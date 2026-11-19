@@ -87,7 +87,7 @@ export const system = {
 const oyuncular = [];
 const mesajlar = [];
 export const world = {
-  afterEvents: { playerSpawn: sinyal(), playerLeave: sinyal() },
+  afterEvents: { playerSpawn: sinyal(), playerLeave: sinyal(), entityDie: sinyal() },
   getAllPlayers() { return [...oyuncular]; },
   sendMessage(m) { mesajlar.push(m); },
 };
@@ -118,6 +118,11 @@ export const __sim = {
   dogur(p, initialSpawn = false) {
     p.olu = false;
     world.afterEvents.playerSpawn.yay({ player: p, initialSpawn });
+  },
+  // Baska bir nedenle olum (iskelet, dusme): oyun entityDie yayar.
+  baskaOlum(p) {
+    p.olu = true;
+    world.afterEvents.entityDie.yay({ deadEntity: p, damageSource: { cause: "projectile" } });
   },
   ayril(p) {
     oyuncular.splice(oyuncular.indexOf(p), 1);

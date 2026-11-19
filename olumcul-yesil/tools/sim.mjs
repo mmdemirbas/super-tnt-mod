@@ -233,6 +233,16 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   ok(!p.olu, "ayrilan oyuncu denetlenmez");
 }
 
+{
+  // Iskelet vurdu, oyuncu cimin ustunde olu yatiyor: esyalarina ve sohbete dokunulmaz.
+  const { p } = sahne((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"));
+  __sim.tick(KORUMA - 5);
+  __sim.baskaOlum(p);
+  __sim.tick(100);
+  ok(__sim.mesajlar.length === 0, "baska nedenle olen icin duyuru cikmaz", `${__sim.mesajlar.length} mesaj`);
+  ok(p.esyaSayisi() === 5, "baska nedenle olenin esyalari silinmez (onlari oyun yere dusurur)", `kalan ${p.esyaSayisi()}`);
+}
+
 // ------------------------------------------------- 6b. dogulan yer turuncu
 {
   // Cimenlik: zemin y=63 cim, ustunde ot, basin ustunde yaprak, yaninda agac govdesi.
