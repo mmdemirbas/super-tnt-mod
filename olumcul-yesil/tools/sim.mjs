@@ -38,7 +38,7 @@ rmSync(gecici, { recursive: true });
 ok(!yukleme, "betik modul olarak yukleniyor", yukleme && String(yukleme.stack).split("\n")[0]);
 if (yukleme) rapor();
 
-const KORUMA = 200;       // main.js ile ayni: dogunca 10 saniye
+const KORUMA = 60;        // main.js ile ayni: dogunca 3 saniye
 const TAS = "minecraft:stone";
 
 // Sayac ilk hareketle baslar: oyuncu dogdugu yerde bir tick gorulur, sonra
@@ -83,8 +83,8 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   const { p } = sahne((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"));
   __sim.tick(KORUMA - 1);
   ok(!p.olu, "cimin ustunde, koruma surerken: yasar");
-  ok(p.eylemCubugu.length > 0 && p.eylemCubugu.some((m) => m.includes("Yeşile değiyorsun")),
-     "koruma surerken uyari gosterilir", JSON.stringify(p.eylemCubugu.slice(0, 1)));
+  ok(p.eylemCubugu.some((m) => /Koruma: §f[123] sn/.test(m)), "koruma surerken geri sayim gosterilir", JSON.stringify(p.eylemCubugu.slice(-2)));
+  ok(!p.eylemCubugu.some((m) => m.includes("uzakla")), "'uzaklas' diye ayri bir sure yok");
   __sim.tick(2);
   ok(p.olu, "cimin ustunde, koruma bitince: olur");
   ok(p.olumAninda === 0, "olmeden ONCE butun esyalar silinir (envanter, kusam, imlec)", `olurken ${p.olumAninda} esya vardi`);
@@ -211,12 +211,10 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   p.mod = GameMode.Creative;
   korumadanSonra();
   ok(!p.olu && p.esyaSayisi() === 5, "yaratici modda cimde durmak: yasar, esyalar durur");
-  // Hayatta kalmaya gecince hemen olmez; once koruma.
+  // Koruma yalniz dogusta var: hayatta kalmaya gecer gecmez olur.
   p.mod = GameMode.Survival;
-  __sim.tick(KORUMA - 1);
-  ok(!p.olu, "yaraticidan hayatta kalmaya gecince koruma verilir");
-  __sim.tick(2);
-  ok(p.olu, "o koruma da bitince kural isler");
+  __sim.tick(1);
+  ok(p.olu, "yaraticidan hayatta kalmaya gecince koruma yok: cimdeyse hemen olur");
 }
 {
   const { p } = sahne((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"));
@@ -269,7 +267,6 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   ok(oku(6, 64, 0) === "minecraft:short_grass", "dairenin disindaki ot kalir");
   ok(oku(2, 64, 0) === "minecraft:oak_log", "yesil olmayan engele dokunulmaz");
   ok(oku(0, 62, 0) === "minecraft:air", "yalniz bir kat dosenir");
-  ok(p.ozellikler.get("olumcul_yesil:dogdu") === true, "ilk dogus kaydedilir");
   // Turuncunun ustunde koruma bitse de olunmez.
   p.bakis = { x: 0, y: 30 };
   korumadanSonra();
@@ -279,11 +276,23 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.tick(2);
   ok(p.olu, "daireden cime cikinca: olur");
 
-  // Olumden sonra baska bir yerde dogarsa orasi da turuncu olur.
+  const yuva = p.ozellikler.get("olumcul_yesil:yuva");
+  ok(yuva && yuva.x === 0.5 && yuva.y === 64 && yuva.z === 0.5, "ilk dogulan yer kaydedilir", JSON.stringify(yuva));
+
+  // Olumden sonra oyun onu baska bir yerde (yatagi, oldugu yer) dogursa da
+  // ilk dogdugu turuncu bolgeye isinlanir; yeni bir turuncu alan acilmaz.
   p.location = { x: -7.5, y: 64, z: -7.5 };
   __sim.dogur(p);
+  ok(p.location.x === 0.5 && p.location.y === 64 && p.location.z === 0.5, "olumden sonra ilk dogdugu yere isinlanir", JSON.stringify(p.location));
   __sim.tick(YERLESME + 1);
-  ok(oku(-8, 63, -8) === T, "olumden sonra dogulan yer de turuncu olur", oku(-8, 63, -8));
+  ok(oku(-8, 63, -8) === "minecraft:grass_block", "oyunun dogurdugu yerde yeni turuncu alan acilmaz", oku(-8, 63, -8));
+  ok(p.ozellikler.get("olumcul_yesil:yuva").x === 0.5, "yuva degismez");
+  // Turuncu bolge bozulduysa yeniden dogusta onarilir.
+  __sim.blok(dim, 3, 63, 0, "minecraft:grass_block");
+  __sim.baskaOlum(p);
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(oku(3, 63, 0) === T, "bozulan turuncu bolge yeniden dogusta onarilir", oku(3, 63, 0));
 
   // Dunyadan cikip girmek dogus degil: biraktigi yere zemin dosenmez.
   __sim.ayril(p);
@@ -293,6 +302,7 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.dogur(p, true);
   __sim.tick(YERLESME + 1);
   ok(dim.yazilan === once, "dunyaya yeniden girince zemin dosenmez", `${dim.yazilan - once} blok yazildi`);
+  ok(p.location.x === 7.5, "dunyaya yeniden giren isinlanmaz, biraktigi yerde kalir", JSON.stringify(p.location));
 
   // Ayni yerde ikinci dogus: zemin zaten turuncu, yeniden yazilmaz.
   p.location = { x: 0.5, y: 64, z: 0.5 };

@@ -51,6 +51,11 @@ class Player {
   }
   esyaSayisi() { return this.envanter.length + Object.keys(this.kusam).length + (this.imlec ? 1 : 0); }
   getGameMode() { return this.mod; }
+  teleport(yer, secenek = {}) {
+    if (typeof yer?.x !== "number" || typeof yer?.y !== "number" || typeof yer?.z !== "number") throw new Error("gecersiz yer");
+    this.location = { x: yer.x, y: yer.y, z: yer.z };
+    if (secenek.dimension) this.dimension = secenek.dimension;
+  }
   getRotation() { return { ...this.bakis }; }
   getDynamicProperty(ad) { return this.ozellikler.get(ad); }
   setDynamicProperty(ad, deger) { this.ozellikler.set(ad, deger); }
@@ -85,10 +90,15 @@ export const system = {
 };
 
 const oyuncular = [];
+let ustDunya = null;
 const mesajlar = [];
 export const world = {
   afterEvents: { playerSpawn: sinyal(), playerLeave: sinyal(), entityDie: sinyal() },
   getAllPlayers() { return [...oyuncular]; },
+  getDimension(ad) {
+    if (ad !== "overworld" && ad !== "minecraft:overworld") throw new Error("bilinmeyen boyut: " + ad);
+    return ustDunya;
+  },
   sendMessage(m) { mesajlar.push(m); },
 };
 
@@ -99,7 +109,8 @@ export const __sim = {
   yeniDunya() {
     oyuncular.length = 0;
     mesajlar.length = 0;
-    return new Dimension();
+    ustDunya = new Dimension();
+    return ustDunya;
   },
   oyuncu(dim, x, y, z) {
     const p = new Player("oyuncu" + ++sayac, dim, { x, y, z });

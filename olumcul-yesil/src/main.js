@@ -28,7 +28,8 @@ const SEKIL = {
 const SU = new Set(["minecraft:water", "minecraft:flowing_water"]);
 const EN_BUYUK_PAY = 0.02;
 const YARI_EN = 0.3;                 // oyuncu 0.6 blok genisliginde
-const KORUMA = 200;                  // dogunca 10 saniye (20 tick = 1 sn)
+const KORUMA = 60;                   // dogunca 3 saniye (20 tick = 1 sn)
+const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 // Dogustan sonra durusun kaydedilmesine kadar gecen sure. Oyun, oyuncuyu
 // playerSpawn'dan SONRA dogma noktasina tasiyabiliyor; durus hemen kaydedilirse
 // o tasima "hareket" sayilir ve sayac kendiliginden baslar.
@@ -37,11 +38,11 @@ const YERLESME = 20;
 const ZEMIN = "minecraft:orange_concrete";
 const ZEMIN_YARICAP = 5;
 const ZEMIN_BOSLUK = 4;              // dairenin ustunde temizlenen yukseklik (ziplama payiyla)
-const DOGDU = "olumcul_yesil:dogdu"; // oyuncu bu dunyada ilk dogusunu yapti mi
+const YUVA = "olumcul_yesil:yuva";   // oyuncunun bu dunyada ILK dogdugu yer; her olumden sonra oraya doner
 const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
               EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
-// oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod,
+// oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
 //                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
 //                    zemin: durus kaydedilirken turuncu zemin dosenecek mi }
@@ -142,7 +143,7 @@ function kipirdamadi(p, d, simdi) {
     if (d.zemin) {
       d.zemin = false;
       turuncuZemin(p);
-      p.setDynamicProperty(DOGDU, true);
+      if (!p.getDynamicProperty(YUVA)) p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
     }
   }
   const s = d.durus;
@@ -152,10 +153,10 @@ function kipirdamadi(p, d, simdi) {
 function denetle(p, simdi) {
   const mod = p.getGameMode();
   let d = durum.get(p.id);
-  // Ilk gorus (dunya acildi, betik yeniden yuklendi) ya da yaraticidan
-  // hayatta kalmaya gecis: dogmus gibi koruma ver.
-  if (!d || d.mod !== mod) {
-    d = { koruma: simdi + KORUMA, oldu: d ? d.oldu : false, mod, durus: d ? null : simdi + YERLESME };
+  // Ilk gorus (betik yeniden yuklendi): dogmus gibi koruma ver. Koruma YALNIZ
+  // dogusta vardir; mod degistirmek ya da baska bir sey yeni koruma vermez.
+  if (!d) {
+    d = { koruma: simdi + KORUMA, oldu: false, durus: simdi + YERLESME };
     durum.set(p.id, d);
   }
   if (mod !== GameMode.Survival && mod !== GameMode.Adventure) return;
@@ -178,18 +179,20 @@ function denetle(p, simdi) {
     return;
   }
   if (kalan % 10 === 0) {
-    const sn = Math.ceil(kalan / 20);
-    p.onScreenDisplay.setActionBar(degdigiYesil(p)
-      ? "§c☠ Yeşile değiyorsun! §f" + sn + " sn içinde uzaklaş"
-      : "§aKoruma: §f" + sn + " sn");
+    p.onScreenDisplay.setActionBar("§aKoruma: §f" + Math.ceil(kalan / 20) + " sn");
   }
 }
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
-  // Zemin, DOGULAN yere doseniyor: olumden sonraki her dogus ve dunyaya ilk giris.
-  // Dunyaya sonraki girisler dogus degil, oyuncu biraktigi yerde belirir.
-  const zemin = !ev.initialSpawn || !ev.player.getDynamicProperty(DOGDU);
-  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: ev.player.getGameMode(), durus: system.currentTick + YERLESME, zemin });
+  const p = ev.player;
+  const yuva = p.getDynamicProperty(YUVA);
+  // Olumden sonra oyuncu oldugu ya da yattigi yerde degil, bu dunyada ilk
+  // dogdugu turuncu bolgede dogar. Ilk dogusun yeri hep ust dunyadadir.
+  if (!ev.initialSpawn && yuva) p.teleport(yuva, { dimension: world.getDimension("overworld") });
+  // Zemin: ilk dogusta dosenir, sonraki her dogusta (bozulduysa) onarilir.
+  // Dunyadan cikip girmek dogus degil, oyuncu biraktigi yerde belirir.
+  const zemin = !ev.initialSpawn || !yuva;
+  durum.set(p.id, { koruma: system.currentTick + KORUMA, oldu: false, durus: system.currentTick + YERLESME, zemin });
 });
 
 // Baska bir nedenle olen (iskelet, dusme) oyuncu da yeniden dogana kadar
@@ -202,7 +205,7 @@ world.afterEvents.entityDie.subscribe((ev) => {
 
 world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });
 
-let sonUyari = -KORUMA;
+let sonUyari = -UYARI_ARASI;
 system.runInterval(() => {
   const simdi = system.currentTick;
   for (const p of world.getAllPlayers()) {
@@ -211,7 +214,7 @@ system.runInterval(() => {
     } catch (e) {
       // Tek oyuncudaki hata digerlerinin denetimini durdurmasin; gunluge en
       // cok 10 saniyede bir dusur.
-      if (simdi - sonUyari >= KORUMA) {
+      if (simdi - sonUyari >= UYARI_ARASI) {
         sonUyari = simdi;
         console.warn("[olumcul-yesil] " + (e && e.stack ? e.stack : e));
       }

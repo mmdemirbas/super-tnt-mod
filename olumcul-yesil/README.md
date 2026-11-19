@@ -25,24 +25,22 @@ açılabilir.
 
 ## Doğulan yer turuncu
 
-Oyuncu doğduğunda ayağının altına beş blok yarıçaplı turuncu (beton) bir daire
-döşenir ve dairenin üstündeki yeşil bloklar (ot, yaprak) kaldırılır. Dünyaya ilk
-girişte ve her ölümden sonra, nerede doğulursa orada olur: yatağın yanında
-doğan oyuncunun yatak odası da turuncu olur. Dünyadan çıkıp girmek doğuş
-sayılmaz. Yeşil olmayan engellere (ağaç gövdesi, toprak yamaç) dokunulmaz.
+Oyuncu bir dünyada ilk doğduğunda ayağının altına beş blok yarıçaplı turuncu
+(beton) bir daire döşenir ve dairenin üstündeki yeşil bloklar (ot, yaprak)
+kaldırılır. Yeşil olmayan engellere (ağaç gövdesi, toprak yamaç) dokunulmaz.
 
-## İki ek kural
+Her ölümden sonra oyuncu, öldüğü ya da yattığı yerde değil, **bu ilk turuncu
+bölgede** doğar; bölge bozulduysa onarılır. Dünyadan çıkıp girmek doğuş
+sayılmaz: oyuncu bıraktığı yerde belirir.
 
-Bunlar istenen kuralın üstüne eklendi, çünkü onlarsız oyun oynanmıyor:
+## Koruma yalnız doğuşta
 
-- **Doğunca 10 saniye koruma.** Dünyaların çoğunda doğma noktası çimdir; koruma
-  olmasa oyuncu doğar doğmaz ölür ve bu sonsuza dek sürer. Sayaç oyuncunun ilk
-  hareketiyle (yürümek ya da bakınmak) başlar, yoksa dünya yüklenirken akıp
-  biter. Koruma süresince
-  ekranda geri sayım görünür; o sürede yeşilden uzaklaşmak (ya da altındaki çimi
-  kazıp toprağa inmek) gerekir. Yaratıcıdan hayatta kalmaya geçince de verilir.
+- **Doğunca 3 saniye koruma.** Sayaç oyuncunun ilk hareketiyle (yürümek ya da
+  bakınmak) başlar, yoksa dünya yüklenirken akıp biter; ekranda geri sayım
+  görünür. Başka hiçbir koruma yoktur: süre bitince yeşile değen o an ölür,
+  "uzaklaş" diye bir uyarı süresi verilmez.
 - **Yaratıcı ve izleyici modunda kural işlemez.** Yalnız hayatta kalma ve macera
-  modunda ölünür.
+  modunda ölünür; yaratıcıdan hayatta kalmaya geçmek koruma vermez.
 
 ## Hangi bloklar yeşil?
 
