@@ -174,6 +174,9 @@ function denetle(p, simdi) {
   }
   const kalan = d.koruma - simdi;
   if (kalan <= 0) {
+    // Binekteyken (tekne, at, vagon) yesile degen oyuncu degil binektir: arada
+    // baska bir sey var. Inince kural yeniden isler.
+    if (p.getComponent("minecraft:riding")?.entityRidingOn) return;
     const blok = degdigiYesil(p);
     if (blok) oldur(p, blok, d, simdi);
     return;

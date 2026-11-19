@@ -38,6 +38,7 @@ class Player {
   isOnGround = true; isInWater = false;
   mod = GameMode.Survival;
   olu = false;
+  binek = null;                    // bindigi varlik (tekne, at); yoksa null
   bakis = { x: 0, y: 0 };
   ozellikler = new Map();          // dynamic property'ler: dunyada kalici
   olumAninda = null;               // kill() cagrildiginda uzerinde ne vardi
@@ -62,6 +63,7 @@ class Player {
   setDynamicProperty(ad, deger) { this.ozellikler.set(ad, deger); }
   getComponent(ad) {
     const p = this;
+    if (ad === "minecraft:riding") return p.binek ? { entityRidingOn: p.binek } : undefined;
     if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
     if (ad === "minecraft:equippable") return { setEquipment(yuva, esya) {
       if (!(yuva in EquipmentSlot)) throw new Error("gecersiz yuva: " + yuva);

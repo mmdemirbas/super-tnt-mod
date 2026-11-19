@@ -37,6 +37,7 @@ const MUTASYONLAR = [
   ["ilk dogusta yere inmesi beklenmiyor", "if (!p.isOnGround && !p.isInWater) return true;", ""],
   ["suda dogan sonsuza dek bekliyor", "if (!p.isOnGround && !p.isInWater) return true;", "if (!p.isOnGround) return true;"],
   ["onarim oyuncunun o anki yerine yapiliyor", "turuncuZemin(world.getDimension(\"overworld\"), yuva);", "turuncuZemin(p.dimension, yer);"],
+  ["binekteyken de oluyor", "    if (p.getComponent(\"minecraft:riding\")?.entityRidingOn) return;\n", ""],
   ["zemin yaricapi 4", "const ZEMIN_YARICAP = 5;", "const ZEMIN_YARICAP = 4;"],
   ["zemin kare, daire degil", "if (dx * dx + dz * dz > r2) continue;", ""],
   ["zemin koseli: capraz bes blok disarida", "(ZEMIN_YARICAP + 0.5) ** 2", "(ZEMIN_YARICAP - 0.5) ** 2"],

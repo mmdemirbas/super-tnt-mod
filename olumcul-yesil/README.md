@@ -18,7 +18,7 @@ açılabilir.
 | Kazılan bloğu, başka bir yeşile değmeden yerden almak | yaşar |
 | Yeşil bloğu elde ya da envanterde taşımak | yaşar |
 | Bataklık dışındaki suya girmek | yaşar |
-| Bataklık suyunun üstünde kayıkla gitmek | yaşar (suya oyuncu değil kayık değiyor) |
+| Tekneyle, atla ya da vagonla yeşilin üstünden geçmek | yaşar (yeşile oyuncu değil binek değiyor); inince kural işler |
 
 Pakette eşyaya dokunan kod yoktur: ölen oyuncunun eşyaları, her ölümde olduğu
 gibi, öldüğü yere düşer. Onları geri almak için oraya yeşile değmeden dönmek

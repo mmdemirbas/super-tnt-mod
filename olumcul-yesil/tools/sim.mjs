@@ -242,6 +242,21 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   ok(p.esyaSayisi() === 5, "baska nedenle olenin esyalarina da dokunulmaz", `kalan ${p.esyaSayisi()}`);
 }
 
+{
+  // Tekneyle cimin ustune cikti: oturdugu icin govdesi cime ve ota gomuluyor,
+  // ama degen tekne. Inince kural isler.
+  const { p } = sahne((dim) => {
+    __sim.blok(dim, 0, 63, 0, "minecraft:grass_block");
+    __sim.blok(dim, 0, 64, 0, "minecraft:short_grass");
+  });
+  p.binek = { typeId: "minecraft:boat" };
+  korumadanSonra();
+  ok(!p.olu, "teknedeyken cimin ustunde: yasar");
+  p.binek = null;
+  __sim.tick(1);
+  ok(p.olu, "tekneden cime inince: olur");
+}
+
 // ------------------------------------------------- 6b. dogulan yer turuncu
 {
   // Cimenlik: zemin y=63 cim, ustunde ot, basin ustunde yaprak, yaninda agac govdesi.
