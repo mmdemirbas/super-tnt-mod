@@ -23,6 +23,14 @@ açılabilir.
 Ölen oyuncunun envanteri, zırhı, öbür elindeki ve imlecindeki eşya ölmeden
 önce silinir; yere bir şey düşmez. Ender sandığına dokunulmaz.
 
+## Doğulan yer turuncu
+
+Oyuncu doğduğunda ayağının altına beş blok yarıçaplı turuncu (beton) bir daire
+döşenir ve dairenin üstündeki yeşil bloklar (ot, yaprak) kaldırılır. Dünyaya ilk
+girişte ve her ölümden sonra, nerede doğulursa orada olur: yatağın yanında
+doğan oyuncunun yatak odası da turuncu olur. Dünyadan çıkıp girmek doğuş
+sayılmaz. Yeşil olmayan engellere (ağaç gövdesi, toprak yamaç) dokunulmaz.
+
 ## İki ek kural
 
 Bunlar istenen kuralın üstüne eklendi, çünkü onlarsız oyun oynanmıyor:

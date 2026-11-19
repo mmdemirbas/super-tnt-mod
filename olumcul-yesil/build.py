@@ -24,7 +24,7 @@ VANILLA = HERE.parent / "bedrock" / "tools" / "vanilla_ids.json"
 
 # Minecraft ice aktarmayi kimlik + surume gore tekiller: tablete giden HER
 # derlemede artir, yoksa "zaten var" der ve eskisi calismaya devam eder.
-VERSION = [1, 0, 2]
+VERSION = [1, 1, 0]
 # getBiome @minecraft/server 2.3.0 ile geldi; o da Minecraft 1.21.120 ister.
 MIN_ENGINE = [1, 21, 120]
 SERVER_API = "2.3.0"

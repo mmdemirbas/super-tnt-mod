@@ -14,12 +14,21 @@ class Dimension {
   heightRange = { min: -64, max: 320 };
   bloklar = new Map();
   yuklenmemis = new Set();
+  yazilan = 0;                     // setType kac kez cagrildi
   biyom = () => "minecraft:plains";
   getBlock({ x, y, z }) {
     if (y < this.heightRange.min || y >= this.heightRange.max) throw new Error("LocationOutOfWorldBoundariesError");
     if (this.yuklenmemis.has(anahtar(x, y, z))) return undefined;
+    const dim = this;
     const typeId = this.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air";
-    return { typeId, localizationKey: "tile." + typeId.split(":")[1] + ".name", location: { x, y, z } };
+    return {
+      typeId, localizationKey: "tile." + typeId.split(":")[1] + ".name", location: { x, y, z },
+      setType(yeni) {
+        if (typeof yeni !== "string" || !yeni.startsWith("minecraft:")) throw new Error("gecersiz blok: " + yeni);
+        dim.bloklar.set(anahtar(x, y, z), yeni);
+        dim.yazilan++;
+      },
+    };
   }
   getBiome(yer) { return { id: this.biyom(yer) }; }
 }
@@ -29,6 +38,7 @@ class Player {
   mod = GameMode.Survival;
   olu = false;
   bakis = { x: 0, y: 0 };
+  ozellikler = new Map();          // dynamic property'ler: dunyada kalici
   olumAninda = null;               // kill() cagrildiginda uzerinde ne vardi
   eylemCubugu = [];
   constructor(id, dimension, location) {
@@ -42,6 +52,8 @@ class Player {
   esyaSayisi() { return this.envanter.length + Object.keys(this.kusam).length + (this.imlec ? 1 : 0); }
   getGameMode() { return this.mod; }
   getRotation() { return { ...this.bakis }; }
+  getDynamicProperty(ad) { return this.ozellikler.get(ad); }
+  setDynamicProperty(ad, deger) { this.ozellikler.set(ad, deger); }
   getComponent(ad) {
     const p = this;
     if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
@@ -95,6 +107,8 @@ export const __sim = {
     return p;
   },
   blok(dim, x, y, z, typeId) { dim.bloklar.set(anahtar(x, y, z), typeId); },
+  oku(dim, x, y, z) { return dim.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air"; },
+  katil(p) { if (!oyuncular.includes(p)) oyuncular.push(p); },
   tick(n = 1) {
     for (let i = 0; i < n; i++) {
       system.currentTick++;

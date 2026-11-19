@@ -107,7 +107,7 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.tick(KORUMA - 1);
   ok(!p.olu, "yeniden dogunca koruma yeniden baslar");
   __sim.tick(2);
-  ok(p.olu, "koruma bitince hala cimdeyse yine olur");
+  ok(!p.olu, "dogdugu cim turuncuya dondugu icin koruma bitince yasar");
 }
 {
   const { p } = sahne((dim) => __sim.blok(dim, 1, 64, 0, "minecraft:oak_leaves"));
@@ -231,6 +231,85 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   __sim.ayril(p);
   __sim.tick(50);
   ok(!p.olu, "ayrilan oyuncu denetlenmez");
+}
+
+// ------------------------------------------------- 6b. dogulan yer turuncu
+{
+  // Cimenlik: zemin y=63 cim, ustunde ot, basin ustunde yaprak, yaninda agac govdesi.
+  const dim = __sim.yeniDunya();
+  for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) {
+    __sim.blok(dim, x, 63, z, "minecraft:grass_block");
+    __sim.blok(dim, x, 64, z, "minecraft:short_grass");
+    __sim.blok(dim, x, 66, z, "minecraft:oak_leaves");
+  }
+  __sim.blok(dim, 2, 64, 0, "minecraft:oak_log");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  const T = "minecraft:orange_concrete";
+  const oku = (x, y, z) => __sim.oku(dim, x, y, z);
+  ok(oku(0, 63, 0) === T, "dogulan blogun alti turuncu olur", oku(0, 63, 0));
+  ok(oku(5, 63, 0) === T && oku(-5, 63, 0) === T && oku(0, 63, 5) === T && oku(0, 63, -5) === T,
+     "bes blok otesi de turuncu");
+  ok(oku(4, 63, 3) === T && oku(3, 63, -4) === T, "daire dolu: capraz bes blok da turuncu");
+  ok(oku(6, 63, 0) === "minecraft:grass_block" && oku(4, 63, 4) === "minecraft:grass_block",
+     "dairenin disi oldugu gibi kalir", oku(6, 63, 0) + " / " + oku(4, 63, 4));
+  ok(oku(0, 64, 0) === "minecraft:air" && oku(3, 64, 3) === "minecraft:air", "dairenin ustundeki ot kalkar");
+  ok(oku(0, 66, 0) === "minecraft:air", "basin ustundeki yaprak kalkar");
+  ok(oku(6, 64, 0) === "minecraft:short_grass", "dairenin disindaki ot kalir");
+  ok(oku(2, 64, 0) === "minecraft:oak_log", "yesil olmayan engele dokunulmaz");
+  ok(oku(0, 62, 0) === "minecraft:air", "yalniz bir kat dosenir");
+  ok(p.ozellikler.get("olumcul_yesil:dogdu") === true, "ilk dogus kaydedilir");
+  // Turuncunun ustunde koruma bitse de olunmez.
+  p.bakis = { x: 0, y: 30 };
+  korumadanSonra();
+  ok(!p.olu, "turuncu zeminde koruma bitince: yasar");
+  // Daireden cikinca kural isler.
+  p.location = { x: 7.5, y: 64, z: 0.5 };
+  __sim.tick(2);
+  ok(p.olu, "daireden cime cikinca: olur");
+
+  // Olumden sonra baska bir yerde dogarsa orasi da turuncu olur.
+  p.location = { x: -7.5, y: 64, z: -7.5 };
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(oku(-8, 63, -8) === T, "olumden sonra dogulan yer de turuncu olur", oku(-8, 63, -8));
+
+  // Dunyadan cikip girmek dogus degil: biraktigi yere zemin dosenmez.
+  __sim.ayril(p);
+  p.location = { x: 7.5, y: 64, z: 7.5 };
+  __sim.katil(p);
+  const once = dim.yazilan;
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  ok(dim.yazilan === once, "dunyaya yeniden girince zemin dosenmez", `${dim.yazilan - once} blok yazildi`);
+
+  // Ayni yerde ikinci dogus: zemin zaten turuncu, yeniden yazilmaz.
+  p.location = { x: 0.5, y: 64, z: 0.5 };
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(dim.yazilan === once, "zemin zaten turuncuysa hicbir blok yeniden yazilmaz", `${dim.yazilan - once} blok yazildi`);
+}
+{
+  // Yaratici modda dogana zemin dosenmez (kural da islemiyor).
+  const dim = __sim.yeniDunya();
+  __sim.blok(dim, 0, 63, 0, "minecraft:grass_block");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  p.mod = GameMode.Creative;
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 50);
+  ok(__sim.oku(dim, 0, 63, 0) === "minecraft:grass_block", "yaratici modda zemin dosenmez");
+}
+
+{
+  // Dairenin bir kismi yuklenmemis chunk'ta: orasi atlanir, gerisi dosenir.
+  const dim = __sim.yeniDunya();
+  for (let y = 63; y <= 67; y++) dim.yuklenmemis.add(`3,${y},0`);
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  ok(uyarilar.length === 0, "zemin dosenirken yuklenmemis chunk hata atmaz", uyarilar[0]);
+  ok(__sim.oku(dim, 4, 63, 0) === "minecraft:orange_concrete", "yuklenmemis sutunun otesi yine dosenir");
 }
 
 // ------------------------------------------------- 7. dunyanin kenarlari

@@ -33,12 +33,18 @@ const KORUMA = 200;                  // dogunca 10 saniye (20 tick = 1 sn)
 // playerSpawn'dan SONRA dogma noktasina tasiyabiliyor; durus hemen kaydedilirse
 // o tasima "hareket" sayilir ve sayac kendiliginden baslar.
 const YERLESME = 20;
+// Dogulan yer: ayagin altinda turuncu bir daire, ustunde yesilden arinmis bosluk.
+const ZEMIN = "minecraft:orange_concrete";
+const ZEMIN_YARICAP = 5;
+const ZEMIN_BOSLUK = 4;              // dairenin ustunde temizlenen yukseklik (ziplama payiyla)
+const DOGDU = "olumcul_yesil:dogdu"; // oyuncu bu dunyada ilk dogusunu yapti mi
 const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
               EquipmentSlot.Feet, EquipmentSlot.Offhand];
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor, mod,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
-//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null }
+//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
+//                    zemin: durus kaydedilirken turuncu zemin dosenecek mi }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -84,6 +90,30 @@ function degdigiYesil(p) {
   return undefined;
 }
 
+// Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
+// doser, dairenin ustundeki yesil bloklari kaldirir. Yesil olmayan engellere
+// (toprak yamac, agac govdesi) dokunmaz. Iki kez calismasi ayni sonucu verir.
+function turuncuZemin(p) {
+  const dim = p.dimension;
+  const ox = Math.floor(p.location.x), oz = Math.floor(p.location.z);
+  const oy = Math.floor(p.location.y + 0.01);
+  const sinir = dim.heightRange;
+  const r2 = (ZEMIN_YARICAP + 0.5) ** 2;       // yarim blok pay: daire koseli degil yuvarlak cikar
+  for (let dx = -ZEMIN_YARICAP; dx <= ZEMIN_YARICAP; dx++) {
+    for (let dz = -ZEMIN_YARICAP; dz <= ZEMIN_YARICAP; dz++) {
+      if (dx * dx + dz * dz > r2) continue;
+      for (let dy = -1; dy < ZEMIN_BOSLUK; dy++) {
+        const y = oy + dy;
+        if (y < sinir.min || y >= sinir.max) continue;
+        const blok = dim.getBlock({ x: ox + dx, y, z: oz + dz });
+        if (!blok) continue;                   // yuklenmemis chunk
+        if (dy === -1) { if (blok.typeId !== ZEMIN) blok.setType(ZEMIN); }
+        else if (YESIL[blok.typeId]) blok.setType("minecraft:air");
+      }
+    }
+  }
+}
+
 function esyalariSil(p) {
   p.getComponent("minecraft:inventory").container.clearAll();
   const kusam = p.getComponent("minecraft:equippable");
@@ -108,6 +138,12 @@ function kipirdamadi(p, d, simdi) {
   if (typeof d.durus === "number") {
     if (simdi < d.durus) return true;
     d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
+    // Zemin de simdi doseniyor: playerSpawn aninda oyuncunun yeri henuz kesin degil.
+    if (d.zemin) {
+      d.zemin = false;
+      turuncuZemin(p);
+      p.setDynamicProperty(DOGDU, true);
+    }
   }
   const s = d.durus;
   return Math.abs(yer.x - s.x) < 0.05 && Math.abs(yer.z - s.z) < 0.05 && bakis.x === s.bx && bakis.y === s.by;
@@ -150,8 +186,10 @@ function denetle(p, simdi) {
 }
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
-  const eski = durum.get(ev.player.id);
-  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: eski ? eski.mod : undefined, durus: system.currentTick + YERLESME });
+  // Zemin, DOGULAN yere doseniyor: olumden sonraki her dogus ve dunyaya ilk giris.
+  // Dunyaya sonraki girisler dogus degil, oyuncu biraktigi yerde belirir.
+  const zemin = !ev.initialSpawn || !ev.player.getDynamicProperty(DOGDU);
+  durum.set(ev.player.id, { koruma: system.currentTick + KORUMA, oldu: false, mod: ev.player.getGameMode(), durus: system.currentTick + YERLESME, zemin });
 });
 
 world.afterEvents.playerLeave.subscribe((ev) => { durum.delete(ev.playerId); });
