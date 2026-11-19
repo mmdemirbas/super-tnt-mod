@@ -35,6 +35,7 @@ class Dimension {
 
 class Player {
   isSleeping = false; isSwimming = false; isGliding = false; isSneaking = false;
+  isOnGround = true; isInWater = false;
   mod = GameMode.Survival;
   olu = false;
   bakis = { x: 0, y: 0 };

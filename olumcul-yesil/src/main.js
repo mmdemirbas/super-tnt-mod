@@ -44,8 +44,7 @@ const ZIRH = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs,
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
-//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
-//                    zemin: durus kaydedilirken turuncu zemin dosenecek mi }
+//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -94,10 +93,9 @@ function degdigiYesil(p) {
 // Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
 // doser, dairenin ustundeki yesil bloklari kaldirir. Yesil olmayan engellere
 // (toprak yamac, agac govdesi) dokunmaz. Iki kez calismasi ayni sonucu verir.
-function turuncuZemin(p) {
-  const dim = p.dimension;
-  const ox = Math.floor(p.location.x), oz = Math.floor(p.location.z);
-  const oy = Math.floor(p.location.y + 0.01);
+function turuncuZemin(dim, yer) {
+  const ox = Math.floor(yer.x), oz = Math.floor(yer.z);
+  const oy = Math.floor(yer.y + 0.01);
   const sinir = dim.heightRange;
   const r2 = (ZEMIN_YARICAP + 0.5) ** 2;       // yarim blok pay: daire koseli degil yuvarlak cikar
   for (let dx = -ZEMIN_YARICAP; dx <= ZEMIN_YARICAP; dx++) {
@@ -138,13 +136,25 @@ function kipirdamadi(p, d, simdi) {
   const yer = p.location, bakis = p.getRotation();
   if (typeof d.durus === "number") {
     if (simdi < d.durus) return true;
-    d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
     // Zemin de simdi doseniyor: playerSpawn aninda oyuncunun yeri henuz kesin degil.
+    // Her dogusta ve dunyaya her giriste bir kez (d.zemin'i playerSpawn koyar);
+    // saglam bolgede hicbir blok yazilmaz.
     if (d.zemin) {
-      d.zemin = false;
-      turuncuZemin(p);
-      if (!p.getDynamicProperty(YUVA)) p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
+      const yuva = p.getDynamicProperty(YUVA);
+      if (yuva) {
+        // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
+        // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
+        turuncuZemin(world.getDimension("overworld"), yuva);
+      } else {
+        // Ilk dogus: ayaklar yere basana kadar bekle. Havadayken (ziplama, dusme)
+        // olculen yukseklik zemini havaya doser. Suda dogan icin yer suyun dibi
+        // degil oldugu yerdir.
+        if (!p.isOnGround && !p.isInWater) return true;
+        turuncuZemin(p.dimension, yer);
+        p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
+      }
     }
+    d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
   }
   const s = d.durus;
   return Math.abs(yer.x - s.x) < 0.05 && Math.abs(yer.z - s.z) < 0.05 && bakis.x === s.bx && bakis.y === s.by;
@@ -189,10 +199,7 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
   // Olumden sonra oyuncu oldugu ya da yattigi yerde degil, bu dunyada ilk
   // dogdugu turuncu bolgede dogar. Ilk dogusun yeri hep ust dunyadadir.
   if (!ev.initialSpawn && yuva) p.teleport(yuva, { dimension: world.getDimension("overworld") });
-  // Zemin: ilk dogusta dosenir, sonraki her dogusta (bozulduysa) onarilir.
-  // Dunyadan cikip girmek dogus degil, oyuncu biraktigi yerde belirir.
-  const zemin = !ev.initialSpawn || !yuva;
-  durum.set(p.id, { koruma: system.currentTick + KORUMA, oldu: false, durus: system.currentTick + YERLESME, zemin });
+  durum.set(p.id, { koruma: system.currentTick + KORUMA, oldu: false, durus: system.currentTick + YERLESME, zemin: true });
 });
 
 // Baska bir nedenle olen (iskelet, dusme) oyuncu da yeniden dogana kadar

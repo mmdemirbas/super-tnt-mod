@@ -322,6 +322,44 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
 }
 
 {
+  // Dogar dogmaz ziplayan oyuncu: zemin havaya degil, yere dosenir.
+  const dim = __sim.yeniDunya();
+  for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) __sim.blok(dim, x, 63, z, "minecraft:grass_block");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  p.location = { x: 0.5, y: 65.2, z: 0.5 };          // ziplamanin tepesi
+  p.isOnGround = false;
+  __sim.tick(YERLESME + 30);
+  ok(dim.yazilan === 0, "havadayken zemin dosenmez", `${dim.yazilan} blok yazildi`);
+  ok(!p.olu, "yere inmesini beklerken koruma surer");
+  p.location = { x: 0.5, y: 64, z: 0.5 };
+  p.isOnGround = true;
+  __sim.tick(1);
+  const T = "minecraft:orange_concrete";
+  ok(__sim.oku(dim, 0, 63, 0) === T, "yere inince zemin ayagin altina dosenir", __sim.oku(dim, 0, 63, 0));
+  ok(__sim.oku(dim, 0, 64, 0) === "minecraft:air" && __sim.oku(dim, 3, 64, 0) === "minecraft:air", "zemin bir blok yukari dosenmez");
+  ok(p.ozellikler.get("olumcul_yesil:yuva").y === 64, "yuva yer hizasinda kaydedilir");
+
+  // Yeniden dogup yine ziplarsa onarim yuvaya yapilir, yukari degil.
+  __sim.baskaOlum(p);
+  __sim.dogur(p);
+  p.location = { x: 0.5, y: 65.2, z: 0.5 };
+  p.isOnGround = false;
+  __sim.blok(dim, 2, 63, 0, "minecraft:grass_block");  // bolgede bir delik: onarim calisti mi gorulsun
+  __sim.tick(YERLESME + 1);
+  ok(__sim.oku(dim, 2, 63, 0) === T, "yeniden dogusta ziplarken de bolge yerinde onarilir", __sim.oku(dim, 2, 63, 0));
+  ok(__sim.oku(dim, 0, 64, 0) === "minecraft:air" && __sim.oku(dim, 3, 64, 0) === "minecraft:air", "yeniden dogusta ziplayinca yer yukselmez");
+}
+{
+  // Suda dogan oyuncu yere hic basmaz: zemin yine de dosenir.
+  const dim = __sim.yeniDunya();
+  const p = __sim.oyuncu(dim, 0.5, 62.4, 0.5);
+  p.isOnGround = false; p.isInWater = true;
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  ok(__sim.oku(dim, 0, 61, 0) === "minecraft:orange_concrete", "suda dogana da zemin dosenir", __sim.oku(dim, 0, 61, 0));
+}
+{
   // Dairenin bir kismi yuklenmemis chunk'ta: orasi atlanir, gerisi dosenir.
   const dim = __sim.yeniDunya();
   for (let y = 63; y <= 67; y++) dim.yuklenmemis.add(`3,${y},0`);
