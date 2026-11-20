@@ -94,8 +94,17 @@ if (RENK.ad === "gri") {
     __sim.tick(100);
     ok(!p.olu, "gri: bataklik suyu oldurmez");
   }
-  { const { p } = sahneGri((dim) => __sim.mob(dim, "minecraft:skeleton", 1.0, 64, 0.5)); __sim.tick(100); ok(p.olu, "gri: iskelete degmek oldurur"); }
-  { const { p } = sahneGri((dim) => __sim.mob(dim, "minecraft:zombie", 1.0, 64, 0.5)); __sim.tick(100); ok(!p.olu, "gri: zombi oldurmez"); }
+  // Moblar koruma bittikten sonra gelir (koruma surerken bolgeden kaldirilirlar).
+  { const { dim, p } = sahneGri(); __sim.tick(100); __sim.mob(dim, "minecraft:skeleton", 1.0, 64, 0.5); __sim.tick(2); ok(p.olu, "gri: iskelete degmek oldurur"); }
+  { const { dim, p } = sahneGri(); __sim.tick(100); __sim.mob(dim, "minecraft:zombie", 1.0, 64, 0.5); __sim.tick(2); ok(!p.olu, "gri: zombi oldurmez"); }
+  {
+    const dim = __sim.yeniDunya();
+    const iskelet = __sim.mob(dim, "minecraft:skeleton", 1.0, 64, 0.5), zombi = __sim.mob(dim, "minecraft:zombie", 2.0, 64, 0.5);
+    const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+    __sim.dogur(p, true);
+    __sim.tick(12);
+    ok(iskelet.kaldirildi && !zombi.kaldirildi, "gri: dogulan bolgeden iskelet kaldirilir, zombi kalir");
+  }
   {
     // Tasin icinde dogan oyuncu: daire dosenir, ustundeki tas temizlenir.
     const dim = __sim.yeniDunya();
@@ -113,8 +122,10 @@ if (RENK.ad === "gri") {
     if (!p.olu) olmeyen.push(kimlik);
   }
   for (const kimlik of Object.keys(RENK.moblar)) {
-    const { p } = sahneGri((dim) => __sim.mob(dim, kimlik, 0.5, 64, 0.5));
+    const { dim, p } = sahneGri();
     __sim.tick(100);
+    __sim.mob(dim, kimlik, 0.5, 64, 0.5);
+    __sim.tick(2);
     if (!p.olu) olmeyen.push(kimlik);
   }
   {
@@ -129,8 +140,10 @@ if (RENK.ad === "gri") {
     ok(p.olu, "gri: ustu karli tasa yandan yaslanmak: olur");
   }
   for (const [yun, olur, ad] of [[8, true, "gri: acik gri koyuna degmek: olur"], [0, false, "gri: beyaz koyun oldurmez"]]) {
-    const { p } = sahneGri((dim) => { __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5).yun = yun; });
+    const { dim, p } = sahneGri();
     __sim.tick(100);
+    __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5).yun = yun;
+    __sim.tick(2);
     ok(p.olu === olur, ad);
   }
   ok(Object.keys(RENK.bloklar).length >= 100 && Object.keys(RENK.moblar).length >= 10, "gri: listeler dolu");
@@ -377,25 +390,33 @@ if (RENK.ad === "gri") {
 }
 
 // ------------------------------------------------- 6a. moblar
+// Mob, koruma bittikten SONRA gelir: koruma surerken bolgedeki olumcul moblar
+// kaldiriliyor (asagida ayrica sinanir).
+function sahneMob(ek) {
+  const s = sahne();
+  korumadanSonra();
+  ek(s.dim, s.p);
+  return s;
+}
 {
-  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 1.05, 64, 0.5));   // kutular degiyor: 0.8 ile 0.75
+  const { p } = sahneMob((dim) => __sim.mob(dim, "minecraft:zombie", 1.05, 64, 0.5));   // kutular degiyor: 0.8 ile 0.75
   korumadanSonra();
   ok(p.olu, "zombiye degmek: olur");
   const m = JSON.stringify(__sim.mesajlar[0] ?? "");
   ok(m.includes("entity.zombie.name") && m.includes("yeşile dokundu"), "duyuru hangi moba dokundugunu soyler", m);
 }
 {
-  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 2.5, 64, 0.5));
+  const { p } = sahneMob((dim) => __sim.mob(dim, "minecraft:zombie", 2.5, 64, 0.5));
   korumadanSonra();
   ok(!p.olu, "zombi iki blok otede: yasar");
 }
 {
-  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 0.5, 66.5, 0.5));  // basinin 0.7 ustunde
+  const { p } = sahneMob((dim) => __sim.mob(dim, "minecraft:zombie", 0.5, 66.5, 0.5));  // basinin 0.7 ustunde
   korumadanSonra();
   ok(!p.olu, "zombi basinin ustunde, degmiyor: yasar");
 }
 {
-  const { p } = sahne((dim) => { __sim.mob(dim, "minecraft:cow", 0.5, 64, 0.5); __sim.mob(dim, "minecraft:skeleton", 0.5, 64, 0.5); });
+  const { p } = sahneMob((dim) => { __sim.mob(dim, "minecraft:cow", 0.5, 64, 0.5); __sim.mob(dim, "minecraft:skeleton", 0.5, 64, 0.5); });
   korumadanSonra();
   ok(!p.olu, "yesil olmayan moba (inek, iskelet) degmek: yasar");
 }
@@ -404,14 +425,14 @@ if (RENK.ad === "gri") {
   for (const [yun, kirkik, olur, ad] of [[13, false, true, "yesil koyuna degmek: olur"], [5, false, true, "acik yesil koyuna degmek: olur"],
        [0, false, false, "beyaz koyuna degmek: yasar"], [7, false, false, "gri koyuna degmek (yesil pakette): yasar"],
        [13, true, false, "kirkilmis yesil koyuna degmek: yasar"]]) {
-    const { p } = sahne((dim) => { const k = __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5); k.yun = yun; k.kirkik = kirkik; });
+    const { p } = sahneMob((dim) => { const k = __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5); k.yun = yun; k.kirkik = kirkik; });
     korumadanSonra();
     ok(p.olu === olur, ad);
   }
 }
 {
   // Kaplumbaga alcak (0.4): yaninda durana deger, ustunden ziplayana degmez.
-  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:turtle", 0.5, 64, 0.5));
+  const { p } = sahneMob((dim) => __sim.mob(dim, "minecraft:turtle", 0.5, 64, 0.5));
   p.location = { x: 0.5, y: 64.6, z: 0.5 };
   korumadanSonra();
   ok(!p.olu, "kaplumbaganin ustunden ziplarken: yasar");
@@ -421,7 +442,7 @@ if (RENK.ad === "gri") {
 }
 {
   // Teknedeki oyuncuya zombi degerse arada bir sey yok: olur.
-  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 0.9, 64, 0.5));
+  const { p } = sahneMob((dim) => __sim.mob(dim, "minecraft:zombie", 0.9, 64, 0.5));
   p.binek = { typeId: "minecraft:boat" };
   korumadanSonra();
   ok(p.olu, "teknedeyken zombi degerse: olur");
@@ -429,12 +450,54 @@ if (RENK.ad === "gri") {
 {
   const olmeyen = [];
   for (const kimlik of Object.keys(RENK.moblar)) {
-    const { p } = sahne((dim) => __sim.mob(dim, kimlik, 0.5, 64, 0.5));
+    const { p } = sahneMob((dim) => __sim.mob(dim, kimlik, 0.5, 64, 0.5));
     korumadanSonra();
     if (!p.olu) olmeyen.push(kimlik);
   }
   ok(Object.keys(RENK.moblar).length >= 7, "yesil mob listesi dolu");
   ok(olmeyen.length === 0, "listedeki her moba degen olur", olmeyen.join(", "));
+}
+
+{
+  // Dogulan yerde bekleyen zombi kaldirilir; inek ve uzaktaki zombi kalir.
+  const dim = __sim.yeniDunya();
+  for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) __sim.blok(dim, x, 63, z, TAS);
+  const yakin = __sim.mob(dim, "minecraft:zombie", 0.9, 64, 0.5);
+  const kenar = __sim.mob(dim, "minecraft:creeper", 5.5, 64, 0.5);
+  const inek = __sim.mob(dim, "minecraft:cow", 1.5, 64, 0.5);
+  const uzak = __sim.mob(dim, "minecraft:zombie", 9.5, 64, 0.5);
+  const yukari = __sim.mob(dim, "minecraft:zombie", 0.5, 75, 0.5);
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(12);
+  ok(yakin.kaldirildi && kenar.kaldirildi, "dogulan bolgedeki olumcul moblar kaldirilir");
+  ok(!inek.kaldirildi, "bolgedeki baska moblara dokunulmaz");
+  ok(!uzak.kaldirildi && !yukari.kaldirildi, "bolgenin disindaki (uzak, cok yukarida) zombiye dokunulmaz");
+  // Oyuncu beklerken bolgeye giren zombi de kaldirilir.
+  const giren = __sim.mob(dim, "minecraft:zombie", 2.5, 64, 0.5);
+  __sim.tick(40);
+  ok(giren.kaldirildi && !p.olu, "koruma surerken bolgeye giren zombi kaldirilir");
+  // Koruma bitince artik kaldirilmaz: degerse oldurur.
+  p.bakis = { x: 0, y: 20 };
+  korumadanSonra();
+  const sonra = __sim.mob(dim, "minecraft:zombie", 0.9, 64, 0.5);
+  __sim.tick(15);
+  ok(!sonra.kaldirildi && p.olu, "koruma bitince bolgeye giren zombi kalir ve oldurur");
+}
+{
+  // Dogar dogmaz kosan oyuncu: bolge DOGDUGU yere dosenir, kostugu yere degil.
+  const dim = __sim.yeniDunya();
+  for (let x = -14; x <= 14; x++) for (let z = -8; z <= 8; z++) __sim.blok(dim, x, 63, z, "minecraft:grass_block");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  for (let i = 1; i <= 25; i++) { p.location = { x: 0.5 + i * 0.28, y: 64, z: 0.5 }; __sim.tick(1); }   // ~7 blok kostu
+  const T = "minecraft:orange_concrete";
+  ok(__sim.oku(dim, -5, 63, 0) === T && __sim.oku(dim, 5, 63, 0) === T, "kosan oyuncunun bolgesi dogdugu yerde");
+  ok(__sim.oku(dim, 7, 63, 0) === "minecraft:grass_block", "bolge kosulan yone uzamaz", __sim.oku(dim, 7, 63, 0));
+  let turuncu = 0;
+  for (let x = -14; x <= 14; x++) for (let z = -8; z <= 8; z++) if (__sim.oku(dim, x, 63, z) === T) turuncu++;
+  ok(turuncu === 97, "tek bir bes blok yaricapli daire var", `${turuncu} turuncu blok`);
+  ok(Math.abs(p.ozellikler.get("olumcul_yesil:yuva").x - 0.5) < 0.6, "yuva dogulan yer");
 }
 
 // ------------------------------------------------- 6b. dogulan yer turuncu

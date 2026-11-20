@@ -62,7 +62,9 @@ const YUVA = "olumcul_" + RENK.ad + ":yuva";   // oyuncunun bu dunyada ILK dogdu
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
-//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null }
+//                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
+//                    zemin: turuncu bolge kurulacak/onarilacak mi,
+//                    bosalt: koruma suruyor, bolgedeki olumcul moblar kaldirilir }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -116,19 +118,26 @@ function degdigiBlok(p) {
   return undefined;
 }
 
-// Oyuncunun degdigi ilk olumcul mob; yoksa undefined. Betik API'si 2.3.0'da
-// varligin govde kutusunu vermiyor (getAABB 2.5.0), olculer tablodan gelir;
-// yavrular ve kucuk balciklar yetiskin olcusuyle sayilir.
+// Mob olumcul renkteyse govde olcusu [en, boy]; degilse undefined. Betik API'si
+// 2.3.0'da varligin govde kutusunu vermiyor (getAABB 2.5.0), olculer tablodan
+// gelir; yavrular ve kucuk balciklar yetiskin olcusuyle sayilir.
 const KOYUN = [0.9, 1.3];
+function mobOlcusu(mob) {
+  const olcu = MOBLAR[mob.typeId];
+  if (olcu) return olcu;
+  // Koyunun rengi yunundedir: yalniz yunu bu renkteyse ve kirkilmamissa.
+  if (mob.typeId === "minecraft:sheep" && !mob.getComponent("minecraft:is_sheared") &&
+      RENK.yun.includes(mob.getComponent("minecraft:color")?.value)) return KOYUN;
+  return undefined;
+}
+
+// Oyuncunun degdigi ilk olumcul mob; yoksa undefined.
 const MOB_MENZIL = 5;                // en iri mobun yari eni + oyuncu boyu, payiyla
 function degdigiMob(p) {
   const { x, y, z } = p.location;
   const ust = y + oyuncuBoyu(p);
   for (const mob of p.dimension.getEntities({ location: p.location, maxDistance: MOB_MENZIL })) {
-    let olcu = MOBLAR[mob.typeId];
-    // Koyunun rengi yunundedir: yalniz yunu bu renkteyse ve kirkilmamissa.
-    if (!olcu && mob.typeId === "minecraft:sheep" && !mob.getComponent("minecraft:is_sheared") &&
-        RENK.yun.includes(mob.getComponent("minecraft:color")?.value)) olcu = KOYUN;
+    const olcu = mobOlcusu(mob);
     if (!olcu) continue;
     const m = mob.location, r = olcu[0] / 2;
     if (x - YARI_EN < m.x + r + EN_BUYUK_PAY && x + YARI_EN > m.x - r - EN_BUYUK_PAY &&
@@ -136,6 +145,19 @@ function degdigiMob(p) {
         y < m.y + olcu[1] + EN_BUYUK_PAY && ust > m.y - EN_BUYUK_PAY) return mob;
   }
   return undefined;
+}
+
+// Turuncu bolgedeki olumcul moblari dunyadan kaldirir: dogan oyuncu, orada
+// bekleyen bir zombi yuzunden dogar dogmaz olmesin. Yalniz koruma surerken
+// cagrilir; koruma bitince bolgeye giren mob yerinde kalir.
+const BOLGE_YUKSEKLIK = 6;
+function bolgeyiBosalt(dim, merkez) {
+  const menzil = ZEMIN_YARICAP + 1.5;          // dairenin kenarindaki mobun govdesi de sayilsin
+  for (const mob of dim.getEntities({ location: merkez, maxDistance: menzil + BOLGE_YUKSEKLIK })) {
+    if (!mobOlcusu(mob)) continue;
+    const m = mob.location;
+    if (Math.hypot(m.x - merkez.x, m.z - merkez.z) <= menzil && Math.abs(m.y - merkez.y) <= BOLGE_YUKSEKLIK) mob.remove();
+  }
 }
 
 // Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
@@ -171,29 +193,34 @@ function oldur(p, neye, d, simdi) {
   else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
 }
 
+// Dogustan sonra turuncu bolgeyi kurar ya da onarir; oldugunda true doner.
+// Her dogusta ve dunyaya her giriste bir kez (d.zemin'i playerSpawn koyar);
+// saglam bolgede hicbir blok yazilmaz.
+function zeminiKur(p) {
+  const yuva = p.getDynamicProperty(YUVA);
+  if (yuva) {
+    // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
+    // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
+    turuncuZemin(world.getDimension("overworld"), yuva);
+    return true;
+  }
+  // Ilk dogus: ayaklar yere basar basmaz, DOGULAN yere dosenir. Beklenirse kosan
+  // oyuncu ilerlemis olur ve bolge dogulan yerden kayar (tablette oldu,
+  // 2026-11-20). Havadayken (dusme, ziplama) olculen yukseklik de zemini havaya
+  // doser, o yuzden yere basmasi beklenir. Suda dogan icin yer suyun dibi degil
+  // oldugu yerdir.
+  if (!p.isOnGround && !p.isInWater) return false;
+  const yer = p.location;
+  turuncuZemin(p.dimension, yer);
+  p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
+  return true;
+}
+
 // Dogdugu yerde, dogdugu yone bakarak mi duruyor? Dusmek (y) hareket sayilmaz.
 function kipirdamadi(p, d, simdi) {
   const yer = p.location, bakis = p.getRotation();
   if (typeof d.durus === "number") {
     if (simdi < d.durus) return true;
-    // Zemin de simdi doseniyor: playerSpawn aninda oyuncunun yeri henuz kesin degil.
-    // Her dogusta ve dunyaya her giriste bir kez (d.zemin'i playerSpawn koyar);
-    // saglam bolgede hicbir blok yazilmaz.
-    if (d.zemin) {
-      const yuva = p.getDynamicProperty(YUVA);
-      if (yuva) {
-        // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
-        // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
-        turuncuZemin(world.getDimension("overworld"), yuva);
-      } else {
-        // Ilk dogus: ayaklar yere basana kadar bekle. Havadayken (ziplama, dusme)
-        // olculen yukseklik zemini havaya doser. Suda dogan icin yer suyun dibi
-        // degil oldugu yerdir.
-        if (!p.isOnGround && !p.isInWater) return true;
-        turuncuZemin(p.dimension, yer);
-        p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
-      }
-    }
     d.durus = { x: yer.x, z: yer.z, bx: bakis.x, by: bakis.y };
   }
   const s = d.durus;
@@ -214,6 +241,16 @@ function denetle(p, simdi) {
   // Sayac oyuncunun ilk hareketiyle baslar. playerSpawn, ekran daha yuklenirken
   // gelir; sayac o an baslasa yavas bir cihazda oyuncu dunyayi gormeden olur
   // (emulatorde oldu, 2026-11-19).
+  if (d.zemin) {
+    if (!zeminiKur(p)) { d.koruma = simdi + KORUMA; return; }   // henuz yere basmadi
+    d.zemin = false;
+    d.bosalt = true;
+  }
+  // Koruma surerken turuncu bolgede olumcul mob birakilmaz.
+  if (d.bosalt && simdi % 10 === 0) {
+    const yuva = p.getDynamicProperty(YUVA);
+    if (yuva) bolgeyiBosalt(world.getDimension("overworld"), yuva);
+  }
   if (d.durus) {
     if (kipirdamadi(p, d, simdi)) {
       d.koruma = simdi + KORUMA;
@@ -224,6 +261,7 @@ function denetle(p, simdi) {
   }
   const kalan = d.koruma - simdi;
   if (kalan <= 0) {
+    d.bosalt = false;
     // Bu tick'te baska bir nedenle olen oyuncu: entityDie olayi tick'in sonunda
     // gelir, o yuzden cana da bakilir. Yoksa bogularak olen icin de "dokundu"
     // duyurusu cikar (emulatorde oldu, 2026-11-20).

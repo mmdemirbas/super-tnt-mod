@@ -41,6 +41,10 @@ Oyuncu bir dünyada ilk doğduğunda ayağının altına beş blok yarıçaplı 
 (beton) bir daire döşenir ve dairenin üstündeki ölümcül bloklar kaldırılır
 (Yeşil'de ot ve yaprak, Gri'de taş). Başka engellere dokunulmaz.
 
+Bölge, oyuncu doğar doğmaz koşsa da doğduğu noktaya döşenir. Koruma sürerken
+bölgedeki ölümcül moblar (Yeşil'de zombi, Gri'de iskelet...) dünyadan kaldırılır;
+koruma bitince bölgeye giren mob yerinde kalır ve değerse öldürür.
+
 Her ölümden sonra oyuncu, öldüğü ya da yattığı yerde değil, **bu ilk turuncu
 bölgede** doğar; bölge bozulduysa onarılır. Dünyadan çıkıp girmek doğuş
 sayılmaz: oyuncu bıraktığı yerde belirir.
