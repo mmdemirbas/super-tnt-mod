@@ -129,7 +129,13 @@ export const __sim = {
   },
   blok(dim, x, y, z, typeId) { dim.bloklar.set(anahtar(x, y, z), typeId); },
   mob(dim, typeId, x, y, z) {
-    const m = { typeId, localizationKey: "entity." + typeId.split(":")[1] + ".name", location: { x, y, z } };
+    // yun: koyunun minecraft:color degeri; kirkik: minecraft:is_sheared var mi
+    const m = { typeId, localizationKey: "entity." + typeId.split(":")[1] + ".name", location: { x, y, z }, yun: 0, kirkik: false,
+      getComponent(ad) {
+        if (ad === "minecraft:color") return typeId === "minecraft:sheep" ? { value: m.yun } : undefined;
+        if (ad === "minecraft:is_sheared") return m.kirkik ? {} : undefined;
+        return undefined;
+      } };
     dim.moblar.push(m);
     return m;
   },

@@ -19,6 +19,7 @@ import { world, system, GameMode } from "@minecraft/server";
 //   vurgu   — duyuruda dokunulan seyin renk kodu
 //   bloklar — blok kimligi -> sekil
 //   moblar  — mob kimligi -> [en, boy] (govde kutusu, blok cinsinden)
+//   yun     — bu renkten sayilan koyun yunu renkleri (minecraft:color degerleri)
 //   su      — bataklik suyu da bu renkten mi sayilir
 const RENK = __RENK__;
 const BLOKLAR = RENK.bloklar;
@@ -38,6 +39,13 @@ const SEKIL = {
   su:    { ic: 0,   boy: 0.9, pay: 0 },
 };
 const SU = new Set(["minecraft:water", "minecraft:flowing_water"]);
+// Renk GORUNENE gore sayilir, blogun adina gore degil:
+//   - Ustune kar yagmis cim blogu ustten de yandan da beyaz gorunur: yesil degil.
+//   - Tek kat kar ortusunun carpismasi yoktur; oyuncu alttaki bloga basar ama
+//     gordugu ve bastigi yuz kardir. O yuzden ustu kar ortulu HER blogun ust
+//     yuzu dokunulmaz sayilir; yan yuzleri kendi renginde kalir.
+const KAR = new Set(["minecraft:snow_layer", "minecraft:snow", "minecraft:powder_snow"]);
+const KARLANINCA_BEYAZ = new Set(["minecraft:grass_block"]);
 const EN_BUYUK_PAY = 0.02;
 const YARI_EN = 0.3;                 // oyuncu 0.6 blok genisliginde
 const KORUMA = 60;                   // dogunca 3 saniye (20 tick = 1 sn)
@@ -93,6 +101,14 @@ function degdigiBlok(p) {
           y < by + s.boy + s.pay && ust > by - s.pay;
         if (!degiyor) continue;
         if (ad === "su" && !bataklikMi(dim, yer)) continue;
+        if (by + 1 < sinir.max) {
+          const ustu = dim.getBlock({ x: bx, y: by + 1, z: bz });
+          if (ustu && KAR.has(ustu.typeId)) {
+            if (KARLANINCA_BEYAZ.has(blok.typeId)) continue;
+            // Yalniz ustten degiyorsa (ayaklar blogun ust yuzunde): karin ustunde.
+            if (ustu.typeId === "minecraft:snow_layer" && y >= by + s.boy - s.pay) continue;
+          }
+        }
         return blok;
       }
     }
@@ -103,12 +119,16 @@ function degdigiBlok(p) {
 // Oyuncunun degdigi ilk olumcul mob; yoksa undefined. Betik API'si 2.3.0'da
 // varligin govde kutusunu vermiyor (getAABB 2.5.0), olculer tablodan gelir;
 // yavrular ve kucuk balciklar yetiskin olcusuyle sayilir.
+const KOYUN = [0.9, 1.3];
 const MOB_MENZIL = 5;                // en iri mobun yari eni + oyuncu boyu, payiyla
 function degdigiMob(p) {
   const { x, y, z } = p.location;
   const ust = y + oyuncuBoyu(p);
   for (const mob of p.dimension.getEntities({ location: p.location, maxDistance: MOB_MENZIL })) {
-    const olcu = MOBLAR[mob.typeId];
+    let olcu = MOBLAR[mob.typeId];
+    // Koyunun rengi yunundedir: yalniz yunu bu renkteyse ve kirkilmamissa.
+    if (!olcu && mob.typeId === "minecraft:sheep" && !mob.getComponent("minecraft:is_sheared") &&
+        RENK.yun.includes(mob.getComponent("minecraft:color")?.value)) olcu = KOYUN;
     if (!olcu) continue;
     const m = mob.location, r = olcu[0] / 2;
     if (x - YARI_EN < m.x + r + EN_BUYUK_PAY && x + YARI_EN > m.x - r - EN_BUYUK_PAY &&

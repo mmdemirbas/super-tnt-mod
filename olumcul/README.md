@@ -21,6 +21,8 @@ ve kendi sürümü vardır, aynı dünyada birlikte ya da tek başına açılabi
 | Nilüfer yaprağına basmak | ölür |
 | Bataklıkta (mangrov bataklığı dahil) suya girmek | ölür (yalnız Yeşil'de) |
 | Yeşil bir moba değmek (zombi, creeper...) ya da onun sana değmesi | ölür |
+| Üstüne kar yağmış çim bloğuna basmak ya da yaslanmak | yaşar (blok beyaz görünüyor) |
+| Üstü ince karla örtülü başka bir bloğun (yaprak, taş) üstüne basmak | yaşar (basılan yüz kar); yanına yaslanan ölür |
 | Yeşil bloğu değmeden, uzaktan kazmak | yaşar |
 | Kazılan bloğu, başka bir yeşile değmeden yerden almak | yaşar |
 | Yeşil bloğu elde ya da envanterde taşımak | yaşar |
@@ -65,12 +67,12 @@ Listeler `build.py` içindedir (`YESIL_BLOKLAR`, `YESIL_MOBLAR`).
   sarmaşığı, fidanlar, buğday, havuç, patates, pancar, karpuz ve balkabağı sapı,
   şeker kamışı, yosun (kelp), deniz otu, deniz hıyarı, damlayaprak.
 - **Bataklık suyu:** blok değil biyom meselesi; `src/main.js` içinde ele alınır.
-- **Moblar:** zombi, zombi köylü, creeper, balçık, kaplumbağa, kurbağa, zombi
-  at, bataklık iskeleti (bogged).
+- **Moblar:** zombi, zombi köylü, creeper, balçık, kaplumbağa, zombi at,
+  bataklık iskeleti (bogged); yünü yeşil ya da açık yeşil boyalı koyun.
 
 Bilerek dışarıda: çiçekler, yosunlu taşlar, kiraz ve soluk meşe yaprakları,
 çarpık (warped) bloklar, oksitlenmiş bakır; boğulmuş (turkuaz), zombileşmiş
-piglin, papağan.
+piglin, papağan ve kurbağa (yalnız birer türleri yeşil).
 
 ## Ölümcül Gri: neler gri?
 
@@ -89,13 +91,28 @@ Bedrock'un blok listesinden desenle seçer (`GRI_DESEN`, `GRI_DEGIL`).
   sırlı terakota, cam, cam levha, shulker kutusu.
 - **Moblar:** iskelet, başıboş (stray), gümüş balığı, kurt, demir golem,
   yağmacı (pillager), öfkeli (vindicator), büyücü (evoker), yıkıcı (ravager),
-  vex, hayalet (phantom), yunus, yaşlı gardiyan.
+  vex, hayalet (phantom), yunus, yaşlı gardiyan; yünü gri ya da açık gri
+  koyun (doğada da çıkar).
 
 Bilerek dışarıda: kumtaşı, karataş, yosunlu taşlar, mumlar, taş düğme; solmuş
 iskelet (siyah), yarasa, eşek.
 
 Bu modda mağaralar, dağlar ve köylerin taş yolları ölümcüldür: taşı ancak
 uzaktan kazarak ilerlenir.
+
+## Renk görünene göre sayılır
+
+Bir bloğun adı değil, oyuncunun gördüğü renk belirler:
+
+- **Karlı çim** beyaz görünür, öldürmez (üstü de yanları da).
+- **Üstü ince karla örtülü** yaprak ya da taşın üst yüzü kardır, basılabilir;
+  yanları kendi rengindedir.
+- **Koyun** yününün rengiyle sayılır; kırkılmışsa hiçbir renkten değildir.
+
+Bilinen ve bilerek bırakılan sapmalar: kar yağarken beyazlaşan yapraklar hâlâ
+yeşil sayılır; kurak biyomlarda sararmış çim de yeşil sayılır; kurdun gri
+olmayan türleri (kahverengi, siyah) de Gri'de öldürür; gri kedi, tavşan ve at
+öldürmez. Betik bu ayrımları güvenilir biçimde göremiyor.
 
 ## Mobların ölçüsü
 

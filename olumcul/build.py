@@ -65,10 +65,11 @@ YESIL_BLOKLAR = {
     ],
 }
 # Mob -> [en, boy] (yetiskin govde kutusu). Bilerek DISARIDA: bogulmus (drowned,
-# turkuaz), zombilesmis piglin (yarisi pembe), papagan (yalniz bir turu yesil).
+# turkuaz), zombilesmis piglin (yarisi pembe), papagan ve kurbaga (yalniz bir
+# turleri yesil). Koyun ayri: rengi yunundedir, RENKLER'deki "yun" ile secilir.
 YESIL_MOBLAR = {
     "zombie": [0.6, 1.9], "zombie_villager_v2": [0.6, 1.9], "creeper": [0.6, 1.8],
-    "slime": [1.04, 1.04], "turtle": [1.2, 0.4], "frog": [0.5, 0.55],
+    "slime": [1.04, 1.04], "turtle": [1.2, 0.4],
     "zombie_horse": [1.4, 1.6], "bogged": [0.6, 1.9],
 }
 
@@ -115,13 +116,14 @@ def gri_bloklar(bilinen):
 # Simge renkleri: zemin, benek, kemik, goz.
 RENKLER = {
     "yesil": {
-        "surum": [1, 4, 0],
+        "surum": [1, 4, 2],
         "kimlik": ("6579b3f7-0535-4862-a56f-de79bc311cb1",
                    "8a4cee86-8ceb-4b42-893f-bf744db082b2",
                    "1980d638-0519-4e5d-a964-886bc6925df6"),
         "dosya": "OlumculYesil",
         "bloklar": lambda bilinen: YESIL_BLOKLAR,
         "moblar": YESIL_MOBLAR,
+        "yun": [5, 13],                # koyun yunu: acik yesil, yesil
         "su": True,
         "dokundu": "yeşile dokundu",
         "vurgu": "§a",
@@ -136,13 +138,14 @@ RENKLER = {
         },
     },
     "gri": {
-        "surum": [1, 0, 0],
+        "surum": [1, 0, 2],
         "kimlik": ("fa20fd3e-1233-4147-b9ed-9db3df80f679",
                    "9358fff9-68a5-4eb1-bbf9-ae4de98bd498",
                    "3ac0a3dc-e3be-4ff3-8ef7-058f7df4e912"),
         "dosya": "OlumculGri",
         "bloklar": gri_bloklar,
         "moblar": GRI_MOBLAR,
+        "yun": [7, 8],                 # koyun yunu: gri, acik gri (dogada da cikar)
         "su": False,
         "dokundu": "griye dokundu",
         "vurgu": "§7",
@@ -235,7 +238,7 @@ def build(ad):
     if kaynak.count("__RENK__") != 2:      # biri aciklamada, biri atamada
         raise SystemExit("src/main.js icinde __RENK__ beklenen sayida degil")
     tablo = {"ad": ad, "dokundu": renk["dokundu"], "vurgu": renk["vurgu"],
-             "su": renk["su"], "bloklar": bloklar, "moblar": moblar}
+             "yun": renk["yun"], "su": renk["su"], "bloklar": bloklar, "moblar": moblar}
     betik = kaynak.replace("const RENK = __RENK__;",
                            "const RENK = " + json.dumps(tablo, indent=2, ensure_ascii=False) + ";")
 

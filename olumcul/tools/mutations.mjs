@@ -25,6 +25,8 @@ const GRI_MUTASYONLAR = [
   ["gri paket 'yeşile dokundu' diyor", '"dokundu": "griye dokundu"', '"dokundu": "yeşile dokundu"'],
   ["gri paket yuvayi yesilin adiyla sakliyor", '"ad": "gri"', '"ad": "yesil"'],
   ["tas listede yok", '"minecraft:stone": "dolu"', '"minecraft:stone_yok": "dolu"'],
+  ["gri: ustu karli tasin ust yuzu olduruyor", "if (ustu.typeId === \"minecraft:snow_layer\" && y >= by + s.boy - s.pay) continue;", ""],
+  ["gri: koyun yunu yesilin renkleriyle", '"yun": [\n    7,\n    8\n  ]', '"yun": [5, 13]'],
   ["iskelet listede yok", '"minecraft:skeleton":', '"minecraft:skeleton_yok":'],
 ];
 const YESIL_MUTASYONLAR = [
@@ -56,6 +58,13 @@ const YESIL_MUTASYONLAR = [
   ["her mob olduruyor", "    if (!olcu) continue;\n", "    if (!olcu) return mob;\n"],
   ["mobun eni sayilmiyor", "const m = mob.location, r = olcu[0] / 2;", "const m = mob.location, r = 0;"],
   ["mobun boyu sayilmiyor", "y < m.y + olcu[1] + EN_BUYUK_PAY", "y < m.y + 3 + EN_BUYUK_PAY"],
+  ["karli cim hala olduruyor", "if (KARLANINCA_BEYAZ.has(blok.typeId)) continue;", ""],
+  ["ustu karli blogun ust yuzu olduruyor", "if (ustu.typeId === \"minecraft:snow_layer\" && y >= by + s.boy - s.pay) continue;", ""],
+  ["ustu karli blogun yani da oldurmuyor", "if (ustu.typeId === \"minecraft:snow_layer\" && y >= by + s.boy - s.pay) continue;", "if (ustu.typeId === \"minecraft:snow_layer\") continue;"],
+  ["kar baska yerde olsa da ortuyor", "if (ustu && KAR.has(ustu.typeId)) {", "if (true) { if (!ustu) continue;"],
+  ["koyunun yun rengine bakilmiyor", "RENK.yun.includes(mob.getComponent(\"minecraft:color\")?.value)) olcu = KOYUN;", "true) olcu = KOYUN;"],
+  ["kirkilmis koyun da olduruyor", "!mob.getComponent(\"minecraft:is_sheared\") &&", ""],
+  ["koyun hic oldurmuyor", "olcu = KOYUN;", "olcu = undefined;"],
   ["zemin yaricapi 4", "const ZEMIN_YARICAP = 5;", "const ZEMIN_YARICAP = 4;"],
   ["zemin kare, daire degil", "if (dx * dx + dz * dz > r2) continue;", ""],
   ["zemin koseli: capraz bes blok disarida", "(ZEMIN_YARICAP + 0.5) ** 2", "(ZEMIN_YARICAP - 0.5) ** 2"],

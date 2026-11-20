@@ -117,6 +117,22 @@ if (RENK.ad === "gri") {
     __sim.tick(100);
     if (!p.olu) olmeyen.push(kimlik);
   }
+  {
+    const { p } = sahneGri((dim) => { __sim.blok(dim, 0, 63, 0, "minecraft:stone"); __sim.blok(dim, 0, 64, 0, "minecraft:snow_layer"); });
+    __sim.tick(100);
+    ok(!p.olu, "gri: ustu karli tasin ustunde durmak: yasar");
+  }
+  {
+    const { p } = sahneGri((dim) => { __sim.blok(dim, 1, 64, 0, "minecraft:stone"); __sim.blok(dim, 1, 65, 0, "minecraft:snow_layer"); });
+    p.location = { x: 0.7, y: 64, z: 0.5 };
+    __sim.tick(100);
+    ok(p.olu, "gri: ustu karli tasa yandan yaslanmak: olur");
+  }
+  for (const [yun, olur, ad] of [[8, true, "gri: acik gri koyuna degmek: olur"], [0, false, "gri: beyaz koyun oldurmez"]]) {
+    const { p } = sahneGri((dim) => { __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5).yun = yun; });
+    __sim.tick(100);
+    ok(p.olu === olur, ad);
+  }
   ok(Object.keys(RENK.bloklar).length >= 100 && Object.keys(RENK.moblar).length >= 10, "gri: listeler dolu");
   ok(olmeyen.length === 0, "gri: listedeki her blok ve mob oldurur", olmeyen.join(", "));
   ok(uyarilar.length === 0, "gri: betik hic hata yutmadi", uyarilar[0]);
@@ -207,6 +223,38 @@ if (RENK.ad === "gri") {
   p.location = { x: 1.5, y: 64, z: 0.5 };
   __sim.tick(KORUMA + 20);
   ok(p.olu, "yurumek de sayaci baslatir");
+}
+
+// ------------------------------------------------- 3b. kar ortusu
+{
+  // Ustune kar yagmis cim beyaz gorunur: ustunde durmak da yanina yaslanmak da serbest.
+  const { p } = sahne((dim) => { __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"); __sim.blok(dim, 0, 64, 0, "minecraft:snow_layer"); });
+  korumadanSonra();
+  ok(!p.olu, "karli cimin ustunde durmak: yasar");
+}
+{
+  const { p } = sahne((dim) => { __sim.blok(dim, 1, 64, 0, "minecraft:grass_block"); __sim.blok(dim, 1, 65, 0, "minecraft:snow_layer"); });
+  p.location = { x: 0.7, y: 64, z: 0.5 };
+  korumadanSonra();
+  ok(!p.olu, "karli cim bloguna yandan yaslanmak: yasar (yanlari da beyaz)");
+}
+{
+  // Yaprak karlaninca yanlari yesil kalir: ustune basilir, yanina yaslanilmaz.
+  const { p } = sahne((dim) => { __sim.blok(dim, 0, 63, 0, "minecraft:oak_leaves"); __sim.blok(dim, 0, 64, 0, "minecraft:snow_layer"); });
+  korumadanSonra();
+  ok(!p.olu, "ustu karli yapragin ustunde durmak: yasar");
+}
+{
+  const { p } = sahne((dim) => { __sim.blok(dim, 1, 64, 0, "minecraft:oak_leaves"); __sim.blok(dim, 1, 65, 0, "minecraft:snow_layer"); });
+  p.location = { x: 0.7, y: 64, z: 0.5 };
+  korumadanSonra();
+  ok(p.olu, "ustu karli yapraga yandan yaslanmak: olur (yani yesil)");
+}
+{
+  // Kar bir yanindaki blogun ustundeyse bu blogu ortmez.
+  const { p } = sahne((dim) => { __sim.blok(dim, 0, 63, 0, "minecraft:grass_block"); __sim.blok(dim, 1, 64, 0, "minecraft:snow_layer"); });
+  korumadanSonra();
+  ok(p.olu, "karsiz cim, yaninda kar olsa da: olur");
 }
 
 // ------------------------------------------------- 4. bitkiler ve yassi bloklar
@@ -352,6 +400,16 @@ if (RENK.ad === "gri") {
   ok(!p.olu, "yesil olmayan moba (inek, iskelet) degmek: yasar");
 }
 {
+  // Koyun: yalniz yunu yesilse ve kirkilmamissa.
+  for (const [yun, kirkik, olur, ad] of [[13, false, true, "yesil koyuna degmek: olur"], [5, false, true, "acik yesil koyuna degmek: olur"],
+       [0, false, false, "beyaz koyuna degmek: yasar"], [7, false, false, "gri koyuna degmek (yesil pakette): yasar"],
+       [13, true, false, "kirkilmis yesil koyuna degmek: yasar"]]) {
+    const { p } = sahne((dim) => { const k = __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5); k.yun = yun; k.kirkik = kirkik; });
+    korumadanSonra();
+    ok(p.olu === olur, ad);
+  }
+}
+{
   // Kaplumbaga alcak (0.4): yaninda durana deger, ustunden ziplayana degmez.
   const { p } = sahne((dim) => __sim.mob(dim, "minecraft:turtle", 0.5, 64, 0.5));
   p.location = { x: 0.5, y: 64.6, z: 0.5 };
@@ -375,7 +433,7 @@ if (RENK.ad === "gri") {
     korumadanSonra();
     if (!p.olu) olmeyen.push(kimlik);
   }
-  ok(Object.keys(RENK.moblar).length >= 8, "yesil mob listesi dolu");
+  ok(Object.keys(RENK.moblar).length >= 7, "yesil mob listesi dolu");
   ok(olmeyen.length === 0, "listedeki her moba degen olur", olmeyen.join(", "));
 }
 
