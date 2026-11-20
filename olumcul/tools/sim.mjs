@@ -10,7 +10,9 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = process.argv[2] ?? join(HERE, "..", "olumcul_yesil_BP", "scripts", "main.js");
+// Arguman: paket adi (yesil, gri) ya da bir main.js yolu. Verilmezse yesil.
+const ARG = process.argv[2] ?? "yesil";
+const SRC = /^[a-z]+$/.test(ARG) ? join(HERE, "..", `olumcul_${ARG}_BP`, "scripts", "main.js") : ARG;
 const SAHTE = pathToFileURL(join(HERE, "fake-server.mjs")).href;
 
 // Betik "@minecraft/server"i ice aktarir; kopyada onu taklide yonlendir.
@@ -21,7 +23,8 @@ const KOPYA = join(gecici, "main.mjs");
 writeFileSync(KOPYA, js.replace('from "@minecraft/server"', `from "${SAHTE}"`));
 
 const { __sim, GameMode } = await import(SAHTE);
-const YESIL = JSON.parse(js.match(/const YESIL = (\{[\s\S]*?\});/)[1]);
+const RENK = JSON.parse(js.match(/const RENK = (\{[\s\S]*?\n\});/)[1]);
+const YESIL = RENK.bloklar;
 
 let gecen = 0;
 const kalan = [];
@@ -61,6 +64,64 @@ function sahne(ek = () => {}) {
 }
 // Korumayi gecir, sonra bir saniye daha oyna.
 function korumadanSonra() { __sim.tick(KORUMA + 20); }
+
+// ------------------------------------------------- gri paket
+// Motor ayni; yesil icin asagidaki butun senaryolar kosar. Gri icin tablonun
+// dogru baglandigi sinanir: gri oldurur, yesil oldurmez, duyuru "griye" der.
+if (RENK.ad === "gri") {
+  const T = "minecraft:orange_concrete";
+  // Zemini turuncu (gri degil) olan, oyuncusu korumasi saymaya baslamis dunya.
+  const sahneGri = (ek = () => {}) => {
+    const dim = __sim.yeniDunya();
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) __sim.blok(dim, x, 63, z, T);
+    const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+    ek(dim, p);
+    __sim.tick(21); p.bakis = { x: 0, y: 10 };
+    return { dim, p };
+  };
+  { const { p } = sahneGri(); __sim.tick(100); ok(!p.olu, "gri: turuncunun ustunde yasar"); }
+  {
+    const { p } = sahneGri((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:stone"));
+    __sim.tick(100);
+    ok(p.olu, "gri: tasin ustunde olur");
+    const m = JSON.stringify(__sim.mesajlar[0] ?? "");
+    ok(m.includes("griye dokundu") && m.includes("tile.stone.name"), "gri: duyuru 'griye dokundu' der", m);
+  }
+  { const { p } = sahneGri((dim) => __sim.blok(dim, 0, 63, 0, "minecraft:grass_block")); __sim.tick(100); ok(!p.olu, "gri: cim oldurmez"); }
+  {
+    const { dim, p } = sahneGri((dim) => __sim.blok(dim, 0, 64, 0, "minecraft:water"));
+    dim.biyom = () => "minecraft:swampland";
+    __sim.tick(100);
+    ok(!p.olu, "gri: bataklik suyu oldurmez");
+  }
+  { const { p } = sahneGri((dim) => __sim.mob(dim, "minecraft:skeleton", 1.0, 64, 0.5)); __sim.tick(100); ok(p.olu, "gri: iskelete degmek oldurur"); }
+  { const { p } = sahneGri((dim) => __sim.mob(dim, "minecraft:zombie", 1.0, 64, 0.5)); __sim.tick(100); ok(!p.olu, "gri: zombi oldurmez"); }
+  {
+    // Tasin icinde dogan oyuncu: daire dosenir, ustundeki tas temizlenir.
+    const dim = __sim.yeniDunya();
+    for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) for (let y = 63; y <= 66; y++) __sim.blok(dim, x, y, z, "minecraft:stone");
+    const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+    __sim.dogur(p, true);
+    __sim.tick(21);
+    ok(__sim.oku(dim, 3, 63, 0) === T && __sim.oku(dim, 3, 65, 0) === "minecraft:air", "gri: dogulan yerde tas turuncuya doner, ustu acilir");
+    ok(p.ozellikler.has("olumcul_gri:yuva") && !p.ozellikler.has("olumcul_yesil:yuva"), "gri: yuva kendi adiyla saklanir");
+  }
+  const olmeyen = [];
+  for (const [kimlik, sekil] of Object.entries(RENK.bloklar)) {
+    const { p } = sahneGri((dim) => __sim.blok(dim, 0, sekil === "dolu" ? 63 : 64, 0, kimlik));
+    __sim.tick(100);
+    if (!p.olu) olmeyen.push(kimlik);
+  }
+  for (const kimlik of Object.keys(RENK.moblar)) {
+    const { p } = sahneGri((dim) => __sim.mob(dim, kimlik, 0.5, 64, 0.5));
+    __sim.tick(100);
+    if (!p.olu) olmeyen.push(kimlik);
+  }
+  ok(Object.keys(RENK.bloklar).length >= 100 && Object.keys(RENK.moblar).length >= 10, "gri: listeler dolu");
+  ok(olmeyen.length === 0, "gri: listedeki her blok ve mob oldurur", olmeyen.join(", "));
+  ok(uyarilar.length === 0, "gri: betik hic hata yutmadi", uyarilar[0]);
+  rapor();
+}
 
 // ------------------------------------------------- 2. degmeyen olmez
 {
@@ -265,6 +326,57 @@ function korumadanSonra() { __sim.tick(KORUMA + 20); }
   p.binek = null;
   __sim.tick(1);
   ok(p.olu, "tekneden cime inince: olur");
+}
+
+// ------------------------------------------------- 6a. moblar
+{
+  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 1.05, 64, 0.5));   // kutular degiyor: 0.8 ile 0.75
+  korumadanSonra();
+  ok(p.olu, "zombiye degmek: olur");
+  const m = JSON.stringify(__sim.mesajlar[0] ?? "");
+  ok(m.includes("entity.zombie.name") && m.includes("yeşile dokundu"), "duyuru hangi moba dokundugunu soyler", m);
+}
+{
+  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 2.5, 64, 0.5));
+  korumadanSonra();
+  ok(!p.olu, "zombi iki blok otede: yasar");
+}
+{
+  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 0.5, 66.5, 0.5));  // basinin 0.7 ustunde
+  korumadanSonra();
+  ok(!p.olu, "zombi basinin ustunde, degmiyor: yasar");
+}
+{
+  const { p } = sahne((dim) => { __sim.mob(dim, "minecraft:cow", 0.5, 64, 0.5); __sim.mob(dim, "minecraft:skeleton", 0.5, 64, 0.5); });
+  korumadanSonra();
+  ok(!p.olu, "yesil olmayan moba (inek, iskelet) degmek: yasar");
+}
+{
+  // Kaplumbaga alcak (0.4): yaninda durana deger, ustunden ziplayana degmez.
+  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:turtle", 0.5, 64, 0.5));
+  p.location = { x: 0.5, y: 64.6, z: 0.5 };
+  korumadanSonra();
+  ok(!p.olu, "kaplumbaganin ustunden ziplarken: yasar");
+  p.location = { x: 0.5, y: 64.3, z: 0.5 };
+  __sim.tick(1);
+  ok(p.olu, "kaplumbaganin ustune inince: olur");
+}
+{
+  // Teknedeki oyuncuya zombi degerse arada bir sey yok: olur.
+  const { p } = sahne((dim) => __sim.mob(dim, "minecraft:zombie", 0.9, 64, 0.5));
+  p.binek = { typeId: "minecraft:boat" };
+  korumadanSonra();
+  ok(p.olu, "teknedeyken zombi degerse: olur");
+}
+{
+  const olmeyen = [];
+  for (const kimlik of Object.keys(RENK.moblar)) {
+    const { p } = sahne((dim) => __sim.mob(dim, kimlik, 0.5, 64, 0.5));
+    korumadanSonra();
+    if (!p.olu) olmeyen.push(kimlik);
+  }
+  ok(Object.keys(RENK.moblar).length >= 8, "yesil mob listesi dolu");
+  ok(olmeyen.length === 0, "listedeki her moba degen olur", olmeyen.join(", "));
 }
 
 // ------------------------------------------------- 6b. dogulan yer turuncu

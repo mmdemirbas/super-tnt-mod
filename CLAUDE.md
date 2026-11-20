@@ -16,13 +16,14 @@ opened or deployed any more. Do not implement a request there unless the user
 explicitly asks for Java. A feature that exists only in `src/` does not exist
 for the kids.
 
-**A second, independent pack lives in `olumcul-yesil/`** ("Ölümcül Yeşil":
-touching a green block kills the player; their items drop where they died). It shares
-nothing with Super TNT but the repo and `./ctl`: its own UUIDs, its own
-`VERSION`, its own gate (`bash olumcul-yesil/tools/test.sh`), script API 2.3.0.
-`./ctl` manages both: its `MODLAR` table lists the mods (`tnt`, `yesil`), and
-deploy names one right after the verb: `./ctl deploy <tnt|yesil|all> <device>`. See
-`olumcul-yesil/README.md`.
+**The "Ölümcül" colour packs live in `olumcul/`**: "Ölümcül Yeşil" and
+"Ölümcül Gri" — touching a block or mob of that colour kills the player. One
+script (`olumcul/src/main.js`) and one builder (`olumcul/build.py`, the `RENKLER`
+table) produce a separate pack per colour, each with its own UUIDs and version.
+They share nothing with Super TNT but the repo and `./ctl`. Gate:
+`bash olumcul/tools/test.sh`; script API 2.3.0. `./ctl`'s `MODLAR` table lists
+every mod (`tnt`, `yesil`, `gri`), and deploy names one right after the verb:
+`./ctl deploy <tnt|yesil|gri|all> <device>`. See `olumcul/README.md`.
 
 ## Build, test, deploy
 

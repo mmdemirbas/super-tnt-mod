@@ -7,13 +7,14 @@
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
 # Gonderimde mod adi SARTTIR ve fiilden hemen sonra gelir:
-#     ./ctl deploy <tnt|yesil|all> <android|android-emu|icloud|ios-sim> [tablet]
+#     ./ctl deploy <tnt|yesil|gri|all> <android|android-emu|icloud|ios-sim> [tablet]
 # Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
 # (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
 #
 # ORNEKLER
 #   ./ctl deploy tnt android            # Super TNT, iki tablete, kablosuz
 #   ./ctl deploy yesil android zeynep   # Olumcul Yesil, yalniz Zeynep'in tableti
+#   ./ctl deploy gri android            # Olumcul Gri, iki tablete
 #   ./ctl deploy all android            # butun modlar, iki tablete
 #   ./ctl deploy tnt android-emu        # emulatore (AVD=bb_tablet ile baska AVD)
 #   IOS_SIM='iPhone 17 Pro' ./ctl deploy tnt ios-sim
@@ -41,10 +42,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 DEPLOY="$ROOT/deploy/deploy.sh"
 # ---- modlar ---------------------------------------------------------------
-# ad | baslik | derleyici | urettigi paket | test kapisi   (yollar depo kokune gore)
+# ad | baslik | derleyici | urettigi paket | test kapisi   (yollar depo kokune gore;
+# derleyici ve test kapisi yoldan sonra arguman alabilir)
 # Yeni bir mod eklemek = buraya bir satir. Ad, tablet kod adlariyla cakismamali.
 MODLAR='tnt|Super TNT|bedrock/build.py|bedrock/out/SuperTNT.mcaddon|bedrock/tools/test.sh
-yesil|Olumcul Yesil|olumcul-yesil/build.py|olumcul-yesil/out/OlumculYesil.mcaddon|olumcul-yesil/tools/test.sh'
+yesil|Olumcul Yesil|olumcul/build.py yesil|olumcul/out/OlumculYesil.mcaddon|olumcul/tools/test.sh yesil
+gri|Olumcul Gri|olumcul/build.py gri|olumcul/out/OlumculGri.mcaddon|olumcul/tools/test.sh gri'
 ADB="${ADB:-adb}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"
@@ -191,7 +194,8 @@ fazla_yok() { [ $# -eq 0 ] || { err "fazladan arguman: $*"; exit 64; }; }
 derle() {   # derle <mod>
   local paket; paket="$(mod_paket "$1")"
   header "derle: $(mod_baslik "$1")"
-  python3 "$ROOT/$(mod_alan "$1" 3)" | tail -3
+  # shellcheck disable=SC2046  # bilerek bolunuyor: "yol arguman"
+  (cd "$ROOT" && python3 $(mod_alan "$1" 3)) | tail -3
   [ -f "$paket" ] || { err "derleme ciktisi yok: $paket"; exit 1; }
   ok "hazir: $(basename "$paket")"
 }
@@ -278,7 +282,8 @@ op_verify() {
   local m kalan=0
   for m in $SECILI; do
     header "test: $(mod_baslik "$m")"
-    bash "$ROOT/$(mod_alan "$m" 5)" || kalan=$((kalan + 1))
+    # shellcheck disable=SC2046  # bilerek bolunuyor: "yol arguman"
+    (cd "$ROOT" && bash $(mod_alan "$m" 5)) || kalan=$((kalan + 1))
   done
   [ "$kalan" -eq 0 ] || { err "$kalan modun testi gecmedi"; exit 1; }
 }

@@ -1,17 +1,28 @@
-// Olumcul Yesil — yesil bir bloga DEGEN oyuncu olur. Esyalarina dokunulmaz:
-// oyun onlari her olumde oldugu gibi oyuncunun oldugu yere dusurur.
+// Olumcul <Renk> — o renkteki bir bloga ya da moba DEGEN oyuncu olur.
+// Esyalarina dokunulmaz: oyun onlari her olumde oldugu gibi olunen yere dusurur.
 //
-// Kural tek cumle: oyuncunun govde kutusu yesil bir blogun kutusuna degiyorsa
-// olur. Uzaktan kazmak, kazilan blogu yerden almak, yesil bir blogu elde ya da
-// envanterde tasimak degmek DEGILDIR; bunlar icin ayrica kod yok, kural zaten
-// yalniz dunyadaki bloklara bakiyor.
+// Tek betik, birden cok paket: build.py bu dosyayi her renk icin bir kez,
+// __RENK__ yerine o rengin tablosunu koyarak uretir (Olumcul Yesil, Olumcul Gri).
+//
+// Kural tek cumle: oyuncunun govde kutusu o renkteki bir blogun ya da mobun
+// kutusuna degiyorsa olur. Uzaktan kazmak, kazilan blogu yerden almak, o
+// renkteki bir blogu elde ya da envanterde tasimak degmek DEGILDIR; bunlar icin
+// ayrica kod yok, kural zaten yalniz dunyadaki bloklara ve moblara bakiyor.
 //
 // Betik API'si @minecraft/server 2.3.0: bataklik suyunu ayirt etmek icin
 // dimension.getBiome gerekir, o da 2.3.0'da geldi.
 import { world, system, GameMode } from "@minecraft/server";
 
-// blok kimligi -> sekil. build.py doldurur (liste orada, tek yerde).
-const YESIL = __YESIL__;
+// build.py doldurur (listeler orada, tek yerde):
+//   ad      — paketin kisa adi (yesil, gri): kalici ozellik ve gunluk adlari
+//   dokundu — duyurudaki soz ("yeşile dokundu")
+//   vurgu   — duyuruda dokunulan seyin renk kodu
+//   bloklar — blok kimligi -> sekil
+//   moblar  — mob kimligi -> [en, boy] (govde kutusu, blok cinsinden)
+//   su      — bataklik suyu da bu renkten mi sayilir
+const RENK = __RENK__;
+const BLOKLAR = RENK.bloklar;
+const MOBLAR = RENK.moblar;
 
 // Sekil: blogun hucre icinde kapladigi kutu.
 //   ic  — yatayda kenarlardan iceri cekilme
@@ -35,11 +46,11 @@ const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 // playerSpawn'dan SONRA dogma noktasina tasiyabiliyor; durus hemen kaydedilirse
 // o tasima "hareket" sayilir ve sayac kendiliginden baslar.
 const YERLESME = 20;
-// Dogulan yer: ayagin altinda turuncu bir daire, ustunde yesilden arinmis bosluk.
+// Dogulan yer: ayagin altinda turuncu bir daire, ustunde olumcul renkten arinmis bosluk.
 const ZEMIN = "minecraft:orange_concrete";
 const ZEMIN_YARICAP = 5;
 const ZEMIN_BOSLUK = 4;              // dairenin ustunde temizlenen yukseklik (ziplama payiyla)
-const YUVA = "olumcul_yesil:yuva";   // oyuncunun bu dunyada ILK dogdugu yer; her olumden sonra oraya doner
+const YUVA = "olumcul_" + RENK.ad + ":yuva";   // oyuncunun bu dunyada ILK dogdugu yer; her olumden sonra oraya doner
 
 // oyuncu kimligi -> { koruma: bitis tick'i, oldu: yeniden dogmayi bekliyor,
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
@@ -58,8 +69,8 @@ function bataklikMi(dim, yer) {
   return dim.getBiome(yer).id.includes("swamp");
 }
 
-// Oyuncunun degdigi ilk yesil blok; yoksa undefined.
-function degdigiYesil(p) {
+// Oyuncunun degdigi ilk olumcul blok; yoksa undefined.
+function degdigiBlok(p) {
   const dim = p.dimension;
   const { x, y, z } = p.location;
   const ust = y + oyuncuBoyu(p);
@@ -72,8 +83,8 @@ function degdigiYesil(p) {
         const yer = { x: bx, y: by, z: bz };
         const blok = dim.getBlock(yer);
         if (!blok) continue;                       // yuklenmemis chunk
-        let ad = YESIL[blok.typeId];
-        if (!ad && SU.has(blok.typeId)) ad = "su";
+        let ad = BLOKLAR[blok.typeId];
+        if (!ad && RENK.su && SU.has(blok.typeId)) ad = "su";
         if (!ad) continue;
         const s = SEKIL[ad];
         const degiyor =
@@ -89,8 +100,26 @@ function degdigiYesil(p) {
   return undefined;
 }
 
+// Oyuncunun degdigi ilk olumcul mob; yoksa undefined. Betik API'si 2.3.0'da
+// varligin govde kutusunu vermiyor (getAABB 2.5.0), olculer tablodan gelir;
+// yavrular ve kucuk balciklar yetiskin olcusuyle sayilir.
+const MOB_MENZIL = 5;                // en iri mobun yari eni + oyuncu boyu, payiyla
+function degdigiMob(p) {
+  const { x, y, z } = p.location;
+  const ust = y + oyuncuBoyu(p);
+  for (const mob of p.dimension.getEntities({ location: p.location, maxDistance: MOB_MENZIL })) {
+    const olcu = MOBLAR[mob.typeId];
+    if (!olcu) continue;
+    const m = mob.location, r = olcu[0] / 2;
+    if (x - YARI_EN < m.x + r + EN_BUYUK_PAY && x + YARI_EN > m.x - r - EN_BUYUK_PAY &&
+        z - YARI_EN < m.z + r + EN_BUYUK_PAY && z + YARI_EN > m.z - r - EN_BUYUK_PAY &&
+        y < m.y + olcu[1] + EN_BUYUK_PAY && ust > m.y - EN_BUYUK_PAY) return mob;
+  }
+  return undefined;
+}
+
 // Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
-// doser, dairenin ustundeki yesil bloklari kaldirir. Yesil olmayan engellere
+// doser, dairenin ustundeki olumcul bloklari kaldirir. Baska engellere
 // (toprak yamac, agac govdesi) dokunmaz. Iki kez calismasi ayni sonucu verir.
 function turuncuZemin(dim, yer) {
   const ox = Math.floor(yer.x), oz = Math.floor(yer.z);
@@ -106,16 +135,17 @@ function turuncuZemin(dim, yer) {
         const blok = dim.getBlock({ x: ox + dx, y, z: oz + dz });
         if (!blok) continue;                   // yuklenmemis chunk
         if (dy === -1) { if (blok.typeId !== ZEMIN) blok.setType(ZEMIN); }
-        else if (YESIL[blok.typeId]) blok.setType("minecraft:air");
+        else if (BLOKLAR[blok.typeId]) blok.setType("minecraft:air");
       }
     }
   }
 }
 
-function oldur(p, blok, d, simdi) {
-  const neye = SU.has(blok.typeId) ? { text: "bataklık suyu" } : { translate: blok.localizationKey };
+// neye: dokunulan blok ya da mob (ikisinin de typeId ve localizationKey'i var).
+function oldur(p, neye, d, simdi) {
+  const adi = SU.has(neye.typeId) ? { text: "bataklık suyu" } : { translate: neye.localizationKey };
   world.sendMessage({ rawtext: [
-    { text: "§2☠ §f" + p.name + " §7yeşile dokundu (§a" }, neye, { text: "§7)." },
+    { text: "§2☠ §f" + p.name + " §7" + RENK.dokundu + " (" + RENK.vurgu }, adi, { text: "§7)." },
   ] });
   if (p.kill()) d.oldu = true;
   else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
@@ -174,15 +204,17 @@ function denetle(p, simdi) {
   }
   const kalan = d.koruma - simdi;
   if (kalan <= 0) {
-    // Binekteyken (tekne, at, vagon) yesile degen oyuncu degil binektir: arada
-    // baska bir sey var. Inince kural yeniden isler.
-    if (p.getComponent("minecraft:riding")?.entityRidingOn) return;
     // Bu tick'te baska bir nedenle olen oyuncu: entityDie olayi tick'in sonunda
-    // gelir, o yuzden cana da bakilir. Yoksa bogularak olen icin de "yesile
-    // dokundu" duyurusu cikar (emulatorde oldu, 2026-11-20).
+    // gelir, o yuzden cana da bakilir. Yoksa bogularak olen icin de "dokundu"
+    // duyurusu cikar (emulatorde oldu, 2026-11-20).
     if (p.getComponent("minecraft:health").currentValue <= 0) return;
-    const blok = degdigiYesil(p);
-    if (blok) oldur(p, blok, d, simdi);
+    // Binekteyken (tekne, at, vagon) yerdeki bloga degen oyuncu degil binektir:
+    // arada baska bir sey var; inince kural yeniden isler. Moblar icin boyle bir
+    // ara yok: teknedeki oyuncuya zombi degerse degmistir, bindigi at olumcul
+    // renkteyse ona degiyordur.
+    const binekte = !!p.getComponent("minecraft:riding")?.entityRidingOn;
+    const neye = degdigiMob(p) ?? (binekte ? undefined : degdigiBlok(p));
+    if (neye) oldur(p, neye, d, simdi);
     return;
   }
   if (kalan % 10 === 0) {
@@ -220,7 +252,7 @@ system.runInterval(() => {
       // cok 10 saniyede bir dusur.
       if (simdi - sonUyari >= UYARI_ARASI) {
         sonUyari = simdi;
-        console.warn("[olumcul-yesil] " + (e && e.stack ? e.stack : e));
+        console.warn("[olumcul-" + RENK.ad + "] " + (e && e.stack ? e.stack : e));
       }
     }
   }

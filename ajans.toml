@@ -1,27 +1,31 @@
 #:schema ../ajans/schema/project-2.schema.json
-# Bu depodaki Minecraft modlarının (tnt = Super TNT, yesil = Ölümcül Yeşil)
+# Bu depodaki Minecraft modlarının (tnt = Super TNT, yesil = Ölümcül Yeşil,
+# gri = Ölümcül Gri)
 # işlemleri. Modlar ctl içindeki MODLAR tablosundadır.
 # Her anahtar `./ctl <anahtar>` ile çalışır ve ctl'de
 # bir op_ fonksiyonudur. Sözleşme: ajans/docs/project-contract.md.
 contract = 2
 
 [verbs]
-deploy = "Bir modu derle ve gönder: deploy <tnt|yesil|all> <cihaz>"
+deploy = "Bir modu derle ve gönder: deploy <tnt|yesil|gri|all> <cihaz>"
 setup = "Cihaz kurulumu"
 
 [operations.build]
-summary = "Yalnız derle — <tnt|yesil|all>"
+summary = "Yalnız derle — <tnt|yesil|gri|all>"
 
 [operations.verify]
-summary = "Tam kapı: ajans.toml + modların testleri — [tnt|yesil], verilmezse hepsi"
+summary = "Tam kapı: ajans.toml + modların testleri — [tnt|yesil|gri], verilmezse hepsi"
 
 # Gonderimde hedef moddur; cihaz ondan sonra yazilir:
-#   ./ctl deploy <tnt|yesil|all> <android|android-emu|icloud|ios-sim> [tablet]
+#   ./ctl deploy <tnt|yesil|gri|all> <android|android-emu|icloud|ios-sim> [tablet]
 [operations."deploy tnt"]
 summary = "Super TNT'yi gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
 
 [operations."deploy yesil"]
 summary = "Ölümcül Yeşil'i gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
+
+[operations."deploy gri"]
+summary = "Ölümcül Gri'yi gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"
 
 [operations."deploy all"]
 summary = "Bütün modları gönder — <android [zeynep|omer] | android-emu | icloud | ios-sim>"

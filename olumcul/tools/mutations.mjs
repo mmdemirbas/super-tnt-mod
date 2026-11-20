@@ -11,20 +11,30 @@ import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..", "olumcul_yesil_BP", "scripts", "main.js");
-const js = readFileSync(SRC, "utf8");
+const GRI = join(HERE, "..", "olumcul_gri_BP", "scripts", "main.js");
+// Arguman: yesil (varsayilan) motoru bozar; gri yalniz tablonun baglantisini.
+const RENK = process.argv[2] ?? "yesil";
+const js = readFileSync(RENK === "gri" ? GRI : SRC, "utf8");
 
 // [ad, aranan, yerine]
 // Olu oyuncuyu iki katman korur (d.oldu isareti ve can denetimi); birini tek
 // basina kaldirmak sim'de gorunmez, o yuzden burada yalniz can denetimi var.
 // d.oldu oyunda goruldu (2026-11-19), can denetimi yalniz sim'de.
-const MUTASYONLAR = [
+const GRI_MUTASYONLAR = [
+  ["gri pakette bataklik suyu olduruyor", '"su": false', '"su": true'],
+  ["gri paket 'yeşile dokundu' diyor", '"dokundu": "griye dokundu"', '"dokundu": "yeşile dokundu"'],
+  ["gri paket yuvayi yesilin adiyla sakliyor", '"ad": "gri"', '"ad": "yesil"'],
+  ["tas listede yok", '"minecraft:stone": "dolu"', '"minecraft:stone_yok": "dolu"'],
+  ["iskelet listede yok", '"minecraft:skeleton":', '"minecraft:skeleton_yok":'],
+];
+const YESIL_MUTASYONLAR = [
   ["olunce envanter siliniyor (esyalar yere dusmuyor)", "  if (p.kill()) d.oldu = true;", "  p.getComponent(\"minecraft:inventory\").container.clearAll();\n  if (p.kill()) d.oldu = true;"],
   ["duyuru hala esyalar silindi diyor", "{ text: \"§7).\" }", "{ text: \"§7). Eşyaları silindi.\" }"],
   ["degme payi yok: ustunde durmak degmek sayilmiyor", "dolu:  { ic: 0,   boy: 1,   pay: 0.02 }", "dolu:  { ic: 0,   boy: 1,   pay: 0 }"],
   ["bitkinin yanindan gecen oluyor", "bitki: { ic: 0.1, boy: 1,   pay: 0 }", "bitki: { ic: 0.1, boy: 1,   pay: 0.3 }"],
   ["nilufer tam blok sayiliyor", "yassi: { ic: 0,   boy: 0.1, pay: 0.02 }", "yassi: { ic: 0,   boy: 1, pay: 0.02 }"],
   ["her su olduruyor", "if (ad === \"su\" && !bataklikMi(dim, yer)) continue;", ""],
-  ["hicbir su oldurmuyor", "if (!ad && SU.has(blok.typeId)) ad = \"su\";", ""],
+  ["hicbir su oldurmuyor", "if (!ad && RENK.su && SU.has(blok.typeId)) ad = \"su\";", ""],
   ["mangrov batakligi sayilmiyor", "id.includes(\"swamp\")", "id === \"minecraft:swampland\""],
   ["koruma yok", "const KORUMA = 60;", "const KORUMA = 0;"],
   ["koruma hala 10 saniye", "const KORUMA = 60;", "const KORUMA = 200;"],
@@ -39,14 +49,19 @@ const MUTASYONLAR = [
   ["ilk dogusta yere inmesi beklenmiyor", "if (!p.isOnGround && !p.isInWater) return true;", ""],
   ["suda dogan sonsuza dek bekliyor", "if (!p.isOnGround && !p.isInWater) return true;", "if (!p.isOnGround) return true;"],
   ["onarim oyuncunun o anki yerine yapiliyor", "turuncuZemin(world.getDimension(\"overworld\"), yuva);", "turuncuZemin(p.dimension, yer);"],
-  ["binekteyken de oluyor", "    if (p.getComponent(\"minecraft:riding\")?.entityRidingOn) return;\n", ""],
+  ["binekteyken yerdeki blok da olduruyor", "(binekte ? undefined : degdigiBlok(p))", "degdigiBlok(p)"],
   ["olu oyuncunun canina bakilmiyor", "    if (p.getComponent(\"minecraft:health\").currentValue <= 0) return;\n", ""],
+  ["moblara bakilmiyor", "const neye = degdigiMob(p) ?? (binekte ? undefined : degdigiBlok(p));", "const neye = binekte ? undefined : degdigiBlok(p);"],
+  ["binekteyken mob da oldurmuyor", "const neye = degdigiMob(p) ?? (binekte ? undefined : degdigiBlok(p));", "const neye = binekte ? undefined : (degdigiMob(p) ?? degdigiBlok(p));"],
+  ["her mob olduruyor", "    if (!olcu) continue;\n", "    if (!olcu) return mob;\n"],
+  ["mobun eni sayilmiyor", "const m = mob.location, r = olcu[0] / 2;", "const m = mob.location, r = 0;"],
+  ["mobun boyu sayilmiyor", "y < m.y + olcu[1] + EN_BUYUK_PAY", "y < m.y + 3 + EN_BUYUK_PAY"],
   ["zemin yaricapi 4", "const ZEMIN_YARICAP = 5;", "const ZEMIN_YARICAP = 4;"],
   ["zemin kare, daire degil", "if (dx * dx + dz * dz > r2) continue;", ""],
   ["zemin koseli: capraz bes blok disarida", "(ZEMIN_YARICAP + 0.5) ** 2", "(ZEMIN_YARICAP - 0.5) ** 2"],
   ["zemin ayak hizasinda, altinda degil", "for (let dy = -1; dy < ZEMIN_BOSLUK; dy++) {", "for (let dy = 0; dy < ZEMIN_BOSLUK; dy++) {"],
-  ["zeminin ustundeki yesil kalkmiyor", "else if (YESIL[blok.typeId]) blok.setType(\"minecraft:air\");", ""],
-  ["zeminin ustundeki her sey kalkiyor", "else if (YESIL[blok.typeId]) blok.setType", "else blok.setType"],
+  ["zeminin ustundeki yesil kalkmiyor", "else if (BLOKLAR[blok.typeId]) blok.setType(\"minecraft:air\");", ""],
+  ["zeminin ustundeki her sey kalkiyor", "else if (BLOKLAR[blok.typeId]) blok.setType", "else blok.setType"],
   ["basin ustu temizlenmiyor", "const ZEMIN_BOSLUK = 4;", "const ZEMIN_BOSLUK = 2;"],
   ["olumden sonra yuvaya isinlanmiyor", "if (!ev.initialSpawn && yuva) p.teleport", "if (false) p.teleport"],
   ["dunyaya girince de yuvaya isinlaniyor", "if (!ev.initialSpawn && yuva) p.teleport", "if (yuva) p.teleport"],
@@ -63,6 +78,7 @@ const MUTASYONLAR = [
   ["beklerken yazi gosterilmiyor", "if (simdi % 20 === 0) p.onScreenDisplay.setActionBar(", "if (simdi % 20 === 0) (()=>{})("],
 ];
 
+const MUTASYONLAR = RENK === "gri" ? GRI_MUTASYONLAR : YESIL_MUTASYONLAR;
 const gecici = mkdtempSync(join(tmpdir(), "olumcul-yesil-mut-"));
 const dosya = join(gecici, "main.js");
 let kacan = 0;

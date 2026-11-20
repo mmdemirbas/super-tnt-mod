@@ -14,6 +14,7 @@ class Dimension {
   heightRange = { min: -64, max: 320 };
   bloklar = new Map();
   yuklenmemis = new Set();
+  moblar = [];
   yazilan = 0;                     // setType kac kez cagrildi
   biyom = () => "minecraft:plains";
   getBlock({ x, y, z }) {
@@ -31,6 +32,11 @@ class Dimension {
     };
   }
   getBiome(yer) { return { id: this.biyom(yer) }; }
+  getEntities(secenek = {}) {
+    for (const k of Object.keys(secenek)) if (k !== "location" && k !== "maxDistance") throw new Error("taklitte olmayan sorgu secenegi: " + k);
+    const { location: o, maxDistance: r } = secenek;
+    return this.moblar.filter((m) => !o || Math.hypot(m.location.x - o.x, m.location.y - o.y, m.location.z - o.z) <= r);
+  }
 }
 
 class Player {
@@ -122,6 +128,11 @@ export const __sim = {
     return p;
   },
   blok(dim, x, y, z, typeId) { dim.bloklar.set(anahtar(x, y, z), typeId); },
+  mob(dim, typeId, x, y, z) {
+    const m = { typeId, localizationKey: "entity." + typeId.split(":")[1] + ".name", location: { x, y, z } };
+    dim.moblar.push(m);
+    return m;
+  },
   oku(dim, x, y, z) { return dim.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air"; },
   katil(p) { if (!oyuncular.includes(p)) oyuncular.push(p); },
   tick(n = 1) {
