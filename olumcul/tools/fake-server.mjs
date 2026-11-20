@@ -8,6 +8,14 @@
 export const GameMode = { Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator" };
 export const EquipmentSlot = { Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet", Offhand: "Offhand", Mainhand: "Mainhand" };
 
+export class ItemStack {
+  constructor(typeId, amount = 1) {
+    if (typeof typeId !== "string" || !typeId.startsWith("minecraft:")) throw new Error("gecersiz esya: " + typeId);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 64) throw new Error("gecersiz adet: " + amount);
+    this.typeId = typeId; this.amount = amount;
+  }
+}
+
 const anahtar = (x, y, z) => `${x},${y},${z}`;
 
 class Dimension {
@@ -71,7 +79,16 @@ class Player {
     const p = this;
     if (ad === "minecraft:health") return { currentValue: p.olu ? 0 : 20 };
     if (ad === "minecraft:riding") return p.binek ? { entityRidingOn: p.binek } : undefined;
-    if (ad === "minecraft:inventory") return { container: { clearAll() { p.envanter = []; } } };
+    if (ad === "minecraft:inventory") return { container: {
+      size: 36,
+      getItem(i) { return p.envanter[i] ? { typeId: p.envanter[i] } : undefined; },
+      addItem(yigin) {
+        if (!(yigin instanceof ItemStack)) throw new Error("addItem bir ItemStack ister");
+        for (let i = 0; i < yigin.amount; i++) p.envanter.push(yigin.typeId);
+        return undefined;
+      },
+      clearAll() { p.envanter = []; },
+    } };
     if (ad === "minecraft:equippable") return { setEquipment(yuva, esya) {
       if (!(yuva in EquipmentSlot)) throw new Error("gecersiz yuva: " + yuva);
       if (esya === undefined) delete p.kusam[yuva]; else p.kusam[yuva] = esya;

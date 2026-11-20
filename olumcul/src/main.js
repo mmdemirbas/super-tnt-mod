@@ -11,7 +11,7 @@
 //
 // Betik API'si @minecraft/server 2.3.0: bataklik suyunu ayirt etmek icin
 // dimension.getBiome gerekir, o da 2.3.0'da geldi.
-import { world, system, GameMode } from "@minecraft/server";
+import { world, system, GameMode, ItemStack } from "@minecraft/server";
 
 // build.py doldurur (listeler orada, tek yerde):
 //   ad      — paketin kisa adi (yesil, gri): kalici ozellik ve gunluk adlari
@@ -193,6 +193,16 @@ function oldur(p, neye, d, simdi) {
   else d.koruma = simdi + KORUMA;                  // olmediyse her tick yeniden deneme
 }
 
+// Baslangic esyalari: dunyada ILK dogusta bir kez verilir (olunce yenisi yok).
+const BASLANGIC = [["minecraft:wooden_shovel", 1], ["minecraft:oak_planks", 5]];
+function baslangicEsyalari(p) {
+  const kap = p.getComponent("minecraft:inventory").container;
+  // Iki renk paketi ayni dunyada aciksa ikisi de buraya gelir; kurek zaten
+  // varsa oteki paket vermistir.
+  for (let i = 0; i < kap.size; i++) if (kap.getItem(i)?.typeId === BASLANGIC[0][0]) return;
+  for (const [kimlik, adet] of BASLANGIC) kap.addItem(new ItemStack(kimlik, adet));
+}
+
 // Dogustan sonra turuncu bolgeyi kurar ya da onarir; oldugunda true doner.
 // Her dogusta ve dunyaya her giriste bir kez (d.zemin'i playerSpawn koyar);
 // saglam bolgede hicbir blok yazilmaz.
@@ -213,6 +223,7 @@ function zeminiKur(p) {
   const yer = p.location;
   turuncuZemin(p.dimension, yer);
   p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
+  baslangicEsyalari(p);
   return true;
 }
 

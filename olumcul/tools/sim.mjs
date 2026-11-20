@@ -114,6 +114,7 @@ if (RENK.ad === "gri") {
     __sim.tick(21);
     ok(__sim.oku(dim, 3, 63, 0) === T && __sim.oku(dim, 3, 65, 0) === "minecraft:air", "gri: dogulan yerde tas turuncuya doner, ustu acilir");
     ok(p.ozellikler.has("olumcul_gri:yuva") && !p.ozellikler.has("olumcul_yesil:yuva"), "gri: yuva kendi adiyla saklanir");
+    ok(p.envanter.includes("minecraft:wooden_shovel") && p.envanter.filter((e) => e === "minecraft:oak_planks").length === 5, "gri: baslangic esyalari verilir");
   }
   const olmeyen = [];
   for (const [kimlik, sekil] of Object.entries(RENK.bloklar)) {
@@ -535,6 +536,9 @@ function sahneMob(ek) {
   __sim.tick(2);
   ok(p.olu, "daireden cime cikinca: olur");
 
+  const say = (kimlik) => p.envanter.filter((e) => e === kimlik).length;
+  ok(say("minecraft:wooden_shovel") === 1 && say("minecraft:oak_planks") === 5, "ilk dogusta bir tahta kurek ve bes mese kalas verilir",
+     `${say("minecraft:wooden_shovel")} kurek, ${say("minecraft:oak_planks")} kalas`);
   const yuva = p.ozellikler.get("olumcul_yesil:yuva");
   ok(yuva && yuva.x === 0.5 && yuva.y === 64 && yuva.z === 0.5, "ilk dogulan yer kaydedilir", JSON.stringify(yuva));
 
@@ -546,12 +550,19 @@ function sahneMob(ek) {
   __sim.tick(YERLESME + 1);
   ok(oku(-8, 63, -8) === "minecraft:grass_block", "oyunun dogurdugu yerde yeni turuncu alan acilmaz", oku(-8, 63, -8));
   ok(p.ozellikler.get("olumcul_yesil:yuva").x === 0.5, "yuva degismez");
+  ok(say("minecraft:wooden_shovel") === 1 && say("minecraft:oak_planks") === 5, "olumden sonraki dogusta yeniden esya verilmez");
   // Turuncu bolge bozulduysa yeniden dogusta onarilir.
   __sim.blok(dim, 3, 63, 0, "minecraft:grass_block");
   __sim.baskaOlum(p);
   __sim.dogur(p);
   __sim.tick(YERLESME + 1);
   ok(oku(3, 63, 0) === T, "bozulan turuncu bolge yeniden dogusta onarilir", oku(3, 63, 0));
+  // Esyalarini oldugu yerde birakmis oyuncuya yeniden dogunca yenisi verilmez.
+  p.envanter = [];
+  __sim.baskaOlum(p);
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(p.envanter.length === 0, "esyalarini dusurup yeniden dogana yeni esya verilmez", p.envanter.join(","));
 
   // Dunyadan cikip girmek dogus degil: biraktigi yere zemin dosenmez.
   __sim.ayril(p);
@@ -580,6 +591,16 @@ function sahneMob(ek) {
   ok(__sim.oku(dim, 0, 63, 0) === "minecraft:grass_block", "yaratici modda zemin dosenmez");
 }
 
+{
+  // Oteki renk paketi ayni dunyada kuregi vermisse ikinci kez verilmez.
+  const dim = __sim.yeniDunya();
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  p.envanter.push("minecraft:wooden_shovel");
+  __sim.dogur(p, true);
+  __sim.tick(3);
+  ok(p.envanter.filter((e) => e === "minecraft:wooden_shovel").length === 1 && !p.envanter.includes("minecraft:oak_planks"),
+     "kuregi olan oyuncuya baslangic esyalari ikinci kez verilmez");
+}
 {
   // Dogar dogmaz ziplayan oyuncu: zemin havaya degil, yere dosenir.
   const dim = __sim.yeniDunya();

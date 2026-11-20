@@ -49,6 +49,12 @@ Her ölümden sonra oyuncu, öldüğü ya da yattığı yerde değil, **bu ilk t
 bölgede** doğar; bölge bozulduysa onarılır. Dünyadan çıkıp girmek doğuş
 sayılmaz: oyuncu bıraktığı yerde belirir.
 
+## Başlangıç eşyaları
+
+Bir dünyada ilk doğuşta oyuncuya bir tahta kürek ve beş meşe kalas verilir.
+Ölünce yenisi verilmez; eşyalar ölünen yerde kalır. İki renk paketi aynı
+dünyada açıksa eşyalar bir kez verilir.
+
 ## Koruma yalnız doğuşta
 
 - **Doğunca 3 saniye koruma.** Sayaç oyuncunun ilk hareketiyle (yürümek ya da
