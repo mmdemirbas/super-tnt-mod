@@ -180,6 +180,29 @@ kurdu — `adb tcpip 5555` (hemen çalışır, yeniden başlatmada gider) ve
 `adb_wifi_enabled` (kalıcı olması beklenen asıl yol). 5555 kasıtlı bir yedek
 katman; bu repodaki düzen onu kullanmıyor ama kapatılması da istenmedi.
 
+## Tablet yayında ama `No route to host`: eskimiş adb sunucusu
+
+**Ölçüldü (2026-11-21, macOS 15.8.1).** Ömer'in tableti kabloyla bağlıydı,
+kablosuz hata ayıklama açıktı ve Bonjour kaydı yayındaydı
+(`dns-sd -B _adb-tls-connect._tcp` kaydı gösteriyordu, `Android.local` ping'e
+cevap veriyordu). Yine de `./ctl setup wifi kur` "yayın görünmedi" dedi.
+
+Asıl hata `adb connect`'teydi: `failed to connect to 'Android.local:39467': No
+route to host`. Aynı kabuktan `nc -vz 192.168.68.104 39467` aynı porta
+bağlanabiliyordu; bağlanamayan, 12 gündür açık duran adb sunucusuydu
+(`adb -L tcp:5037 fork-server`). `adb kill-server` + `adb start-server`
+sonrası ilk denemede bağlandı.
+
+Sunucunun neden yerel ağa çıkamadığı **doğrulanmadı**. macOS'un "Yerel Ağ"
+izni sunucuyu ilk başlatan uygulamaya göre verilir; sunucuyu o iznin olmadığı
+bir uygulama başlatmış olabilir. Bu bir tahmin.
+
+`ctl` artık iki şeyi kendi yapıyor: bağlantı `No route to host` ile dönerse adb
+sunucusunu bir kez yeniden başlatıp yeniden dener; yine bağlanamazsa "tablet
+yok" demek yerine adb'nin kendi hata satırını gösterir. Otomatik yeniden
+başlatma yolu yazıldıktan sonra **bir daha tetiklenmedi** (sunucu zaten
+tazeydi); elle yapılan aynı adımlar çalıştı.
+
 ## Aynı tabletleri iki repo yönetiyor
 
 | Repo | Komut | Ne gönderir |

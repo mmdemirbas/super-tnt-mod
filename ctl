@@ -140,15 +140,31 @@ transport_usb_mu()      { "$ADB" devices -l | awk -v t="$1" 'NR>1 && $1==t && $0
 
 # Yayindaki tabletlere baglan. Sessiz mod: yalnizca deploy oncesi denemede.
 wifi_bagla() {
-  local sessiz="${1:-}" kayit seri ad adres n=0
+  local sessiz="${1:-}" kayit seri ad adres yanit tazelendi="" n=0
   for kayit in $(mdns_kayitlar); do
     seri="$(printf '%s\n' "$kayit" | sed -E 's/^adb-(.+)-[^-]+$/\1/')"
     ad="$(seri_to_ad "$seri")"
     adres="$(mdns_adres "$kayit")"
     [ -n "$adres" ] || continue
-    if "$ADB" connect "$adres" 2>&1 | grep -qE '^(connected|already connected)'; then
+    yanit="$("$ADB" connect "$adres" 2>&1 || true)"
+    # Gunlerdir acik duran bir adb sunucusu yerel aga hic cikamayabiliyor: tablet
+    # yayinda ve ping'e cevap veriyor, ama her baglanti "No route to host" ile
+    # doner (2026-11-21: 12 gunluk sunucu; ayni kabuktan nc ayni porta baglandi).
+    # Sunucuyu bir kez yeniden baslatmak duzeltir; USB baglantilari kendiliginden
+    # geri gelir.
+    if [ -z "$tazelendi" ] && printf '%s' "$yanit" | grep -q 'No route to host'; then
+      warn "adb sunucusu yerel aga cikamiyor; yeniden baslatiliyor"
+      "$ADB" kill-server >/dev/null 2>&1 || true
+      "$ADB" start-server >/dev/null 2>&1 || true
+      tazelendi=1
+      yanit="$("$ADB" connect "$adres" 2>&1 || true)"
+    fi
+    if printf '%s' "$yanit" | grep -qE '^(connected|already connected)'; then
       [ -n "$sessiz" ] || ok "${ad:-$seri} kablosuz: $adres"
       n=$((n + 1))
+    else
+      # Yayinda ama baglanilamadi: "tablet yok" demek yaniltir, adb'nin sozunu goster.
+      warn "${ad:-$seri} yayinda ama baglanilamadi ($adres): $yanit"
     fi
   done
   [ "$n" -gt 0 ]
