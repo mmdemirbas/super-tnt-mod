@@ -21,9 +21,21 @@ for the kids.
 script (`olumcul/src/main.js`) and one builder (`olumcul/build.py`, the `RENKLER`
 table) produce a separate pack per colour, each with its own UUIDs and version.
 They share nothing with Super TNT but the repo and `./ctl`. Gate:
-`bash olumcul/tools/test.sh`; script API 2.3.0. `./ctl`'s `MODLAR` table lists
-every mod (`tnt`, `yesil`, `gri`), and deploy names one right after the verb:
-`./ctl deploy <tnt|yesil|gri|all> <device>`. See `olumcul/README.md`.
+`bash olumcul/tools/test.sh`; script API 2.3.0. See `olumcul/README.md`.
+
+**"Hepsi Benim" lives in `hepsibenim/`**: breaking a block removes every block
+of that type from the world and credits them to the breaker (one stack in hand,
+the rest in a per-player depot opened with a book). One script
+(`hepsibenim/src/main.js`), one builder (`hepsibenim/build.py`, bump `VERSION`
+per tablet build), behaviour pack only. The speed design — native `fillBlocks`
+per slice, a persisted per-chunk sequence so a chunk is scanned only for what
+it is missing, a per-tick time budget — is described in `hepsibenim/README.md`;
+keep that file in step with the script. Gate: `bash hepsibenim/tools/test.sh`;
+script API 2.3.0 plus `@minecraft/server-ui` 2.0.0.
+
+`./ctl`'s `MODLAR` table lists every mod (`tnt`, `yesil`, `gri`,
+`hepsibenim`), and deploy names one right after the verb:
+`./ctl deploy <tnt|yesil|gri|hepsibenim|all> <device>`.
 
 ## Build, test, deploy
 

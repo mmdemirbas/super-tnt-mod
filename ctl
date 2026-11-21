@@ -7,7 +7,7 @@
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
 # Gonderimde mod adi SARTTIR ve fiilden hemen sonra gelir:
-#     ./ctl deploy <tnt|yesil|gri|all> <android|android-emu|icloud|ios-sim> [tablet]
+#     ./ctl deploy <tnt|yesil|gri|hepsibenim|all> <android|android-emu|icloud|ios-sim> [tablet]
 # Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
 # (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
 #
@@ -15,6 +15,7 @@
 #   ./ctl deploy tnt android            # Super TNT, iki tablete, kablosuz
 #   ./ctl deploy yesil android zeynep   # Olumcul Yesil, yalniz Zeynep'in tableti
 #   ./ctl deploy gri android            # Olumcul Gri, iki tablete
+#   ./ctl deploy hepsibenim android     # Hepsi Benim, iki tablete
 #   ./ctl deploy all android            # butun modlar, iki tablete
 #   ./ctl deploy tnt android-emu        # emulatore (AVD=bb_tablet ile baska AVD)
 #   IOS_SIM='iPhone 17 Pro' ./ctl deploy tnt ios-sim
@@ -47,7 +48,8 @@ DEPLOY="$ROOT/deploy/deploy.sh"
 # Yeni bir mod eklemek = buraya bir satir. Ad, tablet kod adlariyla cakismamali.
 MODLAR='tnt|Super TNT|bedrock/build.py|bedrock/out/SuperTNT.mcaddon|bedrock/tools/test.sh
 yesil|Olumcul Yesil|olumcul/build.py yesil|olumcul/out/OlumculYesil.mcaddon|olumcul/tools/test.sh yesil
-gri|Olumcul Gri|olumcul/build.py gri|olumcul/out/OlumculGri.mcaddon|olumcul/tools/test.sh gri'
+gri|Olumcul Gri|olumcul/build.py gri|olumcul/out/OlumculGri.mcaddon|olumcul/tools/test.sh gri
+hepsibenim|Hepsi Benim|hepsibenim/build.py|hepsibenim/out/HepsiBenim.mcaddon|hepsibenim/tools/test.sh'
 ADB="${ADB:-adb}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"

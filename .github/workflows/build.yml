@@ -35,6 +35,13 @@ jobs:
         with:
           name: Olumcul.mcaddon
           path: olumcul/out/*.mcaddon
+      # Hepsi Benim (hepsibenim/): bir blogu kiran o turun hepsini alir.
+      - name: hepsi benim - build, simulate, mutate
+        run: bash hepsibenim/tools/test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HepsiBenim.mcaddon
+          path: hepsibenim/out/HepsiBenim.mcaddon
 
   # Kullanicilarin cogu gelistirici degil: depoyu klonlayip Python calistirmak
   # yerine tek bir dosyaya dokunabilmeliler. Yukaridaki artifact buna UYGUN
