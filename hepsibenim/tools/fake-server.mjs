@@ -57,8 +57,10 @@ class Dimension {
   dolgular = [];                   // her fillBlocks: { yukseklik, n, tick, px, pz }
   dusenler = [];                   // spawnItem ile yere dusenler
   yitenEsya = 0;                   // fillBlocks'un icindekilerle birlikte sildigi esya
-  cagri = { getBlocks: 0, fillBlocks: 0, isChunkLoaded: 0, setType: 0 };
+  cagri = { getBlocks: 0, fillBlocks: 0, isChunkLoaded: 0, setType: 0, reddedilen: 0 };
   bozuk = false;                   // fillBlocks beklenmedik bir hata atsin
+  tutarsiz = new Set();            // isChunkLoaded "yuklu" der ama erisim reddedilir
+  varliklar = [];                  // getEntities'in gordukleri: [{ typeId }]
   constructor(id, min, max) { this.id = id; this.heightRange = { min, max }; }
 
   yuklu(px, pz) {
@@ -68,7 +70,8 @@ class Dimension {
   }
   isChunkLoaded(yer) {
     this.cagri.isChunkLoaded++;
-    return this.yuklu(Math.floor(yer.x / 16), Math.floor(yer.z / 16));
+    const px = Math.floor(yer.x / 16), pz = Math.floor(yer.z / 16);
+    return this.tutarsiz.has(parcaAdi(px, pz)) || this.yuklu(px, pz);
   }
   // Hacimdeki, suzgece uyan bloklar: [{ yer, parca, ad }]
   #eslesen(hacim, suzgec, yuklenmemisiAtla) {
@@ -82,8 +85,9 @@ class Dimension {
     const turler = new Set(suzgec.includeTypes), sonuc = [];
     for (let px = Math.floor(x0 / 16); px <= Math.floor(x1 / 16); px++) {
       for (let pz = Math.floor(z0 / 16); pz <= Math.floor(z1 / 16); pz++) {
-        if (!this.yuklu(px, pz)) {
+        if (!this.yuklu(px, pz) || this.tutarsiz.has(parcaAdi(px, pz))) {
           if (yuklenmemisiAtla) continue;
+          this.cagri.reddedilen++;
           throw new UnloadedChunksError("yuklenmemis parca " + parcaAdi(px, pz));
         }
         const parca = this.parcalar.get(parcaAdi(px, pz));
@@ -115,6 +119,7 @@ class Dimension {
     }
     this.dolgular.push({ yukseklik, n: sonuc.length, tick: system.currentTick, px, pz });
     __sim.saat += sonuc.length * __sim.maliyet.blok;
+    __sim.silinen += sonuc.length;
     return new Liste(sonuc.map((e) => e.yer));
   }
   getBlock({ x, y, z }) {
@@ -138,6 +143,10 @@ class Dimension {
         __sim.blok(dim, x, y, z, yeni);
       },
     };
+  }
+  getEntities(secenek = {}) {
+    for (const k of Object.keys(secenek)) if (k !== "type") throw new Error("taklitte olmayan sorgu secenegi: " + k);
+    return this.varliklar.filter((v) => !secenek.type || v.typeId === secenek.type);
   }
   spawnItem(esya, yer) {
     if (!(esya instanceof ItemStack)) throw new Error("spawnItem bir ItemStack ister");
@@ -251,7 +260,11 @@ export const world = {
 let sayac = 0;
 export const __sim = {
   saat: 0,                           // sim Date.now'i buna baglar
-  maliyet: { blok: 0 },              // fillBlocks'un sildigi blok basina ms
+  // ms: blok — fillBlocks'un sildigi blok basina (betigin suresine eklenir);
+  // artci — silinen blok basina oyunun o tick'teki kendi isi (akan su, dusen kum)
+  maliyet: { blok: 0, artci: 0 },
+  silinen: 0,                        // bu tick'te silinen blok
+  aralar: [],                        // her tick'in suresi (ms)
   ozellikler,
   mesajlar,
   // Betik motoru kapanir: dinleyiciler ve araliklar gider, DUNYA kalir.
@@ -271,6 +284,8 @@ export const __sim = {
     boyutlar.set("nether", new Dimension("minecraft:nether", 0, 128));
     this.saat = 0;
     this.maliyet.blok = 0;
+    this.maliyet.artci = 0;
+    this.aralar.length = 0;
     return boyutlar.get("overworld");
   },
   boyut(ad) { return boyutlar.get(ad); },
@@ -318,7 +333,14 @@ export const __sim = {
   tick(n = 1) {
     for (let i = 0; i < n; i++) {
       system.currentTick++;
+      const bas = this.saat;
+      this.silinen = 0;
       for (const a of araliklar) if (system.currentTick % a.n === 0) a.f();
+      // Bir tick en az 50 ms surer; betigin harcadigi sure ve oyunun kendi isi
+      // 50 ms'yi asarsa tick uzar (oyun geri kalir).
+      const sure = Math.max(50, this.saat - bas + this.silinen * this.maliyet.artci);
+      this.saat = bas + sure;
+      this.aralar.push(sure);
     }
   },
 };

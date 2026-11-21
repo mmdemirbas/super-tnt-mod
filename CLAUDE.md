@@ -27,10 +27,13 @@ They share nothing with Super TNT but the repo and `./ctl`. Gate:
 of that type from the world and credits them to the breaker (one stack in hand,
 the rest in a per-player depot opened with a book). One script
 (`hepsibenim/src/main.js`), one builder (`hepsibenim/build.py`, bump `VERSION`
-per tablet build), behaviour pack only. The speed design — native `fillBlocks`
-per slice, a persisted per-chunk sequence so a chunk is scanned only for what
-it is missing, a per-tick time budget — is described in `hepsibenim/README.md`;
-keep that file in step with the script. Gate: `bash hepsibenim/tools/test.sh`;
+per tablet build), behaviour pack only. The speed design — 16×16×16 sections
+cleared nearest-to-the-player first, native `fillBlocks` calls sized by their
+measured duration, a per-tick budget that halves when the game's ticks run
+long, a persisted per-chunk sequence so nothing is scanned twice — is described
+in `hepsibenim/README.md`, with what was and was not measured on a tablet; keep
+that file in step with the script. The depot form shows a measurement line for
+reading speed problems off a tablet. Gate: `bash hepsibenim/tools/test.sh`;
 script API 2.3.0 plus `@minecraft/server-ui` 2.0.0.
 
 `./ctl`'s `MODLAR` table lists every mod (`tnt`, `yesil`, `gri`,

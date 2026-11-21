@@ -22,7 +22,7 @@ const gecici = mkdtempSync(join(tmpdir(), "hepsi-benim-"));
 const KOPYA = join(gecici, "main.mjs");
 writeFileSync(KOPYA, js.replace('from "@minecraft/server"', `from "${SAHTE}"`).replace('from "@minecraft/server-ui"', `from "${SAHTE}"`));
 
-const { __sim, ItemStack } = await import(SAHTE);
+const { __sim, ItemStack, system } = await import(SAHTE);
 // Betik sureyi Date.now ile olcer; taklit fillBlocks sildigi blok basina saati ilerletir.
 Date.now = () => __sim.saat;
 
@@ -65,7 +65,7 @@ ok(!uyarilar.length, "dunya yuklenmeden dunyaya dokunulmaz", uyarilar[0]);
 
 const TAS = "minecraft:stone", TOPRAK = "minecraft:dirt", GELINCIK = "minecraft:poppy";
 const SANDIK = "minecraft:chest", ATES = "minecraft:fire", KITAP = "minecraft:book";
-const BUTCE_MS = 20;      // main.js ile ayni
+const BUTCE_EN_COK = 20;  // main.js ile ayni
 
 function doldur(dim, tur, [x0, x1], [y0, y1], [z0, z1]) {
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) __sim.blok(dim, x, y, z, tur);
@@ -76,6 +76,9 @@ const depoOku = (p) => JSON.parse(__sim.ozellikler.get("d:" + p.id) ?? "{}");
 const toplam = (p, esya) => p.elde(esya) + (depoOku(p)[esya] ?? 0);
 const bekle = () => new Promise((coz) => setImmediate(coz));
 const yaz = (m) => JSON.stringify(m ?? "");
+// Is sirasi 20 tick'te bir kendiliginden yeniden kurulur; tick tick izlenen
+// senaryolar bunun tam ortaya denk gelmemesi icin o anin hemen sonrasindan baslar.
+function hizala() { while (system.currentTick % 20 !== 0) __sim.tick(1); }
 
 // ------------------------------------------------- kural: kir, hepsi yok olsun, senin olsun
 {
@@ -96,6 +99,7 @@ const yaz = (m) => JSON.stringify(m ?? "");
   const cubuk = yaz(p.eylemCubugu.at(-1));
   ok(cubuk.includes("item.stone.name") && cubuk.includes("× 129") && cubuk.includes("senin oldu"), "eylem cubugu kac blogun alindigini soyler", cubuk);
   ok(!uyarilar.length, "gunlukte uyari yok", uyarilar[0]);
+  ok(dim.cagri.reddedilen === 0, "yuklenmemis parcaya erisilmeye calisilmaz", dim.cagri.reddedilen);
 }
 
 // Cicek de ayni kurala uyar; yalniz o cicek turu gider.
@@ -184,32 +188,59 @@ const yaz = (m) => JSON.stringify(m ?? "");
   ok(!uyarilar.length, "gunlukte uyari yok (yeniden acilis)", uyarilar[0]);
 }
 
-// ------------------------------------------------- hiz: butce ve en yakin once
-{
-  const dim = await dunya();
+// ------------------------------------------------- hiz: gorulen once, oyun takilmadan
+// 25 parcanin her birinde y 0..7 arasi tas (parca basina 2048).
+function tasTabani(dim) {
   for (let px = -2; px <= 2; px++) for (let pz = -2; pz <= 2; pz++) {
-    doldur(dim, TAS, [px * 16, px * 16 + 15], [0, 3], [pz * 16, pz * 16 + 15]);   // parca basina 1024
+    doldur(dim, TAS, [px * 16, px * 16 + 15], [0, 7], [pz * 16, pz * 16 + 15]);
   }
   __sim.blok(dim, 8, 60, 8, TAS);
+}
+{
+  const dim = await dunya();
+  tasTabani(dim);
   const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
   __sim.tick(1);
-  __sim.maliyet.blok = 0.01;                           // 1024 blok = 10 ms
+  __sim.maliyet.blok = 0.01;                           // 512 blokluk cagri = 5 ms
   __sim.kir(p, 8, 60, 8);
   __sim.tick(1);
-  const ilkTick = dim.dolgular.filter((d) => d.n);
-  ok(ilkTick[0]?.px === 0 && ilkTick[0]?.pz === 0, "oyuncunun parcasi ilk temizlenir", yaz(ilkTick[0]));
+  const ilk = dim.dolgular.filter((d) => d.n);
+  ok(ilk[0]?.px === 0 && ilk[0]?.pz === 0, "oyuncunun parcasi ilk temizlenir", yaz(ilk[0]));
   ok(__sim.say(dim, TAS) > 0, "is bir tick'e sigmazsa kalani sonraki tick'lere kalir");
-  __sim.tick(60);
-  ok(__sim.say(dim, TAS) === 0, "dalga birkac tick'te biter", "kalan " + __sim.say(dim, TAS));
+  __sim.tick(10);
+  ok(yaz(p.eylemCubugu.at(-1)).includes("sürüyor"), "dalga surerken eylem cubugu bunu soyler", yaz(p.eylemCubugu.at(-1)));
+  let gecen = 11;
+  while (__sim.say(dim, TAS) > 0 && gecen < 300) { __sim.tick(1); gecen++; }
+  ok(gecen <= 38, "oyun yetisiyorsa butce buyur ve dalga cabuk biter", gecen + " tick");
   const tickBasina = new Map();
   for (const d of dim.dolgular) tickBasina.set(d.tick, (tickBasina.get(d.tick) ?? 0) + d.n);
   const enCok = Math.max(...tickBasina.values());
-  ok(enCok * 0.01 <= BUTCE_MS + 10.24, "bir tick'te butceden fazla is yapilmaz", enCok * 0.01 + " ms");
+  ok(enCok * 0.01 <= BUTCE_EN_COK + 5.12, "bir tick'te butceden fazla is yapilmaz", enCok * 0.01 + " ms");
   const uzakliklar = dim.dolgular.filter((d) => d.n).map((d) => d.px * d.px + d.pz * d.pz);
   ok(uzakliklar.every((u, i) => i === 0 || u >= uzakliklar[i - 1]), "dalga oyuncudan disari dogru yayilir", uzakliklar.join(" "));
+  __sim.tick(10);
+  ok(yaz(p.eylemCubugu.at(-1)).includes("depo: kitabı kullan"), "dalga bitince eylem cubugu depoyu gosterir", yaz(p.eylemCubugu.at(-1)));
 }
 
-// Dolu dilim butceyi asarsa dilim kuculur; hizli bitiyorsa buyur.
+// Silinen bloklarin ardindan oyunun kendi isi artar (akan su, dusen kum): tick'ler
+// uzamaya baslayinca betik butcesini kisar.
+{
+  const dim = await dunya();
+  tasTabani(dim);
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  __sim.tick(1);
+  __sim.maliyet.blok = 0.01;
+  __sim.maliyet.artci = 0.06;                          // 512 blokluk cagri oyuna 31 ms is cikarir: tick'e iki cagri sigmaz
+  const bas = __sim.aralar.length;
+  __sim.kir(p, 8, 60, 8);
+  let gecen = 0;
+  while (__sim.say(dim, TAS) > 0 && gecen < 400) { __sim.tick(1); gecen++; }
+  const uzun = __sim.aralar.slice(bas).filter((a) => a > 65).length;
+  ok(__sim.say(dim, TAS) === 0, "oyun agirlasinca da dalga biter", gecen + " tick");
+  ok(uzun * 3 <= gecen, "oyun geri kalinca butce kisilir: uzun tick'ler azinlikta kalir", `${uzun} / ${gecen}`);
+}
+
+// Cagri basina blok: en kucukten baslar, hizli cihazda buyur, yavasta bir kata iner.
 {
   const dim = await dunya();
   doldur(dim, TAS, [0, 15], [-64, 63], [0, 15]);       // 32768 blok: parcanin alt yarisi
@@ -218,19 +249,22 @@ const yaz = (m) => JSON.stringify(m ?? "");
   for (const y of [-60, -40, -20, 0, 20, 40, 60, 80]) __sim.blok(dim, 5, y, 5, GELINCIK);
   const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
   __sim.tick(1);
-  __sim.maliyet.blok = 0.01;
+  __sim.kir(p, 20, 61, 0);                             // seyrek tur: sekiz kucuk, hizli cagri
+  otur();
+  __sim.maliyet.blok = 0.001;                          // hizli cihaz: 256 blok 0,3 ms
+  let once = dim.dolgular.length;
   __sim.kir(p, 20, 60, 0);
+  __sim.tick(1);
+  const hizli = dim.dolgular.slice(once).filter((d) => d.n).map((d) => d.n);
+  ok(hizli[0] <= 256, "ilk cagri en kucuk birimdir; birkac blok silen hizli cagrilar onu buyutmez", hizli[0]);
+  ok(Math.max(...hizli) >= 2048, "hizli cihazda cagri buyur", hizli.join(" "));
+  __sim.maliyet.blok = 0.05;                           // yavas cihaz: 256 blok 13 ms
+  once = dim.dolgular.length;
   __sim.tick(200);
-  const tas = dim.dolgular.filter((d) => d.n).map((d) => d.yukseklik);
+  const yavas = dim.dolgular.slice(once).filter((d) => d.n).map((d) => d.n);
   ok(__sim.say(dim, TAS) === 0, "dolu parca da sonunda temizlenir");
-  ok(tas[0] === 64 && tas[1] === 32 && tas.at(-1) === 16, "dolu dilim butceyi asinca dilim yarilanir, 16'nin altina inmez", tas.join(" "));
-  const once = dim.dolgular.length;
-  __sim.maliyet.blok = 0;
-  __sim.kir(p, 20, 61, 0);
-  __sim.tick(40);
-  const cicek = dim.dolgular.slice(once).filter((d) => d.n).map((d) => d.yukseklik);
-  ok(cicek[0] === 16 && cicek.at(-1) === 128, "hizli biten dilim buyur, 128'i asmaz", cicek.join(" "));
-  ok(!uyarilar.length, "gunlukte uyari yok (dilim)", uyarilar[0]);
+  ok(yavas[0] > 1024 && yavas.slice(4).every((n) => n <= 256), "yavas cihazda cagri bir kata iner", yavas.slice(0, 8).join(" "));
+  ok(!uyarilar.length, "gunlukte uyari yok (cagri boyu)", uyarilar[0]);
 }
 
 // ------------------------------------------------- birden cok tur bekleyen parca
@@ -239,7 +273,7 @@ const yaz = (m) => JSON.stringify(m ?? "");
   doldur(dim, GELINCIK, [0, 1], [64, 64], [0, 0]);     // 2
   doldur(dim, TOPRAK, [0, 2], [63, 63], [0, 0]);       // 3
   doldur(dim, TAS, [0, 9], [60, 60], [0, 4]);          // 50
-  doldur(dim, TAS, [320, 329], [60, 60], [0, 0]);      // gorulmemis parca: ucu ayni dilimde
+  doldur(dim, TAS, [320, 329], [60, 60], [0, 0]);      // gorulmemis parca: ucu ayni bolumde
   doldur(dim, TOPRAK, [320, 324], [61, 61], [0, 0]);
   doldur(dim, GELINCIK, [320, 322], [62, 62], [0, 0]);
   doldur(dim, TAS, [640, 646], [60, 60], [0, 0]);      // gorulmemis parca: yalniz tas
@@ -247,18 +281,21 @@ const yaz = (m) => JSON.stringify(m ?? "");
   __sim.kir(p, 0, 64, 0); otur();                      // tas en son kirilir ama en cok odur
   __sim.kir(p, 0, 63, 0); otur();
   __sim.kir(p, 0, 60, 0); otur();
-  let dolgu = dim.cagri.fillBlocks;
+  let dolgu = dim.cagri.fillBlocks, tarama = dim.cagri.getBlocks;
   p.location = { x: 328.5, y: 65, z: 8.5 };
   otur();
   ok(__sim.say(dim, TAS) === 7 && __sim.say(dim, TOPRAK) === 0 && __sim.say(dim, GELINCIK) === 0, "bekleyen butun turler gidilen parcada yok olur");
   ok(toplam(p, TAS) === 49 + 10 && toplam(p, TOPRAK) === 2 + 5 && toplam(p, GELINCIK) === 1 + 3,
-    "karisik dilimde her tur kendi sayisiyla yazilir", `${toplam(p, TAS)} ${toplam(p, TOPRAK)} ${toplam(p, GELINCIK)}`);
-  ok(dim.cagri.fillBlocks - dolgu === 3, "bos dilimlerde tur basina gecis yapilmaz", dim.cagri.fillBlocks - dolgu);
-  dolgu = dim.cagri.fillBlocks;
+    "karisik bolumde her tur kendi sayisiyla yazilir", `${toplam(p, TAS)} ${toplam(p, TOPRAK)} ${toplam(p, GELINCIK)}`);
+  // 25 parca x 24 bolum = 600 sayim; yalniz karisik bolumde uc tur ayrica sayilir ve silinir.
+  ok(dim.cagri.fillBlocks - dolgu === 3 && dim.cagri.getBlocks - tarama === 603, "bos bolumde tek sayimdan baska cagri yapilmaz",
+    `${dim.cagri.fillBlocks - dolgu} dolgu, ${dim.cagri.getBlocks - tarama} sayim`);
+  dolgu = dim.cagri.fillBlocks; tarama = dim.cagri.getBlocks;
   p.location = { x: 648.5, y: 65, z: 8.5 };
   otur();
   ok(__sim.say(dim, TAS) === 0, "yalniz tas olan parca da temizlenir");
-  ok(dim.cagri.fillBlocks - dolgu === 1, "en cok rastlanan tur once silinir; sayim tamamlaninca digerlerine bakilmaz", dim.cagri.fillBlocks - dolgu);
+  ok(dim.cagri.fillBlocks - dolgu === 1 && dim.cagri.getBlocks - tarama === 601, "en cok rastlanan tur once; sayim tamamlaninca digerlerine bakilmaz",
+    `${dim.cagri.fillBlocks - dolgu} dolgu, ${dim.cagri.getBlocks - tarama} sayim`);
 }
 
 // ------------------------------------------------- sandik: icindekiler yere dokulur
@@ -326,6 +363,8 @@ const yaz = (m) => JSON.stringify(m ?? "");
   ok(form.dugmeler.length === 3 && yaz(form.dugmeler[0]).includes("item.stone.name") && yaz(form.dugmeler[0]).includes("× 1.235")
     && yaz(form.dugmeler[1]).includes("item.dirt.name") && yaz(form.dugmeler[1]).includes("× 36") && form.dugmeler[2] === "Kapat",
     "depo en cok olandan aza dogru listelenir, sayilar binlik ayracli", yaz(form.dugmeler));
+  ok(yaz(form.govde).includes("Ölçüm: 1.299 blok") && yaz(form.govde).includes("düşen blok 0"),
+    "depo formu son kirmanin olcumunu gosterir", yaz(form.govde));
   form.sec(1);
   await bekle();
   otur();
@@ -403,23 +442,39 @@ const yaz = (m) => JSON.stringify(m ?? "");
 // ------------------------------------------------- is surerken bosaltilan parca
 {
   const dim = await dunya();
-  __sim.blok(dim, 0, 60, 0, TAS);
+  __sim.blok(dim, 0, 60, 0, TAS);                      // kirilacak
   __sim.blok(dim, 1, -60, 0, TAS);
-  __sim.blok(dim, 40, -60, 0, TAS);                    // (2,0) parcasi: iki ayri dilim
-  __sim.blok(dim, 40, 100, 0, TAS);
+  __sim.blok(dim, 40, 100, 0, TAS);                    // (2,0) parcasi: oyuncuya yakin bolum
+  __sim.blok(dim, 40, -60, 0, TAS);                    // (2,0) parcasi: derindeki bolum
   const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
-  __sim.tick(1);
+  hizala();
   __sim.maliyet.blok = 25;                             // blok silen her cagri butceyi doldurur
   __sim.kir(p, 0, 60, 0);
-  __sim.tick(2);
-  ok(__sim.oku(dim, 40, -60, 0) === "minecraft:air" && __sim.oku(dim, 40, 100, 0) === TAS, "(sahne) uzak parca yari temizlenmis durumda",
-    __sim.oku(dim, 40, -60, 0) + " / " + __sim.oku(dim, 40, 100, 0));
+  __sim.tick(1);
+  ok(__sim.oku(dim, 40, 100, 0) === "minecraft:air" && __sim.oku(dim, 40, -60, 0) === TAS && __sim.oku(dim, 1, -60, 0) === TAS,
+    "yakin bolum derindekinden once temizlenir: uzak parcanin ustu, oyuncunun parcasinin dibinden once");
   dim.bosaltilan.add("2,0");                           // oyun parcayi bosaltir
   __sim.tick(5);
   ok(!uyarilar.length && !__sim.mesajlar.length, "parcanin is surerken bosaltilmasi hata diye duyurulmaz", uyarilar[0]);
   dim.bosaltilan.delete("2,0");
-  otur();
-  ok(__sim.oku(dim, 40, 100, 0) === "minecraft:air", "yarida kalan parca temiz sayilmaz, yuklenince tamamlanir");
+  __sim.tick(160);
+  ok(__sim.oku(dim, 40, -60, 0) === "minecraft:air", "yarida kalan parca temiz sayilmaz, yuklenince tamamlanir");
+}
+
+// Oyun "yuklu" dedigi parcaya erisimi reddederse o parca her saniye yeniden denenmez.
+{
+  const dim = await dunya();
+  __sim.blok(dim, 0, 60, 0, TAS);
+  __sim.blok(dim, 40, 60, 0, TAS);
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  hizala();
+  dim.tutarsiz.add("2,0");
+  __sim.kir(p, 0, 60, 0);
+  __sim.tick(100);
+  ok(dim.cagri.reddedilen === 1 && !uyarilar.length, "erisilemeyen parca bekletilir, sessizce", dim.cagri.reddedilen + " deneme");
+  dim.tutarsiz.delete("2,0");
+  __sim.tick(60);
+  ok(__sim.say(dim, TAS) === 0, "erisim acilinca o parca da temizlenir");
 }
 
 // ------------------------------------------------- is surerken gelen yeni silme
@@ -427,18 +482,17 @@ const yaz = (m) => JSON.stringify(m ?? "");
   const dim = await dunya();
   __sim.blok(dim, 1, 60, 0, TAS);                      // kirilacak tas
   __sim.blok(dim, 5, 0, 5, TAS);
-  __sim.blok(dim, 5, 100, 5, TAS);
-  __sim.blok(dim, 5, -60, 5, TOPRAK);                  // tasin isi bu dilimi gectikten SONRA kirilacak turden
+  __sim.blok(dim, 5, 1, 5, TOPRAK);                    // ayni bolumde, henuz kirilmamis turden
   __sim.blok(dim, 6, -60, 5, TOPRAK);                  // kirilacak toprak
   const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
-  __sim.tick(1);
+  hizala();
   __sim.maliyet.blok = 25;
   __sim.kir(p, 1, 60, 0);
   __sim.tick(1);
-  ok(__sim.oku(dim, 5, 0, 5) === "minecraft:air" && __sim.oku(dim, 5, 100, 5) === TAS, "(sahne) oyuncunun parcasi yari temizlenmis durumda");
-  __sim.kir(p, 6, -60, 5);
+  ok(__sim.oku(dim, 5, 0, 5) === "minecraft:air", "(sahne) tasin bolumu islenirken tick bitti");
+  __sim.kir(p, 6, -60, 5);                             // bolumun isi bitmeden yeni bir tur kirilir
   otur();
-  ok(__sim.say(dim, TAS) === 0 && __sim.say(dim, TOPRAK) === 0, "is surerken kirilan tur de o parcada yok olur", `tas ${__sim.say(dim, TAS)}, toprak ${__sim.say(dim, TOPRAK)}`);
+  ok(__sim.say(dim, TAS) === 0 && __sim.say(dim, TOPRAK) === 0, "is surerken kirilan tur de o bolumde yok olur", `tas ${__sim.say(dim, TAS)}, toprak ${__sim.say(dim, TOPRAK)}`);
 }
 
 // ------------------------------------------------- beklenmedik hata oynarken gorunur

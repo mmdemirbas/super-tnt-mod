@@ -42,28 +42,53 @@ yalnız davranış paketidir (yeni blok ya da doku eklemez).
 - **Sandık, fırın gibi içi dolu bloklar:** blok depoya gider, içindekiler
   olduğu yere dökülür.
 
-## Neden hızlı
+## Hız: görülen önce, oyun takılmadan
 
-Bir tablette oyuncunun çevresinde yüz binlerce taş vardır. Üç şey işi
-oyunu dondurmadan bitirir:
+Bir tablette oyuncunun çevresinde milyonlarca taş vardır; hepsini silmek
+dakikalar sürebilir. Amaç bu yüzden "hepsi bir anda" değil, şu üçüdür:
 
-1. **Blok blok değil, dilim dilim.** Betik blokları tek tek gezmez; oyunun
-   kendi `fillBlocks`'una "bu 16×16×N hacimdeki şu türü havayla değiştir" der.
-   Tarama ve silme oyunun yerel kodunda yapılır, kaç blok silindiğini de o
-   söyler.
-2. **Her parça yalnız eksiği için taranır.** Her parçanın bir "sırası" vardır:
-   ona uygulanmış son silmenin numarası. Yeni bir tür kırılınca parça yalnız o
-   tür için taranır; temizlenmiş parça bir daha taranmaz. Hiç görülmemiş bir
-   parçada bekleyen bütün türler önce tek geçişle sayılır: dilim boşsa (çoğu
-   hava dilimi) tür başına geçiş yapılmaz, doluysa en çok rastlanan türden
-   başlanır ve sayım tamamlanınca durulur.
-3. **İş tick'lere yayılır, en yakın parça önce.** Tick başına 20 ms'lik bir
-   bütçe vardır (bir tick 50 ms). Dalga oyuncudan dışarı doğru yayılır: ayağının
-   altı hemen gider, ufuk birkaç saniye sonra. Tek bir çağrı bütçeyi aşarsa
-   (dolu bir taş dilimi) dilim yüksekliği yarılanır (en az 16 blok), hızlı
-   bitiyorsa iki katına çıkar (en çok 128 blok = 32 768 blokluk hacim).
+1. **Görülen önce.** İş birimi 16×16×16'lık bölümdür. Bölümler oyuncuya
+   uzaklıklarına göre sıralanır (dikey uzaklık iki kat sayılır): önce çevredeki
+   yüzey, sonra ufuk ve derinler. Dalga bir küre gibi büyür; ayağının altındaki
+   derin taş, yanı başındaki tepeden sonra gider.
+2. **Oyun takılmaz.** Bloklar oyunun kendi `fillBlocks`'u ile silinir. Bir
+   çağrının kaç blok sileceği ölçülen süreye göre ayarlanır: bir katla (256
+   blok) başlar, çağrı 2 ms'den kısa sürüyorsa iki katına çıkar (en çok bölümün
+   tamamı, 4096), 8 ms'yi aşarsa yarılanır. Tick başına harcanan süre de
+   ölçülür: iki tick arası 65 ms'yi aşarsa (oyun geri kalıyor) bütçe yarılanır,
+   55 ms'nin altındaysa 1 ms büyür (1–20 ms arası). Silinen blokların ardından
+   gelen iş de (akan su, düşen kum) böyle hesaba girer.
+3. **Aynı yer iki kez taranmaz.** Her parçanın kalıcı bir "sırası" vardır: ona
+   uygulanmış son silmenin numarası. İş sürerken bu sıra bölüm bölüm bellekte
+   tutulur; yeni bir tür kırılınca ya da oyuncu yürüyünce iş sırası baştan
+   kurulur ama bitmiş bölümler yeniden işlenmez. Bir bölüm önce tek geçişle
+   sayılır; boşsa (çoğu bölüm) başka çağrı yapılmaz.
 
 Hiç blok kırılmamış bir dünyada betik dünyayı taramaz ve hiçbir şey yazmaz.
+
+**Ölçüldü mü?** Hayır. Süreler yalnız sahte saatle (sim) sınandı. İlk sürüm
+(1.0.1) Ömer'in tabletinde taş kırılınca oyunu aşırı yavaşlattı ve yalnız
+yakındaki taşlar gitti (2026-11-21); o sürümde en küçük çağrı 4096 blok, ilk
+çağrı 16 384 bloktu ve dalga her parçada en dipten başlıyordu. 1.1.0 bu üçünü
+değiştirdi; tablette nasıl davrandığı henüz görülmedi.
+
+### Ölçüm satırı
+
+Depo formunun altında gri bir satır durur; son kırmadan beri olanı gösterir:
+
+| Alan | Anlamı |
+|---|---|
+| blok, çağrı, silme ms (en uzun) | silinen blok, silme çağrısı sayısı, bu çağrıların toplam ve en uzun süresi |
+| tarama | bölüm sayımı çağrısı sayısı |
+| betik ms | betiğin dalga boyunca harcadığı toplam süre |
+| çağrı N blok | bir silme çağrısının o anki hedefi (256–4096) |
+| bütçe, tick | tick başına bütçe ve iki tick arası ortalama süre (olağan: 50 ms) |
+| bekleyen parça, atlanan | sırada bekleyen parça; "yüklü" denip erişilemeyen parça denemesi |
+| düşen blok, yerdeki eşya | o boyuttaki düşen blok ve eşya varlıkları |
+
+Oyun yavaşsa bu satırın ekran görüntüsü nedenini söyler: `tick` 50'nin çok
+üstündeyse oyunun kendisi yetişemiyor; `silme ms / blok` büyükse silme pahalı;
+ikisi de olağansa yavaşlık çizim tarafında (betik bunu göremez).
 
 ## Bir şey ters giderse
 
@@ -101,7 +126,7 @@ bash hepsibenim/tools/test.sh         # build + sim + mutasyonlar
 | `build.py` | Paketi üretir; sürüm (`VERSION`), kimlikler ve simge burada |
 | `src/main.js` | Kural: silme motoru, parça sıraları, depo, depo defteri |
 | `tools/fake-server.mjs` | `@minecraft/server` ve `-ui`'nin betiğin kullandığı kadarının taklidi |
-| `tools/sim.mjs` | Betiği taklitle çalıştırır; süreyi de taklit eder (bütçe, dilim) |
+| `tools/sim.mjs` | Betiği taklitle çalıştırır; süreyi de taklit eder (bütçe, çağrı boyu, oyunun gecikmesi) |
 | `tools/mutations.mjs` | Betiği bozar, sim'in fark etmesini bekler |
 
 `hepsi_benim_BP/` ve `out/` üretilir, depoya girmez. Tablete giden her

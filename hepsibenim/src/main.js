@@ -6,13 +6,17 @@
 // gidilsin o tur orada da yok olur. Silme bir OLAYDIR, yasak degil: sonradan
 // yere konan blok durur; ta ki biri o turden bir blogu yeniden kirana kadar.
 //
-// Hiz icin uc sey:
-//   1. Bloklar tek tek degil, oyunun kendi fillBlocks'u ile dilim dilim silinir
-//      (betik blok basina degil, 16x16xN'lik hacim basina bir cagri yapar).
-//   2. Her parca yalniz kendisine henuz uygulanmamis turler icin taranir:
-//      parcanin "sirasi" (uygulanan son silmenin numarasi) kalici saklanir.
-//   3. Is tick'lere yayilir: tick basina BUTCE_MS, en yakin parca once. Dalga
-//      oyuncudan disari dogru yayilir, oyun donmaz.
+// Hiz. Bir tablette oyuncunun cevresinde milyonlarca tas vardir; hepsini
+// silmek dakikalar surebilir. O yuzden amac "hepsi bir anda" degil, su ucu:
+//   1. Gorulen once. Is birimi 16x16x16'lik bolumdur ve bolumler oyuncuya
+//      uzakliklarina gore siralanir (dikey uzaklik iki kat sayilir): once
+//      cevredeki yuzey, sonra ufuk ve derinler. Dalga bir kure gibi buyur.
+//   2. Oyun takilmaz. Bloklar oyunun kendi fillBlocks'u ile silinir; bir
+//      cagrinin kac blok silecegi olculen sureye gore ayarlanir (en az bir kat,
+//      256 blok). Tick basina harcanan sure de olculur: tick'ler 50 ms'yi
+//      asmaya baslarsa (oyun geri kaliyor) butce yarilanir, yetisiyorsa buyur.
+//   3. Ayni yer iki kez taranmaz. Her parcanin kalici bir "sirasi" vardir
+//      (uygulanan son silmenin numarasi); is surerken bolum bolum da tutulur.
 //
 // Betik API'si @minecraft/server 2.3.0 (fillBlocks'un blockFilter'li ve
 // ListBlockVolume donduren bicimi, isChunkLoaded, worldLoad).
@@ -22,13 +26,22 @@ import { ActionFormData } from "@minecraft/server-ui";
 const HAVA = "minecraft:air";
 const DEFTER = "minecraft:book";     // kullanilinca depoyu acar
 const MENZIL = 16;                   // oyuncunun cevresinde bakilan parca yaricapi
-const TARAMA = 20;                   // is kuyrugu kac tick'te bir yeniden kurulur
-const BUTCE_MS = 20;                 // bir tick'te silmeye harcanan sure (tick 50 ms)
-// Bir cagrida silinen dilimin yuksekligi. 16x16x128 = 32768 blok, /fill'in
-// siniri; ustune cikilmaz. Dolu bir dilim (tas) butceyi asarsa yukseklik
-// yarilanir, hizli bitiyorsa iki katina cikar: tek cagri oyunu takmaz.
-const DILIM_EN_AZ = 16;
-const DILIM_EN_COK = 128;
+const TARAMA = 20;                   // is sirasi kac tick'te bir yeniden kurulur
+const BOLUM = 16;                    // bolumun yuksekligi (16x16x16)
+const DIKEY = 2;                     // siralamada dikey uzakligin agirligi: yuzey derinden once
+// Tick basina butce (ms). Oyun yetisiyorsa her tick 1 ms buyur, geri kaliyorsa
+// yarilanir. En az 1 ms: dalga hic durmaz, tick basina en az bir cagri yapilir.
+const BUTCE_ILK = 6;
+const BUTCE_EN_AZ = 1;
+const BUTCE_EN_COK = 20;
+const TICK_IYI = 55;                 // iki tick arasi bundan kisaysa oyun yetisiyor (olagan: 50 ms)
+const TICK_KOTU = 65;                // bundan uzunsa geri kaliyor
+// Bir silme cagrisinin hedef suresi ve blok sayisi. En kucuk birim bir kattir
+// (16x16 = 256 blok); en buyugu bolumun tamami. En kucukten baslanir.
+const CAGRI_MS = 4;
+const BLOK_EN_AZ = 256;
+const BLOK_EN_COK = 4096;
+const BEKLETME = 100;                // "yuklu" denip erisilemeyen parca kac tick sonra yeniden denenir
 const KOVA = 16;                     // parca siralari 16x16 parcalik kovalarda saklanir
 const KAYIT = 20;                    // kalici kayit araligi (tick)
 const EL = 5;                        // ele verme araligi (tick)
@@ -42,15 +55,22 @@ const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 //   d:<oyuncu>         depo: {esya: adet}
 let hazir = false;                   // worldLoad'dan once dunyaya dokunulamaz
 let sira = 0;                        // son silmenin numarasi; her kirma bir artirir
-let dilim = 64;
-let yenile = false;                  // kuyruk bir sonraki tick'te yeniden kurulsun
-let kuyruk = [];                     // temizlenecek parcalar, en yakin once
-let is = null;                       // suren parcanin ureteci
-let isAnahtar = null;
+let yenile = false;                  // is sirasi bir sonraki tick'te yeniden kurulsun
+let yigin = [];                      // bekleyen parcalarin imlecleri; en yakin bolumu olan tepede (min-heap)
+let nesil = 0;                       // is sirasi her kuruldugunda artar
+let is = null;                       // suren bolumun ureteci
+let imlec = null;                    // o bolumun imleci
+let butce = BUTCE_ILK;
+let blokHedef = BLOK_EN_AZ;          // bir silme cagrisinin hedefledigi blok sayisi
+let sonTick = 0;                     // onceki tick'in basladigi an (ms)
+let tickArasi = 50;                  // iki tick arasi, yumusatilmis (ms)
 let oyuncular = new Map();           // kimlik -> Player (her tick tazelenir)
 let sonUyari = -UYARI_ARASI;
 const turler = new Map();            // tur -> { sira, esya, toplam }
+const bekleyenler = new Map();       // sira -> o siradan sonra silinmis turler (onbellek)
 const kovalar = new Map();           // kova adi -> 256 sira
+const bolumler = new Map();          // parca anahtari -> bolum bolum siralar (is surerken, bellekte)
+const bekletilen = new Map();        // parca anahtari -> yeniden denenecegi tick
 const depolar = new Map();           // oyuncu kimligi -> { esya: adet }
 const kirliKova = new Set();
 const kirliDepo = new Set();
@@ -59,6 +79,8 @@ const borc = new Map();              // oyuncu kimligi -> eline bir yigin gelece
 const gosterge = new Map();          // oyuncu kimligi -> { tur, ad, esya, n, tick }
 const kap = new Map();               // tur -> blogun envanteri var mi (sandik, firin)
 const ornekler = new Map();          // esya -> { boy, ad } ya da null (gecersiz esya)
+// Son kirmadan beri: depo formunun altinda gorunur, tablette hizi okumak icin.
+const olcum = { blok: 0, cagri: 0, silmeMs: 0, enUzun: 0, tarama: 0, betikMs: 0, atlanan: 0 };
 
 function uyar(e) {
   if (system.currentTick - sonUyari < UYARI_ARASI) return;
@@ -207,73 +229,172 @@ function sil(dim, hacim, tur) {
   return n;
 }
 
-// Bir parcayi, sirasindan sonra silinmis butun turlerden arindirir. Her yerel
-// cagridan sonra `yield`: surucu butce dolunca burada keser, sonraki tick'te
-// kaldigi yerden surdurur. Bir cagri hata atarsa parca isaretlenmeden birakilir
-// ve sonra yeniden denenir. Parcanin is surerken bosaltilmasi olagandir (oyuncu
-// yuruyor) ve sessiz gecilir; baska her hata duyurulur.
-function* parcayiTemizle({ dim, px, pz, bulan }) {
-  const hedef = sira;
-  const eski = parcaSirasi(dim.id, px, pz);
-  // En cok rastlanan tur once: karisik bir dilimde sayim erken tamamlanir.
-  const bekleyen = [...turler].filter(([, t]) => t.sira > eski)
-    .sort((a, b) => b[1].toplam - a[1].toplam).map(([tur]) => tur);
-  const { min, max } = dim.heightRange;
-  for (let y = min; y < max;) {
-    const ust = Math.min(y + dilim, max);
-    const hacim = new BlockVolume({ x: px * 16, y, z: pz * 16 }, { x: px * 16 + 15, y: ust - 1, z: pz * 16 + 15 });
-    // Birden cok tur bekliyorsa once tek gecisle topunu say: dilim bossa
-    // (cogu hava dilimi) tur basina gecis yapilmaz; doluysa sayim bitince durulur.
-    let kalan = Infinity;
-    if (bekleyen.length > 1) {
-      kalan = dim.getBlocks(hacim, { includeTypes: bekleyen }).getCapacity();
-      yield;
-    }
-    for (const tur of bekleyen) {
-      if (kalan <= 0) break;
-      const t0 = Date.now();
-      const n = sil(dim, hacim, tur);
-      const sure = Date.now() - t0;
-      kalan -= n;
-      if (n) {
-        ver(tur, n, bulan);
-        // Yalniz blok silen cagri olculur: bos dilimin hizi silme maliyetini soylemez.
-        if (sure > BUTCE_MS) dilim = Math.max(DILIM_EN_AZ, dilim / 2);
-        else if (sure < BUTCE_MS / 4) dilim = Math.min(DILIM_EN_COK, dilim * 2);
-      }
-      yield;
-    }
-    y = ust;
+// `s` sirasindan sonra silinmis turler; en cok rastlanan once (karisik bir
+// bolumde sayim erken tamamlanir).
+function bekleyen(s) {
+  let liste = bekleyenler.get(s);
+  if (!liste) {
+    liste = [...turler].filter(([, t]) => t.sira > s)
+      .sort((a, b) => b[1].toplam - a[1].toplam).map(([tur]) => tur);
+    bekleyenler.set(s, liste);
   }
-  parcaSirasiYaz(dim.id, px, pz, hedef);
+  return liste;
 }
 
-// Oyuncularin cevresindeki, yuklu ve sirasi geride kalmis parcalar; en yakin once.
-function kuyruguKur() {
+// Bir silme cagrisi olculdu: uzun surduyse cagri basina blok yarilanir, kisa
+// surduyse iki katina cikar. Yalniz hedefe yakin buyuklukteki cagri buyutur:
+// uc blok silen bir cagrinin hizli bitmesi bir sey soylemez.
+function olc(n, sure) {
+  olcum.blok += n; olcum.cagri++; olcum.silmeMs += sure;
+  if (sure > olcum.enUzun) olcum.enUzun = sure;
+  if (sure > 2 * CAGRI_MS) blokHedef = Math.max(BLOK_EN_AZ, blokHedef / 2);
+  else if (sure * 2 < CAGRI_MS && n * 2 >= blokHedef) blokHedef = Math.min(BLOK_EN_COK, blokHedef * 2);
+}
+
+// Bir bolumu (16x16x16), sirasindan sonra silinmis butun turlerden arindirir.
+// Her yerel cagridan sonra `yield`: surucu butce dolunca burada keser, sonraki
+// tick'te kaldigi yerden surdurur. Bir cagri hata atarsa bolum isaretlenmez.
+function* bolumuTemizle(im) {
+  const { dim, px, pz } = im, i = im.i, hedef = sira;
+  const tipler = bekleyen(im.b[i]);
+  const y0 = im.taban + i * BOLUM, y1 = Math.min(y0 + BOLUM, dim.heightRange.max) - 1;
+  const hacim = (alt, ust) => new BlockVolume({ x: px * 16, y: alt, z: pz * 16 }, { x: px * 16 + 15, y: ust, z: pz * 16 + 15 });
+  // Once tek gecisle topunu say: bos bolumde (cogu bolum) baska cagri yapilmaz.
+  let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler }).getCapacity();
+  olcum.tarama++;
+  yield;
+  for (const tur of tipler) {
+    if (kalan <= 0) break;
+    let adet = kalan;
+    if (tipler.length > 1) {         // bu turden kac tane var: olmayan tur icin dilim dilim gezilmez
+      adet = dim.getBlocks(hacim(y0, y1), { includeTypes: [tur] }).getCapacity();
+      olcum.tarama++;
+      yield;
+    }
+    for (let y = y0; y <= y1 && adet > 0;) {
+      // Kalan bloklar kalan katlara esit dagilmis sayilir; cagri basina blokHedef kadar.
+      const katlar = y1 - y + 1;
+      const kat = Math.max(1, Math.min(katlar, Math.floor(blokHedef * katlar / adet)));
+      const t0 = Date.now();
+      const n = sil(dim, hacim(y, y + kat - 1), tur);
+      const sure = Date.now() - t0;
+      if (n) {
+        adet -= n; kalan -= n;
+        ver(tur, n, im.bulan);
+        olc(n, sure);
+      }
+      y += kat;
+      yield;
+    }
+  }
+  im.b[i] = hedef;
+}
+
+// ---- is sirasi --------------------------------------------------------------
+// Her bekleyen parcanin bir imleci vardir; imlec o parcanin bolumlerini
+// oyuncunun yuksekliginden baslayip bir asagi bir yukari gezer. Imlecler,
+// siradaki bolumlerinin oyuncuya uzakligina gore bir min-heap'te durur: en
+// tepedeki, dunyada temizlenecek en yakin bolumdur.
+function ilerlet(im) {
+  const n = im.b.length;
+  for (; im.k < 2 * n; im.k++) {
+    const i = im.i0 + (im.k % 2 ? -(im.k + 1) / 2 : im.k / 2);
+    if (i < 0 || i >= n || im.b[i] >= sira) continue;
+    const dy = (im.taban + i * BOLUM + BOLUM / 2 - im.oy) * DIKEY;
+    im.i = i;
+    im.uzak = im.xz2 + dy * dy;
+    return true;
+  }
+  return false;
+}
+
+function yiginaKoy(im) {
+  let i = yigin.push(im) - 1;
+  while (i > 0) {
+    const ust = (i - 1) >> 1;
+    if (yigin[ust].uzak <= im.uzak) break;
+    yigin[i] = yigin[ust];
+    i = ust;
+  }
+  yigin[i] = im;
+}
+
+function yigindanAl() {
+  const tepe = yigin[0], son = yigin.pop(), n = yigin.length;
+  if (n) {
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= n) break;
+      if (c + 1 < n && yigin[c + 1].uzak < yigin[c].uzak) c++;
+      if (yigin[c].uzak >= son.uzak) break;
+      yigin[i] = yigin[c];
+      i = c;
+    }
+    yigin[i] = son;
+  }
+  return tepe;
+}
+
+// Butun bolumleri temizlenen parca: sirasi kalici yazilir, bolum kaydi atilir.
+function parcaBitti(im) {
+  parcaSirasiYaz(im.dim.id, im.px, im.pz, Math.min(...im.b));
+  bolumler.delete(im.anahtar);
+}
+
+// Imleci bir sonraki bekleyen bolumune tasir; kalmadiysa parca bitmistir.
+function surdur(im) {
+  if (ilerlet(im)) yiginaKoy(im); else parcaBitti(im);
+}
+
+// Siradaki is: temizlenecek en yakin bolumun imleci.
+function siradaki() {
+  while (yigin.length) {
+    const im = yigindanAl();
+    if (im.b[im.i] < sira) return im;
+    surdur(im);                      // bolum bu arada temizlenmis
+  }
+  return null;
+}
+
+// Oyuncularin cevresindeki, yuklu ve sirasi geride kalmis parcalarin imlecleri.
+function isSirasiniKur() {
   yenile = false;
-  kuyruk = [];
+  nesil++;
+  yigin = [];
+  bekleyenler.clear();
   if (!sira) return;                 // hic blok kirilmadiysa bakilacak bir sey yok
-  const bulunan = new Map();
+  const simdi = system.currentTick, bulunan = new Map();
   for (const p of oyuncular.values()) {
-    const dim = p.dimension;
-    const ox = Math.floor(p.location.x / 16), oz = Math.floor(p.location.z / 16);
+    const dim = p.dimension, { min, max } = dim.heightRange, yer = p.location;
+    const ox = Math.floor(yer.x / 16), oz = Math.floor(yer.z / 16);
+    const n = Math.ceil((max - min) / BOLUM);
+    const i0 = Math.max(0, Math.min(n - 1, Math.floor((yer.y - min) / BOLUM)));
     for (let dx = -MENZIL; dx <= MENZIL; dx++) {
       for (let dz = -MENZIL; dz <= MENZIL; dz++) {
-        const px = ox + dx, pz = oz + dz, uzak = dx * dx + dz * dz;
-        if (parcaSirasi(dim.id, px, pz) >= sira) continue;
+        const px = ox + dx, pz = oz + dz;
+        const eski = parcaSirasi(dim.id, px, pz);
+        if (eski >= sira) continue;
         const anahtar = `${dim.id}:${px}:${pz}`;
-        if (anahtar === isAnahtar) continue;
+        const xz2 = (px * 16 + 8 - yer.x) ** 2 + (pz * 16 + 8 - yer.z) ** 2;
         const onceki = bulunan.get(anahtar);
-        if (onceki) {                // iki oyuncunun da menzilinde: yakin olanin sirasi
-          if (uzak < onceki.uzak) { onceki.uzak = uzak; onceki.bulan = p.id; }
+        if (onceki) {                // iki oyuncunun da menzilinde: yakin olana gore
+          if (xz2 < onceki.xz2) Object.assign(onceki, { xz2, oy: yer.y, i0, bulan: p.id });
           continue;
         }
-        if (!dim.isChunkLoaded({ x: px * 16, y: dim.heightRange.min, z: pz * 16 })) continue;
-        bulunan.set(anahtar, { dim, px, pz, anahtar, uzak, bulan: p.id });
+        if (bekletilen.get(anahtar) > simdi) continue;
+        if (!dim.isChunkLoaded({ x: px * 16, y: min, z: pz * 16 })) continue;
+        let b = bolumler.get(anahtar);
+        if (!b) bolumler.set(anahtar, b = new Array(n).fill(eski));
+        bulunan.set(anahtar, { dim, px, pz, anahtar, b, taban: min, xz2, oy: yer.y, i0, bulan: p.id, nesil, k: 0, i: 0, uzak: 0 });
       }
     }
   }
-  kuyruk = [...bulunan.values()].sort((a, b) => a.uzak - b.uzak);
+  // Menzilden cikan parcalarin yarim kalan bolum kaydi atilir; geri gelinince yeniden taranir.
+  for (const anahtar of bolumler.keys()) if (!bulunan.has(anahtar)) bolumler.delete(anahtar);
+  const liste = [];
+  for (const im of bulunan.values()) if (ilerlet(im)) liste.push(im); else parcaBitti(im);
+  yigin = liste.sort((a, b) => a.uzak - b.uzak);   // sirali dizi gecerli bir min-heap'tir
 }
 
 function kaydet() {
@@ -288,44 +409,82 @@ function kaydet() {
 }
 
 function gostergeleriYaz(simdi) {
+  const suruyor = is || yigin.length;
   for (const [kimlik, g] of gosterge) {
     if (simdi - g.tick > GOSTER) { gosterge.delete(kimlik); continue; }
     const p = oyuncular.get(kimlik);
     if (!p || !g.n) continue;
-    const son = g.esya ? " senin oldu §7(depo: kitabı kullan)" : " yok oldu";
+    const son = (g.esya ? " senin oldu" : " yok oldu") + (suruyor ? " §7(sürüyor…)" : g.esya ? " §7(depo: kitabı kullan)" : "");
     p.onScreenDisplay.setActionBar({ rawtext: [{ text: "§e" }, g.ad, { text: "§f × " + binlik(g.n) + son }] });
   }
 }
 
 function adim() {
-  const simdi = system.currentTick;
-  oyuncular = new Map(world.getAllPlayers().map((p) => [p.id, p]));
-  if (yenile || simdi % TARAMA === 0) kuyruguKur();
-  const t0 = Date.now();
-  while (is || kuyruk.length) {
-    if (!is) {
-      const siradaki = kuyruk.shift();
-      is = parcayiTemizle(siradaki);
-      isAnahtar = siradaki.anahtar;
+  const simdi = system.currentTick, t0 = Date.now();
+  const calisiyor = is || yigin.length;
+  // Oyun geri kaliyorsa (tick'ler 50 ms'den uzun) butce yarilanir; yetisiyorsa
+  // buyur. Silinen bloklarin ardindan gelen is de (akan su, dusen kum) boyle
+  // hesaba girer: betik oyunun kaldirabildigi kadar hizli gider.
+  const ara = t0 - sonTick;
+  sonTick = t0;
+  if (ara < 1000) {                  // ilk tick ve duraklatilmis oyun sayilmaz
+    tickArasi += (ara - tickArasi) / 8;
+    if (calisiyor) {
+      if (ara > TICK_KOTU) butce = Math.max(BUTCE_EN_AZ, butce / 2);
+      else if (ara < TICK_IYI) butce = Math.min(BUTCE_EN_COK, butce + 1);
     }
-    let bitti = true;
-    try { bitti = is.next().done; } catch (e) { if (!(e instanceof UnloadedChunksError)) uyar(e); }
-    if (bitti) { is = null; isAnahtar = null; }
-    if (Date.now() - t0 >= BUTCE_MS) break;
   }
+  oyuncular = new Map(world.getAllPlayers().map((p) => [p.id, p]));
+  if (yenile || simdi % TARAMA === 0) isSirasiniKur();
+  for (;;) {
+    if (!is) {
+      imlec = siradaki();
+      if (!imlec) break;
+      is = bolumuTemizle(imlec);
+    }
+    let bitti = false;
+    try {
+      bitti = is.next().done;
+    } catch (e) {
+      // Parcanin is surerken bosaltilmasi olagandir (oyuncu yuruyor): sessizce
+      // birakilir, bir sure sonra yeniden denenir. Baska her hata duyurulur.
+      if (e instanceof UnloadedChunksError) {
+        bekletilen.set(imlec.anahtar, simdi + BEKLETME);
+        olcum.atlanan++;
+      } else uyar(e);
+      is = null;                     // imlec birakilir; parca sonraki kurulumda yeniden gelir
+    }
+    if (bitti) {
+      is = null;
+      if (imlec.nesil === nesil) surdur(imlec);   // eski nesil: yeni sirada kendi imleci var
+    }
+    if (Date.now() - t0 >= butce) break;
+  }
+  if (calisiyor) olcum.betikMs += Date.now() - t0;
   if (simdi % EL === 0) borclariOde();
   if (simdi % 10 === 0) gostergeleriYaz(simdi);
   if (simdi % KAYIT === 0) kaydet();
 }
 
 // ---- depo defteri -----------------------------------------------------------
+// Son kirmadan beri olculenler: tablette hizin nereye gittigini okumak icin.
+function olcumMetni(p) {
+  const say = (tur) => { try { return p.dimension.getEntities({ type: tur }).length; } catch { return "?"; } };
+  return "§8Ölçüm: " + binlik(olcum.blok) + " blok, " + olcum.cagri + " çağrı, silme " + olcum.silmeMs + " ms (en uzun "
+    + olcum.enUzun + "), tarama " + olcum.tarama + ", betik " + olcum.betikMs + " ms · çağrı " + blokHedef + " blok · bütçe "
+    + Math.round(butce) + " ms · tick " + Math.round(tickArasi) + " ms · bekleyen parça " + yigin.length + " · atlanan "
+    + olcum.atlanan + " · düşen blok " + say("minecraft:falling_block") + " · yerdeki eşya " + say("minecraft:item");
+}
+
 // En cok olan en ustte. Bir ture dokunmak bir yigin verir ve liste yeniden acilir.
 function depoyuAc(p, not) {
   const d = depo(p.id);
   const liste = Object.keys(d).filter((e) => d[e] > 0 && ornek(e)).sort((a, b) => d[b] - d[a]);
-  const form = new ActionFormData().title("Depo").body(not ?? (liste.length
+  not ??= liste.length
     ? "Bir türe dokun: bir yığını eline gelir."
-    : "Depo boş. Bir blok kır: o türün hepsi yok olur ve buraya gelir."));
+    : "Depo boş. Bir blok kır: o türün hepsi yok olur ve buraya gelir.";
+  const form = new ActionFormData().title("Depo")
+    .body({ rawtext: [typeof not === "string" ? { text: not } : not, { text: "\n\n" + olcumMetni(p) }] });
   for (const esya of liste) form.button({ rawtext: [{ translate: ornek(esya).ad }, { text: " × " + binlik(d[esya]) }] });
   form.button("Kapat");
   form.show(p).then((yanit) => {
@@ -370,6 +529,9 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
     }
     gosterge.set(p.id, { tur, esya: t.esya, n: 0, tick: system.currentTick,
       ad: o ? { translate: o.ad } : { text: tur.replace("minecraft:", "") } });
+    for (const ad of Object.keys(olcum)) olcum[ad] = 0;
+    // Is sirasi bastan kurulur: yeni tur de en yakin bolumden baslar. Yarim
+    // kalan is yitmez, bolum siralari bellekte durur.
     yenile = true;
   } catch (e) { uyar(e); }
 });

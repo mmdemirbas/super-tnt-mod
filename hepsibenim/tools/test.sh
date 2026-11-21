@@ -4,7 +4,7 @@
 #     bash hepsibenim/tools/test.sh
 #
 #   1. build     — paket uretiliyor mu
-#   2. sim       — kural tarif edildigi gibi mi isliyor (Minecraft olmadan)
+#   2. sim       — kural tarif edildigi gibi mi isliyor (Minecraft olmadan; sure de taklit)
 #   3. mutasyon  — sim gercekten bir sey yakaliyor mu
 #
 # Bunlarin GORMEDIGI: oyunun kendisi. fillBlocks gercekte ne kadar suruyor,
