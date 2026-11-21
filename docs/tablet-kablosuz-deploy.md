@@ -193,15 +193,41 @@ bağlanabiliyordu; bağlanamayan, 12 gündür açık duran adb sunucusuydu
 (`adb -L tcp:5037 fork-server`). `adb kill-server` + `adb start-server`
 sonrası ilk denemede bağlandı.
 
-Sunucunun neden yerel ağa çıkamadığı **doğrulanmadı**. macOS'un "Yerel Ağ"
-izni sunucuyu ilk başlatan uygulamaya göre verilir; sunucuyu o iznin olmadığı
-bir uygulama başlatmış olabilir. Bu bir tahmin.
+**Sunucunun yaşı değil (aynı gün, ikinci ölçüm).** Yeniden başlatılan sunucu
+3,5 saat sonra aynı hatayı verdi: `adb connect 192.168.68.104:39467` →
+`No route to host`, aynı anda `nc` aynı adrese `Connection refused` alıyordu
+(port gerçekten kapalıydı). Sunucu bir kez daha yeniden başlatılınca `adb` de
+`Connection refused` dedi. Yani sunucu bir süre sonra yerel ağa çıkamaz oluyor
+ve o zaman her hatayı "No route to host" diye bildiriyor. İki ölçümde de
+sunucuyu başlatan oturum kapanmış, sunucu sahipsiz kalmıştı (`ppid 1`).
+
+Neden **doğrulanmadı**. macOS'un "Yerel Ağ" izni süreci başlatan uygulamaya
+göre verilir; başlatan oturum kapanınca sunucu o izni yitiriyor olabilir. Bu
+bir tahmin.
 
 `ctl` artık iki şeyi kendi yapıyor: bağlantı `No route to host` ile dönerse adb
 sunucusunu bir kez yeniden başlatıp yeniden dener; yine bağlanamazsa "tablet
 yok" demek yerine adb'nin kendi hata satırını gösterir. Otomatik yeniden
 başlatma yolu yazıldıktan sonra **bir daha tetiklenmedi** (sunucu zaten
 tazeydi); elle yapılan aynı adımlar çalıştı.
+
+## Kablosuz hata ayıklama birkaç saatte kapandı
+
+**Ölçüldü (2026-11-21).** Ömer'in tabletinde 13:50'de kablosuz bağlantı
+kuruldu (kabloyla `./ctl setup wifi kur`, sonra kablosuz gönderim doğrulandı).
+17:06'da ve 19:00 sularında tablet ağdaydı (`ping 192.168.68.104` cevap
+veriyordu) ama Bonjour kaydı yoktu ve 13:50'deki port (`39467`) bağlantıyı
+reddediyordu: kablosuz hata ayıklama kapanmıştı.
+
+Neden kapandığı **bilinmiyor**: tablete erişim olmadığı için yeniden başlatılıp
+başlatılmadığına ya da wifi'ın kopup kopmadığına bakılamadı. Tablet bir daha
+kabloya takıldığında bakılacaklar: `adb shell uptime` (yeniden başladı mı),
+`adb shell settings get global adb_wifi_enabled` (ayar duruyor mu),
+`adb logcat -d | grep -i adbwifi`.
+
+O zamana kadar geri getirmenin iki yolu var: tablette Ayarlar > Geliştirici
+Seçenekleri > Kablosuz hata ayıklama'yı açmak, ya da kabloyu takıp
+`./ctl setup wifi kur`.
 
 ## Aynı tabletleri iki repo yönetiyor
 
