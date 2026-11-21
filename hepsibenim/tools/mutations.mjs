@@ -69,6 +69,9 @@ const MUTASYONLAR = [
   // gosterge
   ["eylem cubugu yazilmiyor", "p.onScreenDisplay.setActionBar(", "(() => {})("],
   ["esyasi olmayan blokta da 'senin oldu' yaziyor", "const son = g.esya ? ", "const son = true ? "],
+  ["parcanin bosaltilmasi hata diye duyuruluyor", "if (!(e instanceof UnloadedChunksError)) uyar(e);", "uyar(e);"],
+  ["hata sohbete yazilmiyor", "world.sendMessage(\"§c[Hepsi Benim] hata: \" + (e?.message ?? e));", ""],
+  ["hata her tick duyuruluyor", "if (system.currentTick - sonUyari < UYARI_ARASI) return;", ""],
   ["olmayan API cagrisi", "dim.isChunkLoaded(", "dim.parcaYukluMu("],
 ];
 

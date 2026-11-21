@@ -65,6 +65,14 @@ oyunu dondurmadan bitirir:
 
 Hiç blok kırılmamış bir dünyada betik dünyayı taramaz ve hiçbir şey yazmaz.
 
+## Bir şey ters giderse
+
+Betik beklenmedik bir hatayla karşılaşırsa sohbete kırmızı bir satır yazar:
+`[Hepsi Benim] hata: …` (en çok 10 saniyede bir). Tablette içerik günlüğü
+görünmediği için hata oynarken böyle fark edilir. Dünyaya girince
+"Hepsi Benim: …" satırı ve Depo kitabı gelmiyorsa betik hiç yüklenmemiştir
+(paket dünyada etkin değil ya da Minecraft sürümü eski).
+
 ## Bilinen sınırlar
 
 - **Silinen bloğa yaslanan şeyler oyunun kurallarına göre davranır.** Çimen

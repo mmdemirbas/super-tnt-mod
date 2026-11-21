@@ -16,7 +16,7 @@
 //
 // Betik API'si @minecraft/server 2.3.0 (fillBlocks'un blockFilter'li ve
 // ListBlockVolume donduren bicimi, isChunkLoaded, worldLoad).
-import { world, system, BlockVolume, ItemStack } from "@minecraft/server";
+import { world, system, BlockVolume, ItemStack, UnloadedChunksError } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 
 const HAVA = "minecraft:air";
@@ -64,6 +64,8 @@ function uyar(e) {
   if (system.currentTick - sonUyari < UYARI_ARASI) return;
   sonUyari = system.currentTick;
   console.warn("[hepsi] " + (e?.stack ?? e));
+  // Tablette icerik gunlugu gorunmez: hata sohbete de yazilir ki oynarken fark edilsin.
+  try { world.sendMessage("§c[Hepsi Benim] hata: " + (e?.message ?? e)); } catch { /* dunya henuz yuklenmedi */ }
 }
 
 const binlik = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -207,8 +209,9 @@ function sil(dim, hacim, tur) {
 
 // Bir parcayi, sirasindan sonra silinmis butun turlerden arindirir. Her yerel
 // cagridan sonra `yield`: surucu butce dolunca burada keser, sonraki tick'te
-// kaldigi yerden surdurur. Bir cagri hata atarsa (parca bu arada bosaltilmis)
-// parca isaretlenmeden birakilir ve sonra yeniden denenir.
+// kaldigi yerden surdurur. Bir cagri hata atarsa parca isaretlenmeden birakilir
+// ve sonra yeniden denenir. Parcanin is surerken bosaltilmasi olagandir (oyuncu
+// yuruyor) ve sessiz gecilir; baska her hata duyurulur.
 function* parcayiTemizle({ dim, px, pz, bulan }) {
   const hedef = sira;
   const eski = parcaSirasi(dim.id, px, pz);
@@ -306,7 +309,7 @@ function adim() {
       isAnahtar = siradaki.anahtar;
     }
     let bitti = true;
-    try { bitti = is.next().done; } catch (e) { uyar(e); }
+    try { bitti = is.next().done; } catch (e) { if (!(e instanceof UnloadedChunksError)) uyar(e); }
     if (bitti) { is = null; isAnahtar = null; }
     if (Date.now() - t0 >= BUTCE_MS) break;
   }

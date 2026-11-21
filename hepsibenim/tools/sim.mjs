@@ -416,7 +416,7 @@ const yaz = (m) => JSON.stringify(m ?? "");
     __sim.oku(dim, 40, -60, 0) + " / " + __sim.oku(dim, 40, 100, 0));
   dim.bosaltilan.add("2,0");                           // oyun parcayi bosaltir
   __sim.tick(5);
-  ok(uyarilar.length === 1, "bosaltilan parcadaki hata gunluge yazilir", uyarilar.length);
+  ok(!uyarilar.length && !__sim.mesajlar.length, "parcanin is surerken bosaltilmasi hata diye duyurulmaz", uyarilar[0]);
   dim.bosaltilan.delete("2,0");
   otur();
   ok(__sim.oku(dim, 40, 100, 0) === "minecraft:air", "yarida kalan parca temiz sayilmaz, yuklenince tamamlanir");
@@ -439,6 +439,22 @@ const yaz = (m) => JSON.stringify(m ?? "");
   __sim.kir(p, 6, -60, 5);
   otur();
   ok(__sim.say(dim, TAS) === 0 && __sim.say(dim, TOPRAK) === 0, "is surerken kirilan tur de o parcada yok olur", `tas ${__sim.say(dim, TAS)}, toprak ${__sim.say(dim, TOPRAK)}`);
+}
+
+// ------------------------------------------------- beklenmedik hata oynarken gorunur
+{
+  const dim = await dunya();
+  doldur(dim, TAS, [0, 4], [60, 60], [0, 0]);
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  dim.bozuk = true;                                    // oyun fillBlocks'u reddediyor
+  __sim.kir(p, 0, 60, 0);
+  otur();
+  ok(uyarilar.length === 1 && uyarilar[0].includes("EngineError"), "beklenmedik hata gunluge yazilir, saniyede bir degil", uyarilar.length);
+  ok(__sim.mesajlar.length === 1 && __sim.mesajlar[0].includes("[Hepsi Benim] hata") && __sim.mesajlar[0].includes("EngineError"),
+    "beklenmedik hata sohbete de yazilir (tablette gunluk gorunmez)", yaz(__sim.mesajlar));
+  dim.bozuk = false;
+  otur();
+  ok(__sim.say(dim, TAS) === 0, "hata gecince parca yeniden denenir ve temizlenir");
 }
 
 // ------------------------------------------------- bosta maliyet yok

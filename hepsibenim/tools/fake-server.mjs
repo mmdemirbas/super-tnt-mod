@@ -58,6 +58,7 @@ class Dimension {
   dusenler = [];                   // spawnItem ile yere dusenler
   yitenEsya = 0;                   // fillBlocks'un icindekilerle birlikte sildigi esya
   cagri = { getBlocks: 0, fillBlocks: 0, isChunkLoaded: 0, setType: 0 };
+  bozuk = false;                   // fillBlocks beklenmedik bir hata atsin
   constructor(id, min, max) { this.id = id; this.heightRange = { min, max }; }
 
   yuklu(px, pz) {
@@ -102,6 +103,7 @@ class Dimension {
   }
   fillBlocks(hacim, blok, secenek = {}) {
     this.cagri.fillBlocks++;
+    if (this.bozuk) throw new Error("EngineError: dolgu yapilamadi");
     if (typeof blok !== "string" || !blok.startsWith("minecraft:")) throw new Error("gecersiz blok: " + blok);
     for (const k of Object.keys(secenek)) if (k !== "blockFilter" && k !== "ignoreChunkBoundErrors") throw new Error("taklitte olmayan secenek: " + k);
     if (!secenek.blockFilter) throw new Error("taklit yalniz suzgecli dolguyu bilir");
@@ -226,12 +228,14 @@ export const system = {
 const oyuncular = [];
 const boyutlar = new Map();
 const ozellikler = new Map();        // dunyanin dynamic property'leri: kalici
+const mesajlar = [];                 // world.sendMessage ile herkese giden sohbet satirlari
 let yuklendi = false;                // worldLoad'dan once dunyaya dokunmak hatadir
 function yuklenmis(ne) { if (!yuklendi) throw new Error(ne + ": dunya yuklenmeden cagrildi (early execution)"); }
 
 export const world = {
   afterEvents: { worldLoad: sinyal(), playerBreakBlock: sinyal(), playerSpawn: sinyal(), itemUse: sinyal() },
   getAllPlayers() { yuklenmis("getAllPlayers"); return [...oyuncular]; },
+  sendMessage(m) { yuklenmis("sendMessage"); mesajlar.push(m); },
   getDynamicProperty(ad) { yuklenmis("getDynamicProperty"); return ozellikler.get(ad); },
   getDynamicPropertyIds() { yuklenmis("getDynamicPropertyIds"); return [...ozellikler.keys()]; },
   setDynamicProperty(ad, deger) {
@@ -249,6 +253,7 @@ export const __sim = {
   saat: 0,                           // sim Date.now'i buna baglar
   maliyet: { blok: 0 },              // fillBlocks'un sildigi blok basina ms
   ozellikler,
+  mesajlar,
   // Betik motoru kapanir: dinleyiciler ve araliklar gider, DUNYA kalir.
   kapat() {
     araliklar.length = 0;
@@ -261,6 +266,7 @@ export const __sim = {
     oyuncular.length = 0;
     boyutlar.clear();
     ozellikler.clear();
+    mesajlar.length = 0;
     boyutlar.set("overworld", new Dimension("minecraft:overworld", -64, 320));
     boyutlar.set("nether", new Dimension("minecraft:nether", 0, 128));
     this.saat = 0;
