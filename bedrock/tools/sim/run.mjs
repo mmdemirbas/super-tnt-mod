@@ -1624,6 +1624,31 @@ for (const [ad, yap] of [
   p.isSneaking = false;
 }
 
+// ---- 39. End kapisi: parca gec yuklense de platform kurulur, yavas dusus verilir
+{
+  settle();
+  const p = fresh();
+  __sim.state.ground = -100;
+  __sim.setBlock(OW, 0, 63, 0, "stnt:end_gate");
+  __sim.state.unloaded = (d) => d === "minecraft:the_end";
+  __sim.tick(40);
+  eq(p.dimension.id, "minecraft:the_end", "End kapisi End'e goturuyor");
+  ok(p.location.y >= 49, "End yuklenene kadar cocuk havada tutuluyor", JSON.stringify(p.location));
+  __sim.state.unloaded = null;
+  __sim.tick(40);
+  let obs = 0;
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) {
+    if (bl(100 + x, 48, z, "minecraft:the_end") === "minecraft:obsidian") obs++;
+  }
+  eq(obs, 25, "End gec yuklense de platform kuruluyor");
+  eq(p.location.y, 49, "cocuk platformun ustune konuyor");
+  ok(p.effects.has("slow_falling"), "End'e varista yavas dusus veriliyor", [...p.effects.keys()].join(","));
+  p.location = { x: 0, y: 80, z: 0 };
+  __sim.tick(40);
+  eq(p.location.x, 0, "inis bitince bir daha cekilmiyor");
+  __sim.state.ground = 63;
+}
+
 report();
 
 function report() {
