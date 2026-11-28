@@ -98,6 +98,7 @@ CHANGES = {
         "Büyüme ve normale dönme artık odanın yüksekliğini doğru ölçüyor.",
         "İnciyle ya da ışınlanma gücüyle artık duvarın içine sıkışmıyorsun.",
         "End kapısı: zemin hazır olana kadar düşmüyorsun, inerken yavaş süzülüyorsun.",
+        "Fitili yanarken oyundan çıkılan TNT artık takılı kalmıyor, dönünce patlıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -5763,18 +5764,36 @@ try {
 // duser, ziplar - vanilla TNT gibi.
 const primed = new Map();  // entityId -> { short, left, e, ig, lastLoc, lastDim }
 
+// Patladi ama varligi silinemedi: bulununca patlatilmaz, yalniz silinir.
+const PATLAMIS_PROP = "stnt:patlamis";
+function patlamisOku() {
+  try { const r = world.getDynamicProperty(PATLAMIS_PROP); return typeof r === "string" ? JSON.parse(r) : []; }
+  catch (e) { return []; }
+}
+function patlamisEkle(id) {
+  const a = patlamisOku();
+  a.push(id);
+  try { world.setDynamicProperty(PATLAMIS_PROP, JSON.stringify(a.slice(-64))); } catch (e) {}
+}
+
 // Fitili TAM BIR KEZ patlat. Hem sayac (p.left<=0) hem de guvenlik zaman
 // asimi bunu cagirir; primed'ten silinmis id ikinci kez patlamaz. Varligin
-// konumu okunamiyorsa (chunk bosaldi, itildi, silindi) SON BILINEN konumda
-// patlar. "Bazi TNT'ler patlamiyor" hatasinin asil kaynagi buydu: eskiden
-// konum okunamayinca sessizce siliniyor, hic patlamiyordu.
+// konumu okunamiyorsa (itildi, silindi) SON BILINEN konumda patlar. "Bazi
+// TNT'ler patlamiyor" hatasinin asil kaynagi buydu: eskiden konum
+// okunamayinca sessizce siliniyor, hic patlamiyordu. Parca bosaldiysa simdi
+// patlatilmaz: varlik diskte kalir, geri donunce asagida sahiplenilir.
 function fireOnce(id) {
   const p = primed.get(id);
   if (!p) return;                       // zaten patladi/silindi
   primed.delete(id);
-  let loc = p.lastLoc, dim = p.lastDim;
-  try { loc = p.e.location; dim = p.e.dimension; } catch (e) {}
-  try { p.e.remove(); } catch (e) {}
+  let loc = p.lastLoc, dim = p.lastDim, okundu = false;
+  try { loc = p.e.location; dim = p.e.dimension; okundu = true; } catch (e) {}
+  if (!okundu) {
+    let yuklu = false;
+    try { yuklu = !!dim.getBlock(loc); } catch (e) {}
+    if (!yuklu) return;
+  }
+  try { p.e.remove(); } catch (e) { patlamisEkle(id); }
   if (dim && loc) detonate(dim, loc, p.short, p.ig);
 }
 
@@ -5794,6 +5813,8 @@ function ignite(dim, loc, short, igniterId) {
     const e = dim.spawnEntity(`stnt:${short}_primed`, c);
     try { e.applyImpulse({ x: rnd(0.04), y: 0.22, z: rnd(0.04) }); } catch (err) {}
     const pid = e.id;
+    // Atesleyen varlikta da durur: sahiplenilen TNT "patlatan haric"i unutmasin.
+    if (igniterId) { try { e.setDynamicProperty("stnt:ig", igniterId); } catch (err) {} }
     primed.set(pid, { short, left: FUSE, e, ig: igniterId, lastLoc: c, lastDim: dim });
     // Kosulsuz guvenlik zaman asimi: sayac herhangi bir sebeple patlatmazsa
     // yine de patlar. Normalde sayac once patlatir, id silinir, bu no-op olur.
@@ -5816,6 +5837,30 @@ system.runInterval(() => {
     if (p.left <= 0) fireOnce(id);
   }
 }, 2);
+
+// Sahipsiz fitilli TNT: fitil listesi yalniz bellekte. Fitil yanarken oyundan
+// cikilinca (ya da parca bosalinca) varlik ne patliyor ne siliniyordu.
+// Bulununca kisa bir fitille sahiplenilir.
+const SAHIPSIZ_FITIL = 40;
+system.runInterval(() => {
+  let patlamis = null;
+  for (const did of ["minecraft:overworld", "minecraft:nether", "minecraft:the_end"]) {
+    let list = [];
+    try { list = world.getDimension(did).getEntities(); } catch (e) { continue; }
+    for (const e of list) {
+      try {
+        const t = e.typeId;
+        if (!t.startsWith("stnt:") || !t.endsWith("_primed") || primed.has(e.id)) continue;
+        const short = t.slice(5, -"_primed".length);
+        if (!patlamis) patlamis = patlamisOku();
+        if (!SPEC[short] || patlamis.includes(e.id)) { e.remove(); continue; }
+        primed.set(e.id, { short, left: SAHIPSIZ_FITIL, e, ig: e.getDynamicProperty("stnt:ig"),
+                           lastLoc: e.location, lastDim: e.dimension });
+        e.dimension.playSound("random.fuse", e.location, { volume: 1.0 });
+      } catch (err) {}
+    }
+  }
+}, 40);
 
 // F3 - patlama aninda cevredeki TNT'leri kademeli atesle.
 //
