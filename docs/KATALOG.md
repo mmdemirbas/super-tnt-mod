@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.51.0: 70 TNT, 51 blok, 53 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.55.0: 70 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -12,73 +12,73 @@ Sürüm 1.51.0: 70 TNT, 51 blok, 53 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Elmas TNT | 2.5x patlama gücü - dev kraterler açar | diamond |
 | Zıplatan TNT | Yakındaki HER ŞEYİ gökyüzüne fırlatır! Blok hasarı yoktur. | slime ball |
 | Zeynep TNT | Lacivert TNT — patlayınca etrafa boş kağıtlar saçar! | paper |
-| Çoklu Zeynep TNT | Patladığında etrafa 'Zeynep' isimli köylüler saçar. | emerald |
-| Abi TNT | Patladığında etrafa 'Abi' isimli köylüler saçar. | emerald |
-| Anne TNT | Patladığında etrafa 'Anne' isimli köylüler saçar. | emerald |
-| Baba TNT | Patladığında etrafa 'Baba' isimli köylüler saçar. | emerald |
-| Bebek TNT | Patladığında etrafa 'Bebek' isimli yavru köylüler saçar. | emerald |
+| Çoklu Zeynep TNT | Patladığında etrafa 'Zeynep' isimli köylüler saçar. | book |
+| Abi TNT | Patladığında etrafa 'Abi' isimli köylüler saçar. | iron sword |
+| Anne TNT | Patladığında etrafa 'Anne' isimli köylüler saçar. | cookie |
+| Baba TNT | Patladığında etrafa 'Baba' isimli köylüler saçar. | iron pickaxe |
+| Bebek TNT | Patladığında etrafa 'Bebek' isimli yavru köylüler saçar. | bed |
 | Bulut TNT | 1 dakika yağmur başlatır ve gökyüzünü bulutlandırır. | white wool |
 | Ay TNT | Gündüzse güneşi aya dönüştürür — gece olur. | glowstone dust |
-| Kalp TNT | Yakındaki oyunculara can yenileme + kalkan verir, efektleri ve boyutu sıfırlar. | gold ingot |
+| Kalp TNT | Yakındaki oyunculara can yenileme + kalkan verir, efektleri ve boyutu sıfırlar. | red wool |
 | Buz TNT | 14 blok yarıçapı buzla kaplar. O alandaki herkesi (patlatan hariç) 30 sn dondurur. 30 sn yağış başlar (soğuk biyomda kar). | packed ice |
 | Küçültme TNT | Yakındaki oyuncuları minicik yapar! Kalp TNT ile eski boyutuna dönersin. | amethyst shard |
 | Büyütme TNT | Yakındaki oyuncuları dev yapar! Kalp TNT ile eski boyutuna dönersin. | pumpkin |
-| Çizgi TNT | Etrafa kağıt, mürekkep ve tüy saçar — kendi defterini topla! | paper |
-| Zeynep Redstone TNT | Dev patlama — patlatan hariç yakındaki herkesi yener! Dikkatli kullan. | redstone block |
+| Çizgi TNT | Etrafa kağıt, mürekkep ve tüy saçar — kendi defterini topla! | string |
+| Zeynep Redstone TNT | Dev patlama — patlatan hariç yakındaki herkesi yener! Dikkatli kullan. | repeater |
 | Altın TNT | Merkez patlama + etrafa 5 küçük patlama dalgası saçar. | gold ingot |
 | Zümrüt TNT | Zümrüt, elmas, altın ve lapis yağdırır. | emerald |
 | Şimşek TNT | 20 yıldırım çağırır. Yıldırım yakar ve öldürebilir — patlattıktan sonra uzaklaş! | lightning rod |
-| Nükleer TNT | Dev patlama + radyasyon (wither) hasarı — öldürebilir! | emerald |
-| Görünmez TNT | Taş kılığında — kimse fark etmez! | stone |
+| Nükleer TNT | Dev patlama + radyasyon (wither) hasarı — öldürebilir! | beacon |
+| Görünmez TNT | Taş kılığında — kimse fark etmez! | tinted glass |
 | Redstone TNT | Çok güçlü patlama; 20 blok yarıçapındaki oyunculara hız ve güç verir. | redstone block |
 | Maden TNT | Patladığında her işlenmiş madenden 10 tane saçar. | iron ingot |
 | Çalışma Tezgahı TNT | Etrafa altın kasklar, netherite kılıçlar, demir baltalar ve bir netherite külçesi saçar. | crafting table |
 | Dünya TNT | Etrafa bir sürü 'dünya' (ender pearl, toprak, çim, su) saçar. | grass block |
-| Gökkuşağı TNT | Gerçeğinden bile güzel renkli yünler saçar! | white wool |
+| Gökkuşağı TNT | Gerçeğinden bile güzel renkli yünler saçar! | magenta dye |
 | Zümrüt Yağmuru TNT | Patladığında etrafa zümrüt blokları saçar. | emerald block |
-| 200 TL TNT | Patladığında etrafa bir sürü kağıt para saçar. | paper |
+| 200 TL TNT | Patladığında etrafa bir sürü kağıt para saçar. | gold block |
 | Kuruş TNT | Patladığında etrafa bir sürü madeni para saçar. | gold nugget |
 | Pasta TNT | Patladığında etrafa pastalar saçar. | cake |
-| Zebra TNT | Siyah-beyaz çizgili — kağıt saçar! | paper |
-| Harf TNT | Etrafa kağıt saçar. | paper |
+| Zebra TNT | Siyah-beyaz çizgili — kağıt saçar! | black wool |
+| Harf TNT | Etrafa kağıt saçar. | writable book |
 | Zehir TNT | Yakındaki herkese yavaşlatma ve zehir verir. | spider eye |
 | Zeynep Komut TNT | Yakındaki oyunculara tüm güçlü efektleri ve 10 Nether Yıldızı verir. | nether star |
 | Pırt TNT | Etrafa pırt kokusu (yeşil bulut) saçar — ufak bulantı verir. | brown mushroom |
 | Temizleyici TNT | Tüm efektleri ve boyut değişikliklerini temizler. | milk bucket |
-| Yağmur TNT | 1 dakika yağmur başlatır. | water bucket |
-| Şimşek Yağmuru TNT | Yakına 30 yıldırım yağdırır ve 1 dakika fırtına başlatır. Yıldırım yakar ve canlıyı öldürebilir — uzakta dur! | lightning rod |
+| Yağmur TNT | 1 dakika yağmur başlatır. | blue dye |
+| Şimşek Yağmuru TNT | Yakına 30 yıldırım yağdırır ve 1 dakika fırtına başlatır. Yıldırım yakar ve canlıyı öldürebilir — uzakta dur! | trident |
 | Güneş TNT | Geceyse ayı güneşe dönüştürür — gündüz olur. | glowstone |
-| Virüs TNT | Bir sürü virüs saçar... ama hepsi yok olur. Aslında hiçbir şey olmaz. | slime ball |
+| Virüs TNT | Bir sürü virüs saçar... ama hepsi yok olur. Aslında hiçbir şey olmaz. | fermented spider eye |
 | Kaya Katmanı TNT | 25 blok yarıçapında HER ŞEYİ yok eder - bedrock dahil! | bedrock |
 | Cam TNT | Patlayınca 30 blok yarıçapındaki tüm cam bloklarını kırar! | glass |
 | Kıyamet TNT | Her şeyi yok eder ve tüm oyuncuları öldürür — sen de öldün. | wither skeleton skull |
 | Dondurucu TNT | 9 blok yarıçapını buzla kaplar. | ice |
 | Su TNT | Ateşleri söndürür ve geçici su birikintileri bırakır (10 sn). | water bucket |
-| Ölümcül Su TNT | 15 blok yarıçapını suyla doldurur (30 sn sonra kurur). | water bucket |
+| Ölümcül Su TNT | 15 blok yarıçapını suyla doldurur (30 sn sonra kurur). | pufferfish |
 | Mob Dondurucu TNT | 14 blok yarıçapını geçici buza çevirir. | blue ice |
 | Nether TNT | Patlayınca büyük netherrack adası yaratır! | netherrack |
 | End TNT | Patlayınca end stone adası yaratır! | end stone |
-| Gökkuşağı Yün TNT | Blokları renkli yüne dönüştürür (20 blok yarıçap). | white wool |
+| Gökkuşağı Yün TNT | Blokları renkli yüne dönüştürür (20 blok yarıçap). | light blue wool |
 | Makarna TNT | Blokları yiyecek görünümlü bloklara dönüştürür - afiyet olsun! | wheat |
 | Şeker TNT | Çikolata ve şeker dünyası yaratır + hız ve zıplama! (İnerken dikkat.) | sugar |
 | Gülen Yüz TNT | Çıngırak sesiyle dünyayı sarıya boyar! 12 blok yarıçap. | yellow dye |
 | Karışık Kuruşuk TNT | Dünyayı ezik büzük yapar — siyah/kahverengi/gri beton. | gravel |
 | Elmas Diyarı TNT | 18 blok yarıçapındaki dünyayı elmas blokuna çevirir. | diamond block |
-| Mıknatıs TNT | 3 saniye boyunca yakındaki her şeyi çeker, sonra BOOM! | iron ingot |
+| Mıknatıs TNT | 3 saniye boyunca yakındaki her şeyi çeker, sonra BOOM! | iron block |
 | Takas TNT | Yakındaki tüm canlıların konumlarını rastgele karıştırır! | ender pearl |
 | Güneş Kristal TNT | 15 End kristali yaratır. DİKKAT: kristale vurursan büyük patlar! | end crystal |
 | Uyku TNT | Patlatan dışındaki herkesi 30 sn 'uyutur': yavaşlama, körlük, bulantı, güçsüzlük, kazma yorgunluğu. | pink wool |
-| Gizli TNT | Cam kılığında — 25 blok yarıçapında patlatan hariç her canlıyı anında öldürür! | glass |
+| Gizli TNT | Cam kılığında — 25 blok yarıçapında patlatan hariç her canlıyı anında öldürür! | glass pane |
 | Mağara TNT | Yer altında mağara oyar ve korkunç yaratıklar doğurur! | stone |
-| Küp TNT | Yerin içine doğru büyük bir küp şeklinde kazı yapar! | stone |
+| Küp TNT | Yerin içine doğru büyük bir küp şeklinde kazı yapar! | cobblestone |
 | Lego TNT | Blokları renkli Lego tuğlalarına dönüştürür! | brick |
 | Odun TNT | Yakındaki ağaçları yok eder (gövde ve yapraklar). | oak log |
 | Yerçekimi TNT | Yakındaki canlıları 10 sn havaya kaldırır — inerken dikkat! | feather |
 | Komut TNT | 20 blok yarıçapındaki her şeyi yok eder. | command block |
-| Dağ TNT | Etrafa taştan bir tepe yükseltir! | stone |
-| Elmas Zırh TNT | 40 blok yarıçapındaki TÜM canlıları yok eder — dev patlama! | diamond block |
+| Dağ TNT | Etrafa taştan bir tepe yükseltir! | deepslate |
+| Elmas Zırh TNT | 40 blok yarıçapındaki TÜM canlıları yok eder — dev patlama! | diamond chestplate |
 | Üreyen TNT | Güçlü bir patlamayla dünyayı sarsar! | tnt |
-| Yürüyen TNT | Büyük bir patlama yapar! | tnt |
+| Yürüyen TNT | Büyük bir patlama yapar! | leather boots |
 
 ## Bloklar
 
@@ -99,8 +99,8 @@ Sürüm 1.51.0: 70 TNT, 51 blok, 53 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Şifreli Sandık | Şifre koy — doğru şifreyi giren açar! (Şifre ekranda görünür.) |
 | Sahte TNT | TROL: pasta gibi görünür — kırınca ya da 'yiyince' sadece SENİ patlatır! Blok hasarı yok. |
 | Yakınlık Mayını | Yaklaşan olursa patlar! Kurulunca 2 saniye içinde kaç. Blokları da yıkar. |
-| Patlayıcı Kum | TUZAK: normal kum gibi görünür — kazan TNT gibi patlar! Blokları yıkar; yakındaki TNT'leri ve patlayıcı kumları da zincirleme patlatır. Ortaya barut, kenarlara kum ile yapılır. |
-| Tükenmezlik Örsü | Elinde bir eşyayla dokun — o eşya TÜKENMEZ olur: yığın hep dolu kalır, alet ve zırh yıpranmaz, totem bitmez. Ok, blok, yiyecek... her eşyada çalışır. 8 elmas + örs ile yapılır. |
+| Patlayıcı Kum | TUZAK: normal kum gibi görünür — kazan TNT gibi patlar! Blokları yıkar; yakındaki TNT'leri ve patlayıcı kumları da zincirleme patlatır. |
+| Tükenmezlik Örsü | Elinde bir eşyayla dokun — o eşya TÜKENMEZ olur: yığın hep dolu kalır, alet ve zırh yıpranmaz, totem bitmez. Ok, blok, yiyecek... her eşyada çalışır. |
 
 Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, Fıstık Yeşili, Pembe, Gri, Açık Gri, Camgöbeği, Mor, Mavi, Kahverengi, Yeşil, Kırmızı, Siyah); Lego TNT ve Çizim Eşyası bunlardan yapı kurar.
 
@@ -108,6 +108,7 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 
 | Eşya | Ne yapar |
 |---|---|
+| Süper TNT Rehberi | Sağ tık — paketteki her şeyin listesi açılır: ne yaptığı ve nasıl yapıldığı yazar. TNT'ler, eşyalar, bloklar ayrı ayrı. |
 | Acılı Cips | Ye ve 20 sn Hız III kazan! |
 | Sağlık İksiri | İç — canın 200 olur ve tamamen dolar! 10 dakika sürer, sonra normale döner. |
 | Can Artırıcı | İç — canın 1044 olur ve SÜREKLİ dolu kalır. Süresi yok, hiç bitmez; çıkıp girsen de durur. Vazgeçersen Temizleyici TNT ile normale dönersin. |
