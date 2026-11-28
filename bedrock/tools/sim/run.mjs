@@ -1479,6 +1479,23 @@ for (const [ad, kapali] of [["hepsi", () => true], ["yarisi", (d, l) => l.x > 0]
      `parca (${ad}): is bitince kayit siliniyor`);
 }
 
+// ---- 34. Mob Dondurucu yalniz havayi doldurur; ev, sandik ve eski buz kalir
+{
+  settle();
+  const p = fresh();
+  mc.world.setDynamicProperty("stnt:temp", "[]");
+  const ev = [[3, 64, 0, "minecraft:chest"], [4, 64, 0, "minecraft:oak_planks"],
+              [5, 64, 0, "minecraft:ice"], [6, 70, 0, "minecraft:ice"]];
+  for (const [x, y, z, id] of ev) __sim.setBlock(OW, x, y, z, id);
+  detonateTnt("mob_freeze_tnt", p, { x: 0, y: 64, z: 0 });
+  __sim.tick(200);
+  eq(bl(0, 70, 6), "minecraft:ice", "Mob Dondurucu boslugu buzla dolduruyor");
+  eq(bl(5, 60, 0), "minecraft:stone", "Mob Dondurucu zemini buza cevirmiyor");
+  __sim.tick(800);
+  for (const [x, y, z, id] of ev) eq(bl(x, y, z), id, `Mob Dondurucu sonrasi ${id} (${x},${y},${z}) duruyor`);
+  eq(bl(0, 70, 6), "minecraft:air", "Mob Dondurucu kendi buzunu geri aliyor");
+}
+
 report();
 
 function report() {
