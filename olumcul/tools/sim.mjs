@@ -582,6 +582,18 @@ const guvenliMi = (dim, m) => {
   ok(bolgeDisi(koyun) && guvenliMi(dim, koyun) && koyun.location.y === 65, "yukseltiye tasinan hayvan blogun icine konmaz", JSON.stringify(koyun.location));
 }
 
+{
+  // Cevre yukari kadar tas: her aday blogun ici. Koyun duvarin icine konmaz.
+  const { moblar: { koyun } } = hayvanSahnesi(() => TAS, (dim) => {
+    for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) {
+      if (Math.hypot(x, z) > 7) for (let y = 64; y <= 72; y++) __sim.blok(dim, x, y, z, TAS);
+    }
+    const koyun = __sim.mob(dim, "minecraft:sheep", 1.5, 64, 0.5); koyun.yun = 13;
+    return { koyun };
+  });
+  ok(!koyun.kaldirildi && koyun.location.x === 1.5, "hayvan duvarin icine tasinmaz", JSON.stringify(koyun.location));
+}
+
 // ------------------------------------------------- 6b. dogulan yer turuncu
 {
   // Cimenlik: zemin y=63 cim, ustunde ot, basin ustunde yaprak, yaninda agac govdesi.

@@ -64,7 +64,7 @@ const YUVA = "olumcul_" + RENK.ad + ":yuva";   // oyuncunun bu dunyada ILK dogdu
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
 //                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
 //                    zemin: turuncu bolge kurulacak/onarilacak mi,
-//                    bosalt: koruma suruyor, bolgedeki olumcul moblar kaldirilir }
+//                    bosalt: koruma suruyor, bolgedeki olumcul moblar uzaklastirilir }
 const durum = new Map();
 
 function oyuncuBoyu(p) {
@@ -147,16 +147,57 @@ function degdigiMob(p) {
   return undefined;
 }
 
-// Turuncu bolgedeki olumcul moblari dunyadan kaldirir: dogan oyuncu, orada
-// bekleyen bir zombi yuzunden dogar dogmaz olmesin. Yalniz koruma surerken
-// cagrilir; koruma bitince bolgeye giren mob yerinde kalir.
+// Cocugun hayvani dunyadan silinmez: evcil olan, isim verilen ve koyun (boyali
+// koyunu dogada gri dogandan ayirt etmenin yolu yok, o yuzden her koyun).
+function korunur(mob) {
+  return mob.typeId === "minecraft:sheep" || !!mob.nameTag || !!mob.getComponent("minecraft:is_tamed");
+}
+
+// Bolgenin disinda, [en, boy] olculu bir mobun durabilecegi yer: altinda zemin,
+// govdesinin kaplayacagi hucreler hava. Bulunamazsa undefined.
+const TASIMA_YARICAPLARI = [9, 11, 13];   // hepsi korunan bolgenin disinda
+const TEHLIKELI_TABAN = new Set(["minecraft:magma", "minecraft:cactus", "minecraft:campfire",
+  "minecraft:soul_campfire", "minecraft:fire", "minecraft:soul_fire", "minecraft:sweet_berry_bush"]);
+function guvenliYer(dim, merkez, [en, boy]) {
+  const sinir = dim.heightRange, yan = Math.ceil((en - 1) / 2), kat = Math.ceil(boy);
+  const bosMu = (x, y, z) => {
+    for (let dx = -yan; dx <= yan; dx++) {
+      for (let dz = -yan; dz <= yan; dz++) {
+        for (let dy = 0; dy < kat; dy++) if (!dim.getBlock({ x: x + dx, y: y + dy, z: z + dz })?.isAir) return false;
+      }
+    }
+    return true;
+  };
+  for (const r of TASIMA_YARICAPLARI) {
+    for (let k = 0; k < 8; k++) {
+      const x = Math.floor(merkez.x + r * Math.cos(k * Math.PI / 4));
+      const z = Math.floor(merkez.z + r * Math.sin(k * Math.PI / 4));
+      for (let y = Math.floor(merkez.y) + 4; y >= Math.floor(merkez.y) - 4; y--) {
+        if (y - 1 < sinir.min || y + kat > sinir.max) continue;
+        const taban = dim.getBlock({ x, y: y - 1, z });
+        if (taban && !taban.isAir && !taban.isLiquid && !TEHLIKELI_TABAN.has(taban.typeId) && bosMu(x, y, z)) {
+          return { x: x + 0.5, y, z: z + 0.5 };
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+// Turuncu bolgedeki olumcul moblari uzaklastirir: dogan oyuncu, orada bekleyen
+// bir zombi yuzunden dogar dogmaz olmesin. Sahipsiz mob dunyadan kaldirilir;
+// korunan hayvan bolgenin disina tasinir, yer yoksa oldugu yerde kalir. Yalniz
+// koruma surerken cagrilir; koruma bitince bolgeye giren mob yerinde kalir.
 const BOLGE_YUKSEKLIK = 6;
 function bolgeyiBosalt(dim, merkez) {
   const menzil = ZEMIN_YARICAP + 1.5;          // dairenin kenarindaki mobun govdesi de sayilsin
   for (const mob of dim.getEntities({ location: merkez, maxDistance: menzil + BOLGE_YUKSEKLIK })) {
     if (!mobOlcusu(mob)) continue;
     const m = mob.location;
-    if (Math.hypot(m.x - merkez.x, m.z - merkez.z) <= menzil && Math.abs(m.y - merkez.y) <= BOLGE_YUKSEKLIK) mob.remove();
+    if (Math.hypot(m.x - merkez.x, m.z - merkez.z) > menzil || Math.abs(m.y - merkez.y) > BOLGE_YUKSEKLIK) continue;
+    if (!korunur(mob)) { mob.remove(); continue; }
+    const yer = guvenliYer(dim, merkez, mobOlcusu(mob));
+    if (yer) mob.teleport(yer);
   }
 }
 

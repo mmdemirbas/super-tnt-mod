@@ -47,6 +47,12 @@ Bölge, oyuncu doğar doğmaz koşsa da doğduğu noktaya döşenir. Koruma sür
 bölgedeki ölümcül moblar (Yeşil'de zombi, Gri'de iskelet...) dünyadan kaldırılır;
 koruma bitince bölgeye giren mob yerinde kalır ve değerse öldürür.
 
+**Çocuğun hayvanı silinmez.** Evcil hayvan (Gri'de evcil kurt), isim verilmiş
+mob ve koyun (boyalı koyun doğada doğandan ayırt edilemediği için her koyun)
+dünyadan kaldırılmaz; bölgenin 9–13 blok dışında güvenli bir yere taşınır.
+Böyle bir yer bulunamazsa olduğu yerde kalır, yani koruma bitince ona değen
+ölür.
+
 Her ölümden sonra oyuncu, öldüğü ya da yattığı yerde değil, **bu ilk turuncu
 bölgede** doğar; bölge bozulduysa onarılır. Dünyadan çıkıp girmek doğuş
 sayılmaz: oyuncu bıraktığı yerde belirir.
