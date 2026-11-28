@@ -1461,6 +1461,24 @@ const say = (id) => [...__sim.state.blocks.values()].filter((v) => v === id).len
   eq(say("minecraft:water"), havuz.length, "Su TNT kendi suyunu geri aliyor");
 }
 
+// ---- 33. parcalar yuklu degilken sure dolarsa gecici blok sonsuza kalmaz
+for (const [ad, kapali] of [["hepsi", () => true], ["yarisi", (d, l) => l.x > 0]]) {
+  settle();
+  const p = fresh();
+  mc.world.setDynamicProperty("stnt:temp", "[]");
+  __sim.tick(200);
+  detonateTnt("olumcul_su_tnt", p, { x: 0, y: 90, z: 0 });
+  __sim.tick(200);
+  ok(say("minecraft:water") > 1000, `parca (${ad}): su kondu`, `${say("minecraft:water")}`);
+  __sim.state.unloaded = kapali;              // cocuk uzaga ucup gitti
+  __sim.tick(900);
+  __sim.state.unloaded = null;                // geri dondu
+  __sim.tick(400);
+  eq(say("minecraft:water"), 0, `parca (${ad}): donunce su geri aliniyor`);
+  eq(JSON.parse(mc.world.getDynamicProperty("stnt:temp") || "[]").length, 0,
+     `parca (${ad}): is bitince kayit siliniyor`);
+}
+
 report();
 
 function report() {
