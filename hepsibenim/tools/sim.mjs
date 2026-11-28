@@ -188,6 +188,40 @@ function hizala() { while (system.currentTick % 20 !== 0) __sim.tick(1); }
   ok(!uyarilar.length, "gunlukte uyari yok (yeniden acilis)", uyarilar[0]);
 }
 
+// ------------------------------------------------- yarim kalan parca: biten bolumler yeniden taranmaz
+// Parcanin 24 bolumunun her birinde bir tas; her silme butceyi doldurur, yani
+// tick basina bir bolum. Iki tick sonra oyuncunun bolumu bitmistir; oraya tas
+// koyar, sonra parca bitmeden uzaklasir ya da oyun kapanip acilir.
+for (const ayrilik of ["uzaklasip donunce", "oyun kapanip acilinca", "kapanip acildiktan sonra baska tur kirilinca"]) {
+  const dim = await dunya();
+  for (let i = 0; i < 24; i++) __sim.blok(dim, 1, -64 + 16 * i + 2, 1, TAS);
+  __sim.blok(dim, 2, 66, 2, TOPRAK);
+  __sim.blok(dim, 5, 67, 5, TAS);                      // kirilacak
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  hizala();
+  __sim.maliyet.blok = 25;
+  __sim.kir(p, 5, 67, 5);
+  __sim.tick(2);
+  ok(__sim.oku(dim, 1, 66, 1) === "minecraft:air" && __sim.say(dim, TAS) > 0, "(sahne) oyuncunun bolumu bitti, parca bitmedi", ayrilik);
+  __sim.blok(dim, 3, 66, 3, TAS);                      // biten bolume tas koyar
+  __sim.tick(18);                                      // kalici kayit araligi
+  ok(__sim.say(dim, TAS) > 1, "(sahne) kayit aninda parca hala yarim", ayrilik);
+  if (ayrilik === "uzaklasip donunce") {
+    p.location = { x: 5000.5, y: 65, z: 8.5 };
+    __sim.tick(40);
+    p.location = { x: 8.5, y: 65, z: 8.5 };
+  } else {
+    __sim.kapat();
+    await baslat();
+  }
+  __sim.maliyet.blok = 0;
+  if (ayrilik.endsWith("kirilinca")) __sim.kir(p, 2, 66, 2);
+  __sim.tick(200);
+  ok(__sim.oku(dim, 3, 66, 3) === TAS, "yarim kalan parcada biten bolume konan blok durur: " + ayrilik);
+  ok(__sim.say(dim, TAS) === 1, "yarim kalan parcanin kalani sonradan temizlenir: " + ayrilik, "kalan " + __sim.say(dim, TAS));
+  ok(!uyarilar.length, "gunlukte uyari yok (yarim parca)", uyarilar[0]);
+}
+
 // ------------------------------------------------- hiz: gorulen once, oyun takilmadan
 // 25 parcanin her birinde y 0..7 arasi tas (parca basina 2048).
 function tasTabani(dim) {
