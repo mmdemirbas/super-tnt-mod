@@ -1496,6 +1496,33 @@ for (const [ad, kapali] of [["hepsi", () => true], ["yarisi", (d, l) => l.x > 0]
   eq(bl(0, 70, 6), "minecraft:air", "Mob Dondurucu kendi buzunu geri aliyor");
 }
 
+// ---- 35. Portal Silahi dolu hucreyi ezmez
+const kullan = (p, id) => __sim.fire("after", "itemUse", { itemStack: { typeId: `stnt:${id}` }, source: p });
+const bak = (p, x, y, z, face) => {
+  __sim.state.viewBlock = { block: p.dimension.getBlock({ x, y, z }), face };
+};
+const portallar = () => JSON.parse(mc.world.getDynamicProperty("stnt:portals") || "[]");
+{
+  settle();
+  const p = fresh();
+  mc.world.setDynamicProperty("stnt:portals", "[]");
+  __sim.setBlock(OW, 0, 63, 8, "minecraft:stone");
+  __sim.setBlock(OW, 0, 64, 8, "minecraft:chest");
+  bak(p, 0, 63, 8);
+  kullan(p, "portal_silahi");
+  __sim.tick(2);
+  eq(bl(0, 64, 8), "minecraft:chest", "Portal Silahi sandigi ezmiyor");
+  eq(portallar().length, 0, "Portal Silahi dolu yere portal kaydetmiyor");
+  ok(bars().some((m) => m.includes("boş yer")), "Portal Silahi neden koymadigini soyluyor",
+     bars().join(" | ").slice(0, 100));
+  bak(p, 4, 63, 8);
+  kullan(p, "portal_silahi");
+  __sim.tick(2);
+  ok(bl(4, 64, 8).startsWith("stnt:portal_") && portallar().length === 1,
+     "Portal Silahi bos hucreye koyuyor", `${bl(4, 64, 8)} / ${portallar().length}`);
+  mc.world.setDynamicProperty("stnt:portals", "[]");
+}
+
 report();
 
 function report() {
