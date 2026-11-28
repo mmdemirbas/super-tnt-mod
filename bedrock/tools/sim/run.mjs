@@ -357,6 +357,27 @@ function detonateTnt(short, p, at) {
   ok(bars().some((m) => m.includes("blok dolduruldu")), "doldurma isi bitiyor ve rapor ediyor",
      bars().join(" | ").slice(0, 120));
 }
+{
+  // Craft Axe kutunun TAMAMINI doldurmali. Tick butcesi bir x-diliminin
+  // ortasinda dolunca eski dongu dilimin kalanini atlayip sonraki dilime
+  // geciyordu: 15x15x15'lik bos kutuda bir dilim 225 konum, butce 700 ->
+  // her tick'te 200 konuma hic bakilmiyor, kutuda delikler kaliyordu.
+  settle();
+  const p = fresh();
+  const tikla = (loc) => {
+    __sim.state.viewBlock = { block: { typeId: "minecraft:stone", location: loc, dimension: p.dimension } };
+    __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:craft_axe" }, source: p });
+    __sim.tick(1);
+  };
+  tikla({ x: 0, y: 64, z: 0 });
+  tikla({ x: 14, y: 78, z: 14 });
+  __sim.tick(200);
+  let dolu = 0;
+  for (let x = 0; x < 15; x++) for (let y = 64; y < 79; y++) for (let z = 0; z < 15; z++) {
+    if (__sim.state.blocks.get(`${p.dimension.id}|${x},${y},${z}`) === "minecraft:stone") dolu++;
+  }
+  eq(dolu, 15 * 15 * 15, "Craft Axe kutunun tamamini dolduruyor (dilim atlamiyor)");
+}
 
 // ------------------------------------ 12. Sinirsiz can gercekten sinirsiz mi
 {
@@ -1295,7 +1316,13 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
      `acilan form: ${__ui.shown.length}`);
   const govde = yeni.length
     ? (yeni[0].parts.find((q) => q[0] === "body") || [])[1] || "" : "";
-  ok(govde.includes("işareti"), "ekran bu surumun notlarini gosteriyor");
+  // Bu surumun notlari main.js'ten okunur. Eskiden 1.52.0'in bir kelimesi
+  // ("işareti") elle yaziliydi: ekran son uc surumu gosterdigi icin iki
+  // surum sonra o not ekrandan dusup test yeni surumde kirildi.
+  const surum = js.match(/const VER = "([^"]+)"/)[1];
+  const notlar = constOf("CHANGES")[surum] || [];
+  ok(notlar.length > 0 && notlar.every((n) => govde.includes(n)),
+     "ekran bu surumun notlarini gosteriyor", `${surum}: ${govde.slice(0, 80)}`);
   ok(govde.includes("Ömer"), "yapimcilar satiri var");
 
   // Ekran kapatildi -> gorulen surum yazilmis olmali; ikinci giriste acilmaz.

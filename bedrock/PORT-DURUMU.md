@@ -1,7 +1,23 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.54.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.55.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.55.0 — Craft Baltası deliksiz dolduruyor
+
+**Craft Baltası büyük kutularda delik bırakıyordu.** İş tick'lere bölünürken
+üç iç içe döngü vardı; tick'in bütçesi (700 konum) bir x-diliminin ortasında
+dolunca dilimin kalanı atlanıp sonraki dilime geçiliyordu. Dilim boyu 700'ü
+tam bölmeyen her kutuda boşluk kalıyordu: 15×15×15'lik boş kutunun 3375
+konumundan 600'ü hiç doldurulmuyordu (sim'de ölçüldü). Artık tek bir imleç
+kutuyu sırayla geziyor; bütçe aynı.
+
+İki tıklı seçim (`pickBox`) ve tick'e bölünen gezinti (`boxJob`) ayrı
+yardımcılar oldu; ikinci kullanıcısı Rüzgâr Çapası.
+
+**Denetim:** sim kutunun tamamının dolduğunu sayıyor; mutasyon 31b eski dilim
+atlamasını geri koyup bunun yakalandığını, 31 de bütçesiz döngünün hâlâ
+yakalandığını doğruluyor.
 
 ## v1.54.0 — Eşyaların adı, elde tutunca ipucu, okunan düğmeler
 

@@ -405,17 +405,29 @@ PYX
 run "blok kiran TNT hicbir blok kirmiyor" "bedrock_tnt (break: blok yok)"
 cp "$BAK/build.bak" bedrock/build.py
 
-# 31) Craft Axe butcesi yine yalnizca while basliginda bakilsin -> duz bir
-#     duvar secildiginde tek tick'te 10 000 getBlock, tablet takilir
+# 31) Kutu isinin tick butcesi kalksin -> duz bir duvar secildiginde tek
+#     tick'te 10 000 getBlock, tablet takilir
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = "              for (let y = by0; y <= by1 && placed < 4096 && d < CRAFT_AXE_PER_TICK; y++)\n                for (let z = bz0; z <= bz1 && placed < 4096 && d < CRAFT_AXE_PER_TICK; z++) {"
+old = "    const end = Math.min(vol, i + CRAFT_AXE_PER_TICK);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(
-    old, "              for (let y = by0; y <= by1 && placed < 4096; y++)\n                for (let z = bz0; z <= bz1 && placed < 4096; z++) {", 1))
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "    const end = vol;", 1))
 PYX
 run "Craft Axe duz secimde tek tick'te kosuyor" "DUZ secimde de tick'e bolunuyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# 31b) Kutu isi butce dolunca x-diliminin kalanini atlasin (eski uc ic ice
+#      dongu) -> 15x15x15'lik kutunun 600 konumu bos kalir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = "    for (; i < end && changed < limit; i++) {"
+assert s.count(old) == 1
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(
+    old, "    if (i % (ny * nz)) i += ny * nz - i % (ny * nz);\n    for (; i < end && changed < limit; i++) {", 1))
+PYX
+run "kutu isi dilim atliyor" "kutunun tamamini dolduruyor"
 cp "$BAK/build.bak" bedrock/build.py
 
 # 32) Ejderha Nefesi yine yakalanan oyuncudan kimlik okusun -> cocuk cikinca

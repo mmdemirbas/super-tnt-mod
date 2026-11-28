@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 54, 0]
+VERSION = [1, 55, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,9 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.55.0": [
+        "Craft Baltası büyük alanları artık deliksiz dolduruyor.",
+    ],
     "1.54.0": [
         "Eşyaların adı artık yazıyor: 54 eşya envanterde kod gibi görünüyordu.",
         "Elde eşya tutunca ekranın altında adı ve ne işe yaradığı çıkıyor.",
@@ -4679,6 +4682,71 @@ function megaTree(player, a) {
   spray(dim, base, "minecraft:crop_growth_emitter", 40, 3);
 }
 
+// ---- Iki tikli kutu: Craft Baltasi doldurur, Ruzgar Capasi bosaltir.
+// Ilk tik noktayi oyuncuya ozel bir DUNYA ozelligine yazar (cikip girince de
+// durur) ve null doner; ikinci tik kutuyu doner. `extra` ilk noktayla
+// birlikte saklanan bilgidir (Craft Baltasi icin doldurma blogu). Boyut
+// (dim.id) de saklanir ki iki nokta farkli boyutta olamasin. Farkli boyut ya
+// da cok buyuk alan: mesaj verilir, secim silinir, null doner.
+function pickBox(player, dim, block, key, extra, firstMsg) {
+  const l = block.location;
+  const saved = world.getDynamicProperty(key);
+  if (typeof saved !== "string") {
+    world.setDynamicProperty(key,
+      `${Math.floor(l.x)},${Math.floor(l.y)},${Math.floor(l.z)},${extra},${dim.id}`);
+    try { player.onScreenDisplay.setActionBar(firstMsg); } catch (e) {}
+    return null;
+  }
+  world.setDynamicProperty(key, undefined);
+  const parts = saved.split(",");
+  if (parts[4] && parts[4] !== dim.id) {
+    try { player.onScreenDisplay.setActionBar("§cİki nokta farklı boyutta olamaz — baştan başla"); } catch (e) {}
+    return null;
+  }
+  const x1 = Number(parts[0]), y1 = Number(parts[1]), z1 = Number(parts[2]);
+  const x2 = Math.floor(l.x), y2 = Math.floor(l.y), z2 = Math.floor(l.z);
+  const vol = (Math.abs(x1 - x2) + 1) * (Math.abs(y1 - y2) + 1) * (Math.abs(z1 - z2) + 1);
+  if (vol > CRAFT_AXE_MAX) {
+    try { player.onScreenDisplay.setActionBar(
+      `§cAlan çok büyük: §f${vol}§c blok. En fazla §f${CRAFT_AXE_MAX}§c (yaklaşık 27×27×27).`); } catch (e) {}
+    return null;
+  }
+  return { x0: Math.min(x1, x2), x1: Math.max(x1, x2), y0: Math.min(y1, y2), y1: Math.max(y1, y2),
+           z0: Math.min(z1, z2), z1: Math.max(z1, z2), extra: parts[3] };
+}
+
+// Kutuyu tick'lere bolerek gezer. Paketteki butun toplu blok islerinin deseni
+// bu: tick basina CRAFT_AXE_PER_TICK konuma BAKILIR — konan ya da silinen
+// blok degil, bakilan konum sayilir. Masif tasin icini doldurmaya calisan
+// cocuk hicbir blok koymadan 20 000 konum taratiyor ve tablet takiliyordu.
+// Tek bir imlec (i) butun kutuyu sirayla gezer. Eskiden uc ic ice dongu
+// vardi ve butce bir x-diliminin ortasinda dolunca dilimin kalani atlanip
+// sonraki dilime geciliyordu: 15x15x15'lik bos kutunun 3375 konumundan
+// 600'u hic doldurulmuyordu.
+// visit(b) blogu degistirdiyse true doner; `limit` degisiklikten sonra is
+// durur. Bitince done(degisen sayisi) cagrilir.
+function boxJob(dim, box, limit, visit, done) {
+  const ny = box.y1 - box.y0 + 1, nz = box.z1 - box.z0 + 1;
+  const vol = (box.x1 - box.x0 + 1) * ny * nz;
+  let i = 0, changed = 0;
+  const job = system.runInterval(() => {
+    const end = Math.min(vol, i + CRAFT_AXE_PER_TICK);
+    for (; i < end && changed < limit; i++) {
+      const x = box.x0 + Math.floor(i / (ny * nz));
+      const y = box.y0 + Math.floor(i / nz) % ny;
+      const z = box.z0 + i % nz;
+      try {
+        const b = dim.getBlock({ x, y, z });
+        if (b && visit(b)) changed++;
+      } catch (e) {}
+    }
+    if (i >= vol || changed >= limit) {
+      system.clearRun(job);
+      try { done(changed); } catch (e) {}
+    }
+  }, 1);
+}
+
 function itemAction(player, a) {
   const dim = player.dimension;
   try {
@@ -4957,65 +5025,19 @@ function itemAction(player, a) {
       case "fill_axe": {
         const hit = player.getBlockFromViewDirection({ maxDistance: 30 });
         if (!hit) break;
-        const l = hit.block.location, key = "stnt:axe_" + player.id;
-        const saved = world.getDynamicProperty(key);
-        if (typeof saved !== "string") {
-          // ILK nokta + DOLDURMA BLOGU = tiklanan blogun tipi. Hangi blokla
-          // doldurmak istiyorsan ilk noktayi o bloga tikla (tas/tahta/cam...).
-          // Boyut (dim.id) de saklanir ki iki nokta farkli boyutta olamasin.
-          world.setDynamicProperty(key,
-            `${Math.floor(l.x)},${Math.floor(l.y)},${Math.floor(l.z)},${hit.block.typeId},${dim.id}`);
-          const bn = hit.block.typeId.replace("minecraft:", "");
-          try { player.onScreenDisplay.setActionBar(`§eİlk nokta — §b${bn}§e ile doldurulacak. İkinci noktaya tıkla`); } catch (e) {}
-        } else {
-          world.setDynamicProperty(key, undefined);
-          const parts = saved.split(",");
-          if (parts[4] && parts[4] !== dim.id) {       // iki nokta farkli boyutta -> iptal
-            try { player.onScreenDisplay.setActionBar("§cİki nokta farklı boyutta olamaz — baştan başla"); } catch (e) {}
-            break;
-          }
-          const x1 = Number(parts[0]), y1 = Number(parts[1]), z1 = Number(parts[2]);
-          const fill = parts[3] || "minecraft:stone";   // ilk noktadaki blok tipi
-          const x2 = Math.floor(l.x), y2 = Math.floor(l.y), z2 = Math.floor(l.z);
-          const vol = (Math.abs(x1 - x2) + 1) * (Math.abs(y1 - y2) + 1) * (Math.abs(z1 - z2) + 1);
-          if (vol > CRAFT_AXE_MAX) {
-            try { player.onScreenDisplay.setActionBar(
-              `§cAlan çok büyük: §f${vol}§c blok. En fazla §f${CRAFT_AXE_MAX}§c (yaklaşık 27×27×27).`); } catch (e) {}
-            break;
-          }
-          // Is TICK'E BOLUNUR. Paketteki butun toplu blok islerinin deseni bu;
-          // Craft Axe tek istisnaydi ve tek callback icinde 20 000 getBlock'a
-          // kadar cikabiliyordu. Tavan yalnizca KONAN blogu sayiyordu, taranan
-          // konumu degil: masif tasin icini doldurmaya calisan cocuk hicbir
-          // blok koymadan 20 000 konum tariyor ve tablet takiliyordu.
-          // (Ayni hata daha once mega agacta ve TNT'lerde de yasandi; oradaki
-          // yorumlar "konan degil, BAKILAN konumu say" diyor.)
-          const bx0 = Math.min(x1, x2), bx1 = Math.max(x1, x2);
-          const by0 = Math.min(y1, y2), by1 = Math.max(y1, y2);
-          const bz0 = Math.min(z1, z2), bz1 = Math.max(z1, z2);
-          let fx = bx0, placed = 0;
-          const fjob = system.runInterval(() => {
-            let d = 0;
-            // Butce her UC seviyede de bakilir. Yalnizca while basliginda
-            // bakmak duz secimlerde ise yaramiyordu: 1 genis bir duvarda tek
-            // x-dilimi butun secim demek, yani 20 000 getBlock tek tick'te.
-            while (fx <= bx1 && d < CRAFT_AXE_PER_TICK && placed < 4096) {
-              for (let y = by0; y <= by1 && placed < 4096 && d < CRAFT_AXE_PER_TICK; y++)
-                for (let z = bz0; z <= bz1 && placed < 4096 && d < CRAFT_AXE_PER_TICK; z++) {
-                  d++;                                  // BAKILAN konum sayilir
-                  try {
-                    const b = dim.getBlock({ x: fx, y, z });
-                    if (b && b.typeId === "minecraft:air") { b.setType(fill); placed++; }
-                  } catch (e) {}
-                }
-              fx++;
-            }
-            if (fx > bx1 || placed >= 4096) {
-              system.clearRun(fjob);
-              try { player.onScreenDisplay.setActionBar(`§a${placed} blok dolduruldu (§b${fill.replace("minecraft:", "")}§a)`); } catch (e) {}
-            }
-          }, 1);
-        }
+        // ILK nokta + DOLDURMA BLOGU = tiklanan blogun tipi. Hangi blokla
+        // doldurmak istiyorsan ilk noktayi o bloga tikla (tas/tahta/cam...).
+        const bn = hit.block.typeId.replace("minecraft:", "");
+        const box = pickBox(player, dim, hit.block, "stnt:axe_" + player.id, hit.block.typeId,
+          `§eİlk nokta — §b${bn}§e ile doldurulacak. İkinci noktaya tıkla`);
+        if (!box) break;
+        const fill = box.extra || "minecraft:stone";    // ilk noktadaki blok tipi
+        boxJob(dim, box, 4096, (b) => {
+          if (b.typeId !== "minecraft:air") return false;
+          b.setType(fill); return true;
+        }, (n) => {
+          try { player.onScreenDisplay.setActionBar(`§a${n} blok dolduruldu (§b${fill.replace("minecraft:", "")}§a)`); } catch (e) {}
+        });
         break;
       }
     }
