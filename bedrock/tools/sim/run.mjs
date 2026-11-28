@@ -1694,6 +1694,33 @@ for (const [ad, bos] of [["cikis", false], ["uzaklasma", true]]) {
   eq(bl(5, 64, 5), "stnt:sahip_kapi", `kapi (${ad}): geri donuyor`);
 }
 
+// ---- 42. Sifreli Sandik bos sifre kabul etmez
+const isle = () => new Promise((r) => setImmediate(r));
+{
+  settle();
+  const p = fresh();
+  const k = newPlayer("Omer", { x: 2, y: 64, z: 0 });
+  __sim.setBlock(OW, 3, 64, 3, "stnt:sifreli_sandik");
+  const b = p.dimension.getBlock({ x: 3, y: 64, z: 3 });
+  __sim.fire("after", "playerPlaceBlock", { block: b, player: p, dimension: p.dimension });
+  const dokun = async (kim, sifre) => {
+    __ui.reply({ canceled: false, formValues: [sifre] });
+    __sim.state.log.actionBars.length = 0;
+    __sim.fire("before", "playerInteractWithBlock", { block: b, player: kim });
+    __sim.tick(2);
+    await isle();
+    __ui.queue.length = 0;
+    return bars().join(" | ");
+  };
+  const bosuna = await dokun(p, "  ");
+  ok(bosuna.includes("boş olamaz"), "bos sifre reddediliyor", bosuna);
+  await dokun(p, "");
+  const sonra = await dokun(p, "1234");
+  ok(sonra.includes("belirlendi"), "bos denemeden sonra sahibi sifre koyabiliyor", sonra);
+  const kardes = await dokun(k, "1234");
+  ok(kardes.includes("5 elmas"), "kardes dogru sifreyle aciyor", kardes);
+}
+
 report();
 
 function report() {
