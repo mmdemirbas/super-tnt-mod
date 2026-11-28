@@ -108,6 +108,20 @@ if (RENK.ad === "gri") {
     ok(iskelet.kaldirildi && !zombi.kaldirildi, "gri: dogulan bolgeden iskelet kaldirilir, zombi kalir");
   }
   {
+    // Evcil kurt ve dogal gri koyun silinmez; yabani kurt kaldirilir.
+    const dim = __sim.yeniDunya();
+    for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) __sim.blok(dim, x, 63, z, "minecraft:dirt");
+    const evcil = __sim.mob(dim, "minecraft:wolf", 1.5, 64, 0.5); evcil.evcil = true;
+    const koyun = __sim.mob(dim, "minecraft:sheep", 0.5, 64, 2.5); koyun.yun = 8;
+    const yabani = __sim.mob(dim, "minecraft:wolf", -2.5, 64, 0.5);
+    const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+    __sim.dogur(p, true);
+    __sim.tick(12);
+    const disarida = (m) => Math.hypot(m.location.x - 0.5, m.location.z - 0.5) > 6.5;
+    ok(!evcil.kaldirildi && !koyun.kaldirildi && disarida(evcil) && disarida(koyun) && yabani.kaldirildi,
+       "gri: evcil kurt ve gri koyun silinmez, tasinir", `kurt ${evcil.kaldirildi}, koyun ${koyun.kaldirildi}`);
+  }
+  {
     // Tasin icinde dogan oyuncu: daire dosenir, ustundeki tas temizlenir.
     const dim = __sim.yeniDunya();
     for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) for (let y = 63; y <= 66; y++) __sim.blok(dim, x, y, z, "minecraft:stone");
@@ -514,6 +528,58 @@ function sahneMob(ek) {
   for (let x = -14; x <= 14; x++) for (let z = -8; z <= 8; z++) if (__sim.oku(dim, x, 63, z) === T) turuncu++;
   ok(turuncu === 97, "tek bir bes blok yaricapli daire var", `${turuncu} turuncu blok`);
   ok(Math.abs(p.ozellikler.get("olumcul_yesil:yuva").x - 0.5) < 0.6, "yuva dogulan yer");
+}
+
+// ------------------------------------------------- 6a2. hayvanlar silinmez, tasinir
+// Boyali koyun, isimli mob, evcil hayvan: bolgeden dunyadan kaldirilmaz,
+// bolgenin disinda guvenli bir yere tasinir; yer yoksa oldugu yerde kalir.
+const bolgeDisi = (m) => Math.hypot(m.location.x - 0.5, m.location.z - 0.5) > 6.5;
+function hayvanSahnesi(zemin, kur) {
+  const dim = __sim.yeniDunya();
+  for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) __sim.blok(dim, x, 63, z, zemin(x, z));
+  const moblar = kur(dim);
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(40);
+  return { dim, p, moblar };
+}
+const guvenliMi = (dim, m) => {
+  const x = Math.floor(m.location.x), y = Math.floor(m.location.y), z = Math.floor(m.location.z);
+  const hava = (yy) => __sim.oku(dim, x, yy, z) === "minecraft:air";
+  const taban = __sim.oku(dim, x, y - 1, z);
+  return hava(y) && hava(y + 1) && taban !== "minecraft:air" && taban !== "minecraft:lava" && taban !== "minecraft:water";
+};
+{
+  const { dim, moblar } = hayvanSahnesi(() => TAS, (dim) => {
+    const boyali = __sim.mob(dim, "minecraft:sheep", 1.5, 64, 0.5); boyali.yun = 13;
+    const isimli = __sim.mob(dim, "minecraft:zombie", 0.5, 64, 2.5); isimli.nameTag = "Bobi";
+    const evcil = __sim.mob(dim, "minecraft:zombie_horse", -2.5, 64, 0.5); evcil.evcil = true;
+    const yabani = __sim.mob(dim, "minecraft:zombie", 0.5, 64, -2.5);
+    return { boyali, isimli, evcil, yabani };
+  });
+  const { boyali, isimli, evcil, yabani } = moblar;
+  ok(!boyali.kaldirildi && !isimli.kaldirildi && !evcil.kaldirildi, "boyali koyun, isimli ve evcil mob silinmez",
+     `koyun ${boyali.kaldirildi}, isimli ${isimli.kaldirildi}, evcil ${evcil.kaldirildi}`);
+  ok([boyali, isimli, evcil].every((m) => bolgeDisi(m) && guvenliMi(dim, m)), "silinmeyen mob bolgenin disinda guvenli yere tasinir",
+     [boyali, isimli, evcil].map((m) => JSON.stringify(m.location)).join(" "));
+  ok(yabani.kaldirildi, "sahipsiz, isimsiz olumcul mob yine kaldirilir");
+}
+{
+  // Bolgenin cevresi lav: tasinacak guvenli yer yok, koyun oldugu yerde kalir.
+  const { moblar: { koyun } } = hayvanSahnesi((x, z) => (Math.hypot(x, z) > 6 ? "minecraft:lava" : TAS), (dim) => {
+    const koyun = __sim.mob(dim, "minecraft:sheep", 1.5, 64, 0.5); koyun.yun = 13;
+    return { koyun };
+  });
+  ok(!koyun.kaldirildi && koyun.location.x === 1.5 && koyun.location.z === 0.5, "guvenli yer yoksa hayvana dokunulmaz", JSON.stringify(koyun.location));
+}
+{
+  // Cevre bir blok yuksek: hayvan tepenin USTUNE konur, icine degil.
+  const { dim, moblar: { koyun } } = hayvanSahnesi(() => TAS, (dim) => {
+    for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) if (Math.hypot(x, z) > 7) __sim.blok(dim, x, 64, z, TAS);
+    const koyun = __sim.mob(dim, "minecraft:sheep", 1.5, 64, 0.5); koyun.yun = 13;
+    return { koyun };
+  });
+  ok(bolgeDisi(koyun) && guvenliMi(dim, koyun) && koyun.location.y === 65, "yukseltiye tasinan hayvan blogun icine konmaz", JSON.stringify(koyun.location));
 }
 
 // ------------------------------------------------- 6b. dogulan yer turuncu

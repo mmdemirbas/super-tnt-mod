@@ -35,6 +35,8 @@ class Dimension {
     const typeId = this.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air";
     return {
       typeId, localizationKey: "tile." + typeId.split(":")[1] + ".name", location: { x, y, z },
+      isAir: typeId === "minecraft:air",
+      isLiquid: typeId === "minecraft:water" || typeId === "minecraft:flowing_water" || typeId === "minecraft:lava",
       getComponent(bilesen) {
         if (bilesen !== "minecraft:inventory") return undefined;
         const ic = dim.icerik.get(anahtar(x, y, z));
@@ -165,10 +167,16 @@ export const __sim = {
   mob(dim, typeId, x, y, z) {
     // yun: koyunun minecraft:color degeri; kirkik: minecraft:is_sheared var mi
     const m = { typeId, localizationKey: "entity." + typeId.split(":")[1] + ".name", location: { x, y, z }, yun: 0, kirkik: false, kaldirildi: false,
+      nameTag: "", evcil: false,
+      teleport(yer) {
+        for (const k of "xyz") if (typeof yer?.[k] !== "number") throw new Error("gecersiz yer");
+        m.location = { x: yer.x, y: yer.y, z: yer.z };
+      },
       remove() { dim.moblar.splice(dim.moblar.indexOf(m), 1); m.kaldirildi = true; },
       getComponent(ad) {
         if (ad === "minecraft:color") return typeId === "minecraft:sheep" ? { value: m.yun } : undefined;
         if (ad === "minecraft:is_sheared") return m.kirkik ? {} : undefined;
+        if (ad === "minecraft:is_tamed") return m.evcil ? {} : undefined;
         return undefined;
       } };
     dim.moblar.push(m);
