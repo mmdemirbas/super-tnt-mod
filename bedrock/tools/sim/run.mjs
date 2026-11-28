@@ -1781,6 +1781,40 @@ for (const [ad, typeId, yuva] of [["totem", "minecraft:totem_of_undying", "Offha
   __sim.state.ground = 63;
 }
 
+// ---- 47. Mega Gubre: govde yolunda blok varsa buyumez; hicbir blogu ezmez
+const gubrele = (hazirla) => {
+  settle();
+  __sim.tick(600);                            // onceki agac isi bitsin
+  const p = fresh();
+  p.location = { x: 30, y: 64, z: 30 };
+  hazirla();
+  bak(p, 0, 63, 0);
+  __sim.state.log.actionBars.length = 0;
+  kullan(p, "mega_gubre");
+  __sim.tick(900);
+  return p;
+};
+for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
+  gubrele(() => __sim.setBlock(OW, x, y, 0, "minecraft:chest"));
+  eq(bl(x, y, 0), "minecraft:chest", `Mega Gubre ${ad}: sandigi ezmiyor`);
+  eq(bl(0, 70, 0), "minecraft:air", `Mega Gubre ${ad}: agac hic baslamiyor`);
+  ok(bars().some((m) => m.includes("yer yok")), `Mega Gubre ${ad}: nedeni soyleniyor`,
+     bars().join(" | ").slice(0, 100));
+}
+{
+  const duvar = [];
+  for (let x = -16; x <= 16; x++) for (let z = -16; z <= 16; z++) {
+    if (x * x + z * z > 49) duvar.push([x, 64 + 66, z]);       // govde disi, dal yolu
+  }
+  gubrele(() => {
+    for (const [x, y, z] of duvar) __sim.setBlock(OW, x, y, z, "minecraft:stone_bricks");
+    __sim.setBlock(OW, 0, 74, 0, "minecraft:oak_leaves");
+    __sim.setBlock(OW, 1, 65, 0, "minecraft:short_grass");
+  });
+  eq(bl(0, 74, 0), "minecraft:oak_log", "Mega Gubre yaprak ve otun icinden buyuyor");
+  eq(say("minecraft:stone_bricks"), duvar.length, "Mega Gubre dallari yapiyi ezmiyor");
+}
+
 report();
 
 function report() {
