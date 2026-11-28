@@ -19,6 +19,7 @@ export class ItemStack {
 const anahtar = (x, y, z) => `${x},${y},${z}`;
 
 class Dimension {
+  id = "minecraft:overworld";
   heightRange = { min: -64, max: 320 };
   bloklar = new Map();
   yuklenmemis = new Set();

@@ -54,6 +54,7 @@ const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 // playerSpawn'dan SONRA dogma noktasina tasiyabiliyor; durus hemen kaydedilirse
 // o tasima "hareket" sayilir ve sayac kendiliginden baslar.
 const YERLESME = 20;
+const YENIDEN_DENE = 10;             // yuklenmemis kalan bolge kac tick'te bir yeniden denenir
 // Dogulan yer: ayagin altinda turuncu bir daire, ustunde olumcul renkten arinmis bosluk.
 const ZEMIN = "minecraft:orange_concrete";
 const ZEMIN_YARICAP = 5;
@@ -64,6 +65,7 @@ const YUVA = "olumcul_" + RENK.ad + ":yuva";   // oyuncunun bu dunyada ILK dogdu
 //                    durus: hareket bekleniyorsa dogdugu yer ve bakis; henuz
 //                           kaydedilmediyse kaydedilecegi tick; beklenmiyorsa null,
 //                    zemin: turuncu bolge kurulacak/onarilacak mi,
+//                    dene: bolge tamamlanamadiysa yeniden denenecegi tick,
 //                    bosalt: koruma suruyor, bolgedeki olumcul moblar uzaklastirilir }
 const durum = new Map();
 
@@ -218,12 +220,14 @@ function icindekileriDok(dim, blok, yer) {
 // Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
 // doser, dairenin ustundeki olumcul bloklari kaldirir. Baska engellere
 // (toprak yamac, agac govdesi) dokunmaz. Degisen envanterli blogun icindekiler
-// zeminin ustune dokulur. Iki kez calismasi ayni sonucu verir.
+// zeminin ustune dokulur. Iki kez calismasi ayni sonucu verir. Bolgenin her
+// blogu okunabildiyse true doner; yuklenmemis parca kaldiysa false.
 function turuncuZemin(dim, yer) {
   const ox = Math.floor(yer.x), oz = Math.floor(yer.z);
   const oy = Math.floor(yer.y + 0.01);
   const sinir = dim.heightRange;
   const r2 = (ZEMIN_YARICAP + 0.5) ** 2;       // yarim blok pay: daire koseli degil yuvarlak cikar
+  let tam = true;
   for (let dx = -ZEMIN_YARICAP; dx <= ZEMIN_YARICAP; dx++) {
     for (let dz = -ZEMIN_YARICAP; dz <= ZEMIN_YARICAP; dz++) {
       if (dx * dx + dz * dz > r2) continue;
@@ -231,7 +235,7 @@ function turuncuZemin(dim, yer) {
         const y = oy + dy;
         if (y < sinir.min || y >= sinir.max) continue;
         const blok = dim.getBlock({ x: ox + dx, y, z: oz + dz });
-        if (!blok) continue;                   // yuklenmemis chunk
+        if (!blok) { tam = false; continue; }  // yuklenmemis chunk
         const degistir = (yeni) => {
           icindekileriDok(dim, blok, { x: ox + dx + 0.5, y: Math.max(y, oy) + 0.5, z: oz + dz + 0.5 });
           blok.setType(yeni);
@@ -241,6 +245,15 @@ function turuncuZemin(dim, yer) {
       }
     }
   }
+  return tam;
+}
+
+// Oyuncu turuncu bolgesinin icinde mi?
+function bolgede(p) {
+  const yuva = p.getDynamicProperty(YUVA);
+  if (!yuva || p.dimension.id !== "minecraft:overworld") return false;
+  const yer = p.location;
+  return Math.hypot(yer.x - yuva.x, yer.z - yuva.z) <= ZEMIN_YARICAP + 1 && Math.abs(yer.y - yuva.y) <= BOLGE_YUKSEKLIK;
 }
 
 // neye: dokunulan blok ya da mob (ikisinin de typeId ve localizationKey'i var).
@@ -263,28 +276,27 @@ function baslangicEsyalari(p) {
   for (const [kimlik, adet] of BASLANGIC) kap.addItem(new ItemStack(kimlik, adet));
 }
 
-// Dogustan sonra turuncu bolgeyi kurar ya da onarir; oldugunda true doner.
-// Her dogusta ve dunyaya her giriste bir kez (d.zemin'i playerSpawn koyar);
-// saglam bolgede hicbir blok yazilmaz.
+// Dogustan sonra turuncu bolgeyi kurar ya da onarir. Doner: bolge tamamsa true;
+// yuklenmemis parca kaldiysa false (yeniden denenmeli); ilk dogusta oyuncu
+// henuz yere basmadiysa undefined.
+// Her dogusta ve dunyaya her giriste (d.zemin'i playerSpawn koyar), tamamlanana
+// kadar; saglam bolgede hicbir blok yazilmaz.
 function zeminiKur(p) {
   const yuva = p.getDynamicProperty(YUVA);
-  if (yuva) {
-    // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
-    // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
-    turuncuZemin(world.getDimension("overworld"), yuva);
-    return true;
-  }
+  // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
+  // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
+  if (yuva) return turuncuZemin(world.getDimension("overworld"), yuva);
   // Ilk dogus: ayaklar yere basar basmaz, DOGULAN yere dosenir. Beklenirse kosan
   // oyuncu ilerlemis olur ve bolge dogulan yerden kayar (tablette oldu,
   // 2026-11-20). Havadayken (dusme, ziplama) olculen yukseklik de zemini havaya
   // doser, o yuzden yere basmasi beklenir. Suda dogan icin yer suyun dibi degil
   // oldugu yerdir.
-  if (!p.isOnGround && !p.isInWater) return false;
+  if (!p.isOnGround && !p.isInWater) return undefined;
   const yer = p.location;
-  turuncuZemin(p.dimension, yer);
+  const tam = turuncuZemin(p.dimension, yer);
   p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });
   baslangicEsyalari(p);
-  return true;
+  return tam;
 }
 
 // Dogdugu yerde, dogdugu yone bakarak mi duruyor? Dusmek (y) hareket sayilmaz.
@@ -312,11 +324,15 @@ function denetle(p, simdi) {
   // Sayac oyuncunun ilk hareketiyle baslar. playerSpawn, ekran daha yuklenirken
   // gelir; sayac o an baslasa yavas bir cihazda oyuncu dunyayi gormeden olur
   // (emulatorde oldu, 2026-11-19).
-  if (d.zemin) {
-    if (!zeminiKur(p)) { d.koruma = simdi + KORUMA; return; }   // henuz yere basmadi
-    d.zemin = false;
-    d.bosalt = true;
+  if (d.zemin && simdi >= (d.dene ?? 0)) {
+    const tam = zeminiKur(p);
+    if (tam === undefined) { d.koruma = simdi + KORUMA; return; }   // henuz yere basmadi
+    if (tam) d.zemin = false; else d.dene = simdi + YENIDEN_DENE;
+    d.bosalt ??= true;
   }
+  // Bolge tamamlanmadi ve oyuncu orada: ayaginin altinda hala olumcul blok
+  // olabilir. Uzaktaki oyuncuya koruma verilmez; onarim yine de beklenir.
+  if (d.zemin && bolgede(p)) d.koruma = simdi + KORUMA;
   // Koruma surerken turuncu bolgede olumcul mob birakilmaz.
   if (d.bosalt && simdi % 10 === 0) {
     const yuva = p.getDynamicProperty(YUVA);
