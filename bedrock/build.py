@@ -94,6 +94,7 @@ CHANGES = {
         "Uzağa gitsen de su ve buz artık geri alınıyor, sonsuza kadar kalmıyor.",
         "Mob Dondurucu TNT artık evini ve sandığını silmiyor, yalnız boşlukları dolduruyor.",
         "Portal Silahı artık sandığın ya da bloğun yerine portal koymuyor.",
+        "Bir portal kırılır ya da patlarsa eşi de kalkıyor; kimse çukura ışınlanmıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -4927,7 +4928,7 @@ function itemAction(player, a) {
         }
         portalGunCount.set(player.id, gc + 1);     // renk sirasi yalniz konunca ilerler
         addPortal(player.dimension.id, above.x, above.y, above.z, c);
-        const total = getPortals().filter((q) => q.c === c).length;
+        const total = getPortals().filter((q) => q.c === c && !q.k).length;
         try { player.onScreenDisplay.setActionBar(total >= 2
           ? `§a${PC[c]} portal bağlandı! Üstüne bas, eşine ışınlan.`
           : `§b${PC[c]} portal kondu — ikinci ${PC[c]} kapı için tekrar tıkla`); } catch (e) {}
@@ -6857,12 +6858,63 @@ function getPortals() {
   catch (e) { return []; }
 }
 function setPortals(a) { try { world.setDynamicProperty("stnt:portals", JSON.stringify(a.slice(-64))); } catch (e) {} }
+// ok: blogu yerinde GORULDU (konunca ya da taramada). k: esi yok oldu, blogu
+// parcasi yuklenince kaldirilacak; bu kayit isinlanmada sayilmaz.
+const ayniYer = (q, d, x, y, z) => q.d === d && q.x === x && q.y === y && q.z === z;
 function addPortal(d, x, y, z, c) {
-  const a = getPortals();
-  if (!a.some((q) => q.d === d && q.x === x && q.y === y && q.z === z)) { a.push({ c, d, x, y, z }); setPortals(a); }
+  const a = getPortals().filter((q) => !ayniYer(q, d, x, y, z));
+  a.push({ c, d, x, y, z, ok: 1 });
+  setPortals(a);
 }
-function removePortal(d, x, y, z) {
-  setPortals(getPortals().filter((q) => !(q.d === d && q.x === x && q.y === y && q.z === z)));
+// Ayni renkten en yakin portal: isinlanmanin da "es" dedigi.
+function enYakinEs(a, on) {
+  let best = null, bestDist = Infinity;
+  for (const q of a) {
+    if (q === on || q.k || q.c !== on.c) continue;
+    const dx = q.x - on.x, dy = q.y - on.y, dz = q.z - on.z, d = dx * dx + dy * dy + dz * dz;
+    if (d < bestDist) { bestDist = d; best = q; }
+  }
+  return best;
+}
+// q'nun blogu yok oldu: kaydini sil, esini kaldirilacak diye isaretle.
+function portalYok(a, q) {
+  const es = enYakinEs(a, q);
+  if (es) es.k = 1;
+  a.splice(a.indexOf(q), 1);
+}
+function portalBlogu(q) {                 // yuklu degilse undefined
+  try { return world.getDimension(q.d).getBlock({ x: q.x, y: q.y, z: q.z }); } catch (e) { return undefined; }
+}
+// Patlama, lazer, matkap kirma olayi uretmez: kayitlari dunyayla esitle.
+// Donen dizi: isinlanmada kullanilabilecek portallar.
+function portalSupur() {
+  const a = getPortals();
+  let degisti = false;
+  for (const q of [...a]) {
+    if (q.k || !a.includes(q)) continue;
+    const b = portalBlogu(q);
+    if (!b) continue;
+    if (b.typeId === `stnt:portal_${q.c}`) {
+      if (!q.ok) { q.ok = 1; degisti = true; }
+      continue;
+    }
+    // Hic gorulmemis kayit 1.56'dan kalma bayattir: yalniz kendisi silinir,
+    // yoksa yanindaki saglam cifti goturur.
+    if (q.ok) portalYok(a, q); else a.splice(a.indexOf(q), 1);
+    degisti = true;
+  }
+  for (const q of [...a]) {
+    if (!q.k) continue;
+    const b = portalBlogu(q);
+    if (!b) continue;
+    try {
+      if (b.typeId === `stnt:portal_${q.c}`) b.setType("minecraft:air");
+      a.splice(a.indexOf(q), 1);
+      degisti = true;
+    } catch (e) {}
+  }
+  if (degisti) setPortals(a);
+  return a.filter((q) => !q.k);
 }
 // Portal blogu ELLE konunca da kaydet (Portal Silahi'yla ayni sistem).
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
@@ -6873,7 +6925,7 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
     if (Number.isNaN(c)) return;
     const bl = ev.block.location;
     addPortal(ev.block.dimension.id, Math.floor(bl.x), Math.floor(bl.y), Math.floor(bl.z), c);
-    const n = getPortals().filter((q) => q.c === c).length;
+    const n = getPortals().filter((q) => q.c === c && !q.k).length;
     try { ev.player.onScreenDisplay.setActionBar(n >= 2
       ? "§aPortal bağlandı! Üstüne bas, eşine ışınlan."
       : "§bPortal kondu — aynı renkten bir tane daha koy."); } catch (e) {}
@@ -6881,7 +6933,7 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
 });
 system.runInterval(() => {
   const now = system.currentTick;
-  const all = getPortals();
+  const all = portalSupur();
   if (!all.length) return;
   for (const p of world.getPlayers()) {
     if ((portalCd.get(p.id) || 0) > now) continue;
@@ -6896,12 +6948,7 @@ system.runInterval(() => {
     const arr = portalArrival.get(p.id);
     if (arr && arr.d === on.d && arr.x === on.x && arr.y === on.y && arr.z === on.z) continue;
     portalArrival.delete(p.id);
-    let best = null, bestDist = Infinity;             // ayni renk EN YAKIN es
-    for (const Q of all) {
-      if (Q === on || Q.c !== on.c) continue;
-      const dx = Q.x - on.x, dy = Q.y - on.y, dz = Q.z - on.z, dist = dx * dx + dy * dy + dz * dz;
-      if (dist < bestDist) { bestDist = dist; best = Q; }
-    }
+    const best = enYakinEs(all, on);
     if (!best) continue;
     try {
       p.teleport({ x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { dimension: world.getDimension(best.d) });
@@ -6913,12 +6960,17 @@ system.runInterval(() => {
   }
 }, 8);
 
-// ---- Portal blogu kirilinca kayittan cikar
+// ---- Portal blogu elle kirilinca: kaydi sil, esini de kaldir
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
   try {
     if (!ev.brokenBlockPermutation.type.id.startsWith("stnt:portal_")) return;
     const bl = ev.block.location;
-    removePortal(ev.dimension.id, Math.floor(bl.x), Math.floor(bl.y), Math.floor(bl.z));
+    const a = getPortals();
+    const q = a.find((p) => ayniYer(p, ev.dimension.id, Math.floor(bl.x), Math.floor(bl.y), Math.floor(bl.z)));
+    if (!q) return;
+    if (q.k) a.splice(a.indexOf(q), 1); else portalYok(a, q);
+    setPortals(a);
+    portalSupur();
   } catch (e) {}
 });
 
