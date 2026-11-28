@@ -1,7 +1,30 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.55.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.56.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.56.0 — Lav Küpü TNT
+
+**Lav Küpü TNT** (`lav_kup_tnt`, tarif: 8 magma bloğu + 1 TNT). Küp TNT'nin
+kazma döngüsünü kullanır, iki farkla:
+
+- Küp TNT'nin çevresinde değil, **yalnız altındadır** (`down`): 25×25×25,
+  üst yüzü TNT'nin bastığı zemin. TNT hizasına ve yukarısına dokunmaz.
+- Kazılan yer havaya değil **lava** döner (`block`); küpün içindeki mağara ve
+  boşluklar da dolar. Ana kaya kalır.
+
+Sondaki patlama yok: gölün kenarını dağıtıp lavı çevreye taşırırdı. Tick
+başına bir x-dilimi (625 konum) işlenir, Küp TNT'nin yarısı; her lav bloğu
+ışık yaydığı için. Süper düz dünyada ana kaya yüzeyin 4 blok altında olduğu
+için göl sığ kalır.
+
+Küp TNT değişmedi: hâlâ merkezinin 12 blok üstünü de siliyor, ipucu ise
+"yerin içine doğru" diyor.
+
+**Denetim:** sim küpün tamamının lavla dolduğunu, boşluğun da dolduğunu,
+bedrock'un kaldığını, yukarıya ve dışarıya dokunulmadığını sayıyor; iki
+mutasyon (çevresine kazma, boşluk atlama). Rehber testi TNT sayısını artık
+elle yazılı "70" yerine listeden okuyor.
 
 ## v1.55.0 — Rüzgâr Çapası; Craft Baltası deliksiz dolduruyor
 

@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 55, 0]
+VERSION = [1, 56, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.56.0": [
+        "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
+        "Yapılışı 8 magma bloğu ve 1 TNT. Patlamadan kaç, yoksa lava düşersin!",
+    ],
     "1.55.0": [
         "Yeni: Rüzgâr Çapası. Rüzgâr Saldırısı taşırsan onları fırlatır.",
         "Rüzgâr Saldırısı yoksa iki bloğa tıkla: arası havaya döner.",
@@ -1029,6 +1033,21 @@ TNTS = [
          entip="Digs a big cube down into the ground!",
          color=((90, 90, 96), (112, 112, 118), (72, 72, 78)), mat="minecraft:cobblestone",
          effect=dict(kind="break", radius=12, skipBedrock=True, perTick=1000, power=4, cube=True)),
+    # down: kup TNT'nin cevresine degil, yalniz ALTINA kazilir (ust yuzu ayak
+    # bastigi zemin). block: kazilan yer havaya degil buna doner; bosluklar da
+    # dolar. Son patlama yok: lav golunun kenarini dagitip lavi cevreye tasirdi.
+    # perTick 600: bir x-dilimi 625 konum, yani tick basina bir dilim lav —
+    # her lav blogu isik yaydigi icin Kup TNT'den yavas.
+    dict(id="lav_kup_tnt", tr="Lav Küpü TNT", en="Lava Cube TNT",
+         trtip="Altına doğru 25×25×25'lik bir küp kazar ve içini LAVLA doldurur! Kalıcıdır, ana "
+               "kaya kalır. Evler, sandıklar ve içindekiler gider, yakındaki ağaçlar tutuşabilir. "
+               "Yakınındaysan lava düşersin: hemen kaç!",
+         entip="Digs a 25×25×25 cube straight down and fills it with LAVA! Permanent; bedrock "
+               "stays. Houses, chests and their contents are lost, nearby trees can catch fire. "
+               "Stand close and you fall into the lava: run!",
+         color=((206, 84, 18), (240, 128, 28), (150, 48, 10)), mat="minecraft:magma",
+         effect=dict(kind="break", radius=12, skipBedrock=True, perTick=600, cube=True, down=True,
+                     block="minecraft:lava")),
     dict(id="lego_tnt", tr="Lego TNT", en="Lego TNT",
          trtip="Blokları renkli Lego tuğlalarına dönüştürür!",
          entip="Turns blocks into colored Lego bricks!",
@@ -2590,6 +2609,14 @@ GLYPHS = {
               "#.####.#",
               "#.####.#",
               "#.####.#"),
+    "lav_kup": (".######.",
+                "#......#",
+                "#......#",
+                "#.##..##",
+                "########",
+                "########",
+                "########",
+                ".######."),
     "kup": (".######.",
            "##....##",
            "#......#",
@@ -2729,6 +2756,7 @@ TNT_GLYPH = {
     "kiyamet_tnt": "patlama",
     "kucultme_tnt": "kucul",
     "kup_tnt": "kup",
+    "lav_kup_tnt": "lav_kup",
     "kurus_tnt": "para",
     "lego_tnt": "lego",
     "lightning_tnt": "simsek",
@@ -6251,12 +6279,16 @@ function detonate(dim, c, short, igniterId) {
       case "break": {
         const r = s.radius, per = s.perTick || 800;
         const cx = Math.floor(c.x), cy = Math.floor(c.y), cz = Math.floor(c.z);
+        // s.down: kup merkezde degil, TNT'nin hemen ALTINDA (ayni kenar: 2r+1).
+        const y0 = s.down ? -2 * r - 1 : -r, y1 = s.down ? -1 : r;
+        // s.block: kazilan yer buna doner (Lav Kupu). O zaman bosluk da dolar.
+        const yerine = s.block || "minecraft:air";
         if (s.killPlayers) { for (const p of dim.getPlayers()) { try { p.applyDamage(1000); } catch (e) {} } }
         let bx = -r;
         const job = system.runInterval(() => {
           let d = 0;
           while (bx <= r && d < per) {
-            for (let by = -r; by <= r; by++) for (let bz = -r; bz <= r; bz++) {
+            for (let by = y0; by <= y1; by++) for (let bz = -r; bz <= r; bz++) {
               // s.cube: adi "Kup TNT" olan icin kure degil KUP. Digerleri kure.
               if (!s.cube && bx * bx + by * by + bz * bz > r * r) continue;
               // d, DEGISTIRILEN degil INCELENEN pozisyonu sayar. Eskiden
@@ -6269,13 +6301,13 @@ function detonate(dim, c, short, igniterId) {
               try {
                 const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;
                 const t = b.typeId;
-                if (t === "minecraft:air") continue;
+                if (t === yerine) continue;
                 if (s.skipBedrock && t === "minecraft:bedrock") continue;
                 if (s.filter) {
                   const ok = Array.isArray(s.filter) ? s.filter.some(f => t.includes(f)) : t.includes(s.filter);
                   if (!ok) continue;
                 }
-                b.setType("minecraft:air");
+                b.setType(yerine);
               } catch (e) {}
             }
             bx++;

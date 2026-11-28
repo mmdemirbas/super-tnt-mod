@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.55.0: 70 TNT, 51 blok, 55 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.56.0: 71 TNT, 51 blok, 55 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -71,6 +71,7 @@ Sürüm 1.55.0: 70 TNT, 51 blok, 55 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Gizli TNT | Cam kılığında — 25 blok yarıçapında patlatan hariç her canlıyı anında öldürür! | glass pane |
 | Mağara TNT | Yer altında mağara oyar ve korkunç yaratıklar doğurur! | stone |
 | Küp TNT | Yerin içine doğru büyük bir küp şeklinde kazı yapar! | cobblestone |
+| Lav Küpü TNT | Altına doğru 25×25×25'lik bir küp kazar ve içini LAVLA doldurur! Kalıcıdır, ana kaya kalır. Evler, sandıklar ve içindekiler gider, yakındaki ağaçlar tutuşabilir. Yakınındaysan lava düşersin: hemen kaç! | magma |
 | Lego TNT | Blokları renkli Lego tuğlalarına dönüştürür! | brick |
 | Odun TNT | Yakındaki ağaçları yok eder (gövde ve yapraklar). | oak log |
 | Yerçekimi TNT | Yakındaki canlıları 10 sn havaya kaldırır — inerken dikkat! | feather |

@@ -1001,6 +1001,36 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
   const b = __sim.state.blocks.get(`minecraft:overworld|${kose.x},${kose.y},${kose.z}`);
   eq(b, "minecraft:air", "Kup TNT kupun kosesini de kaziyor (kure degil)");
 }
+{
+  // Lav Kupu TNT yalniz ALTINA kazar ve kazdigi yeri lavla doldurur.
+  settle();
+  const p = fresh();
+  const r = SPEC["lav_kup_tnt"].radius, n = 2 * r + 1, y = 100, dim = "minecraft:overworld";
+  const oku = (x, yy, z) => __sim.state.blocks.get(`${dim}|${x},${yy},${z}`);
+  __sim.setBlock(dim, 0, y - 3, 0, "minecraft:air");            // kupun icinde bir magara
+  __sim.setBlock(dim, 2, y - 5, 2, "minecraft:bedrock");
+  __sim.setBlock(dim, 0, y, 3, "minecraft:oak_planks");         // TNT hizasinda bir duvar
+  __sim.setBlock(dim, 0, y + 4, 0, "minecraft:oak_planks");     // ustunde bir tavan
+  __sim.setBlock(dim, r + 1, y - 1, 0, "minecraft:stone");      // kupun bir disi
+  __sim.setBlock(dim, 0, y - n - 1, 0, "minecraft:stone");      // tabanin bir alti
+  __sim.state.counters.maxGetBlockPerTick = 0;
+  detonateTnt("lav_kup_tnt", p, { x: 0, y, z: 0 });
+  __sim.tick(200);
+  let lav = 0;
+  for (let x = -r; x <= r; x++) for (let yy = y - n; yy < y; yy++) for (let z = -r; z <= r; z++) {
+    if (oku(x, yy, z) === "minecraft:lava") lav++;
+  }
+  eq(lav, n * n * n - 1, "Lav Kupu altindaki kupun tamamini lavla dolduruyor (bedrock haric)");
+  eq(oku(0, y - 3, 0), "minecraft:lava", "Lav Kupu kupun icindeki boslugu da lavla dolduruyor");
+  eq(oku(2, y - 5, 2), "minecraft:bedrock", "Lav Kupu bedrock'u birakiyor");
+  ok(oku(0, y, 3) === "minecraft:oak_planks" && oku(0, y + 4, 0) === "minecraft:oak_planks",
+     "Lav Kupu TNT hizasina ve ustune hic dokunmuyor", `${oku(0, y, 3)} / ${oku(0, y + 4, 0)}`);
+  ok(oku(r + 1, y - 1, 0) === "minecraft:stone" && oku(0, y - n - 1, 0) === "minecraft:stone",
+     "Lav Kupu kupun disina tasmiyor");
+  // Ilk tick'te dilime zincir taramasi da eklenir; iki dilim (2*n*n) asilmamali.
+  ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, "Lav Kupu tick'e bolunerek doluyor",
+     `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
+}
 
 // ---- 23. ipucu sozlesmesinin DAVRANIS tarafi (2026-08-26 denetimi)
 {
@@ -1452,7 +1482,8 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
      `acilan form: ${ekranlar.length}`);
   const kat = ekranlar[0].parts.filter((q) => q[0] === "button").map((q) => q[1]);
   eq(kat.length, 3, "rehberde uc kategori var");
-  ok(kat[0].startsWith("TNT'ler (70)"), "TNT kategorisi sayisini yaziyor", kat[0]);
+  // Sayi SPEC'ten okunur: elle yazili "70" her yeni TNT'de testi kiriyordu.
+  ok(kat[0].startsWith(`TNT'ler (${Object.keys(SPEC).length})`), "TNT kategorisi sayisini yaziyor", kat[0]);
 
   const liste = ekranlar[1].parts.filter((q) => q[0] === "button").map((q) => q[1]);
   // 24 kayit + "sonraki sayfa" + "rehbere don" (ilk sayfada "onceki" yok)

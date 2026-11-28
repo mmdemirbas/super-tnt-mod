@@ -398,7 +398,7 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '                b.setType("minecraft:air");'
+old = '                b.setType(yerine);'
 assert s.count(old) == 1
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
 PYX
@@ -655,6 +655,28 @@ assert s.count(old) == 1, s.count(old)
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '          if (t === "minecraft:air") return false;', 1))
 PYX
 run "Ruzgar Capasi bedrock siliyor" "bedrock kaliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Lav Kupu TNT'nin altina degil cevresine kazsin -> ustundeki ev de lav olur
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '        const y0 = s.down ? -2 * r - 1 : -r, y1 = s.down ? -1 : r;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '        const y0 = -r, y1 = r;', 1))
+PYX
+run "Lav Kupu yukariyi da kaziyor" "ustune hic dokunmuyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Lav Kupu bosluklari atlasin -> magara ve tunel olan yerde lav golu delik desik kalir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '                if (t === yerine) continue;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                if (t === yerine || t === "minecraft:air") continue;', 1))
+PYX
+run "Lav Kupu boslugu doldurmuyor" "boslugu da lavla dolduruyor"
 cp "$BAK/build.bak" bedrock/build.py
 
 echo "yakalanan $pass / kacirilan $fail"
