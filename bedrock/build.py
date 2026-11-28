@@ -97,6 +97,7 @@ CHANGES = {
         "Bir portal kırılır ya da patlarsa eşi de kalkıyor; kimse çukura ışınlanmıyor.",
         "Büyüme ve normale dönme artık odanın yüksekliğini doğru ölçüyor.",
         "İnciyle ya da ışınlanma gücüyle artık duvarın içine sıkışmıyorsun.",
+        "End kapısı: zemin hazır olana kadar düşmüyorsun, inerken yavaş süzülüyorsun.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -6502,33 +6503,57 @@ system.runInterval(() => {
       else if (below.typeId === "stnt:end_gate") {
         // Duz (100, 70, 0) isinlamasi ya 18 hasarlik dusus (obsidyen platform
         // y~49) ya da bosluga dusme demekti: (100, 0) ana adanin kenari.
-        // Once oraya git (chunk yuklensin), 10 tick sonra zemini bul ve
-        // uzerine kon; zemin yoksa kendi platformumuzu kur.
+        // Once oraya git (parca yuklensin); zemine asagidaki endInis koyar.
         try {
-          const end = world.getDimension("minecraft:the_end");
-          p.teleport({ x: 100.5, y: 70, z: 0.5 }, { dimension: end });
-          system.runTimeout(() => {
-            try {
-              let gy = null;
-              for (let y = 70; y >= 30; y--) {
-                const b = end.getBlock({ x: 100, y, z: 0 });
-                if (b && b.typeId !== "minecraft:air") { gy = y; break; }
-              }
-              if (gy === null) {
-                for (let ax = -2; ax <= 2; ax++) for (let az = -2; az <= 2; az++) {
-                  try { end.getBlock({ x: 100 + ax, y: 48, z: az }).setType("minecraft:obsidian"); } catch (e) {}
-                }
-                gy = 48;
-              }
-              p.teleport({ x: 100.5, y: gy + 1, z: 0.5 }, { dimension: end });
-              spray(end, { x: 100.5, y: gy + 1, z: 0.5 }, "minecraft:mob_portal", 20, 1);
-            } catch (e) {}
-          }, 10);
+          p.setDynamicProperty(END_PROP, wclock() + 10);
+          p.teleport({ x: 100.5, y: 70, z: 0.5 }, { dimension: world.getDimension("minecraft:the_end") });
         } catch (e) {}
       }
     } catch (e) {}
   }
 }, 5);
+
+// End inisi. Kayit oyuncunun USTUNDE: End gec yuklense ya da cocuk tam o sirada
+// oyundan ciksa bile zemin gercekten durana kadar denenir. Eskiden 10 tick
+// sonra tek deneme vardi; parca yuklu degilse platform sessizce kurulmuyor ve
+// cocuk boslukta kaliyordu.
+const END_PROP = "stnt:end_inis";
+function endInis(p) {
+  const end = p.dimension;
+  if (end.id !== "minecraft:the_end") { p.setDynamicProperty(END_PROP, undefined); return; }
+  try { p.addEffect("slow_falling", 200, { amplifier: 0, showParticles: false }); } catch (e) {}
+  let gy = null;
+  try {
+    for (let y = 70; y >= 30; y--) {
+      const b = end.getBlock({ x: 100, y, z: 0 });
+      if (!b) throw new Error("yuklu degil");
+      if (b.typeId !== "minecraft:air") { gy = y; break; }
+    }
+    if (gy === null || (gy === 48 && end.getBlock({ x: 100, y: 48, z: 0 }).typeId === "minecraft:obsidian")) {
+      // Yarim kalmis platform da tamamlanir; vanilla platformuyla ayni yer.
+      for (let ax = -2; ax <= 2; ax++) for (let az = -2; az <= 2; az++) {
+        const b = end.getBlock({ x: 100 + ax, y: 48, z: az });
+        if (b.typeId === "minecraft:air") b.setType("minecraft:obsidian");
+        if (b.typeId === "minecraft:air") throw new Error("platform konmadi");
+      }
+      gy = 48;
+    }
+  } catch (e) {
+    p.teleport({ x: 100.5, y: 70, z: 0.5 }, { dimension: end });   // havada beklet
+    return;
+  }
+  p.teleport({ x: 100.5, y: gy + 1, z: 0.5 }, { dimension: end });
+  spray(end, { x: 100.5, y: gy + 1, z: 0.5 }, "minecraft:mob_portal", 20, 1);
+  p.setDynamicProperty(END_PROP, undefined);
+}
+system.runInterval(() => {
+  for (const p of world.getPlayers()) {
+    try {
+      const t = p.getDynamicProperty(END_PROP);
+      if (typeof t === "number" && wclock() >= t) endInis(p);
+    } catch (e) {}
+  }
+}, 10);
 
 // Herobrine Cagirici: yerlestirilince yaratik cagirir, sonra kaybolur.
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
