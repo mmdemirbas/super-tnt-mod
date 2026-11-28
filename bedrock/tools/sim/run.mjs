@@ -1767,6 +1767,20 @@ for (const [ad, typeId, yuva] of [["totem", "minecraft:totem_of_undying", "Offha
   esya.forEach((id, i) => eq(bl(6 + i, 65, 0), id, `Odun TNT ${id} birakiyor`));
 }
 
+// ---- 46. Craft Baltasi kabul ettigi kutunun TAMAMINI doldurur
+{
+  settle();
+  const p = fresh();
+  __sim.state.ground = -100;
+  const tikla = (x, y, z) => { bak(p, x, y, z); kullan(p, "craft_axe"); __sim.tick(1); };
+  __sim.setBlock(OW, 0, 100, 0, "minecraft:glass");
+  __sim.setBlock(OW, 19, 119, 19, "minecraft:glass");
+  tikla(0, 100, 0); tikla(19, 119, 19);         // 8000 hucre, tavan 20000
+  __sim.tick(300);
+  eq(say("minecraft:glass"), 20 * 20 * 20, "Craft Baltasi 4096 blokta durmuyor");
+  __sim.state.ground = 63;
+}
+
 report();
 
 function report() {
