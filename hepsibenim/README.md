@@ -37,6 +37,11 @@ yalnız davranış paketidir (yeni blok ya da doku eklemez).
   en çok olan en üsttedir; bir türe dokunmak bir yığın verir.
 - **Kıran alır.** Başka bir oyuncunun yanında bulunan bloklar da kıranın
   deposuna yazılır. Kıran oyunda değilse, o parçayı bulan oyuncuya yazılır.
+- **İki hücreli blok tek eşyadır.** Kapı, yatak ve uzun bitkiler (uzun ot,
+  büyük eğrelti, ayçiçeği, uzun deniz otu) iki hücre kaplar ama depoya bir tane
+  yazılır; yoksa koy-kır turu depoyu her seferinde ikiye katlardı. Ayrım blok
+  durumundan yapılır (`upper_block_bit`, `head_piece_bit`, `sea_grass_type`);
+  gerçek oyunda henüz görülmedi.
 - **Eşyası olmayan blok** (ateş gibi) yok olur ama kimseye bir şey gelmez;
   eylem çubuğu o zaman "senin oldu" değil "yok oldu" der.
 - **Sandık, fırın gibi içi dolu bloklar:** blok depoya gider, içindekiler

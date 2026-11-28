@@ -59,8 +59,15 @@ const MUTASYONLAR = [
   ["envanter doluyken depodan eksiliyor", "const verilen = adet - (artan?.amount ?? 0);", "const verilen = adet;"],
   // sandik
   ["sandigin ici dokulmuyor", "if (e) dim.spawnItem(e, { x: yer.x + 0.5, y: yer.y + 0.5, z: yer.z + 0.5 });", ""],
-  ["sandik hizli yoldan siliniyor", "kapli = !!dim.getBlock(ilk)?.getComponent(\"minecraft:inventory\");", "kapli = false;"],
-  ["dokulen esya sandikta da kaliyor", "      ic.clearAll();\n", ""],
+  ["sandik hizli yoldan siliniyor", "kapli: !!ilk?.getComponent(\"minecraft:inventory\")", "kapli: false"],
+  ["dokulen esya sandikta da kaliyor", "  ic.clearAll();\n", ""],
+  // iki hucreli bloklar
+  ["iki hucreli blok iki esya sayiliyor", "if (!y.ikili || !ikinciYari(blok)) adet++;", "adet++;"],
+  ["iki hucreli blok taninmiyor", "ikili: !!ilk && ikiliMi(ilk)", "ikili: false"],
+  ["ust yari sayiliyor", "const ikinciYari = (blok) => blok.permutation.getState(\"upper_block_bit\") === true", "const ikinciYari = (blok) => false"],
+  ["yatagin basi sayiliyor", "  || blok.permutation.getState(\"head_piece_bit\") === true\n", ""],
+  ["uzun deniz otu iki sayiliyor", "  || blok.permutation.getState(\"sea_grass_type\") === \"double_top\";", ";"],
+  ["iki hucreli blok dunyada kaliyor", "  if (!y.kapli) doldur();\n", ""],
   // depo defteri
   ["defter verilmiyor", "    ic.addItem(defter);\n", ""],
   ["her dogusta defter veriliyor", "    for (let i = 0; i < ic.size; i++) if (ic.getItem(i)?.typeId === DEFTER) return;\n", ""],

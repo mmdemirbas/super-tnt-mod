@@ -77,7 +77,7 @@ const kirliDepo = new Set();
 const kiran = new Map();             // tur -> onu son kiran oyuncunun kimligi
 const borc = new Map();              // oyuncu kimligi -> eline bir yigin gelecek esyalar
 const gosterge = new Map();          // oyuncu kimligi -> { tur, ad, esya, n, tick }
-const kap = new Map();               // tur -> blogun envanteri var mi (sandik, firin)
+const yapi = new Map();              // tur -> { kapli: envanteri var (sandik), ikili: iki hucreli (kapi) }
 const ornekler = new Map();          // esya -> { boy, ad } ya da null (gecersiz esya)
 // Son kirmadan beri: depo formunun altinda gorunur, tablette hizi okumak icin.
 const olcum = { blok: 0, cagri: 0, silmeMs: 0, enUzun: 0, tarama: 0, betikMs: 0, atlanan: 0 };
@@ -182,7 +182,7 @@ function borclariOde() {
   }
 }
 
-// n blok yok oldu: turu kiran oyuncunun (oyunda degilse parcayi bulanin) deposuna.
+// n esyalik blok yok oldu: turu kiran oyuncunun (oyunda degilse parcayi bulanin) deposuna.
 function ver(tur, n, bulan) {
   const t = turler.get(tur);
   t.toplam += n;
@@ -197,36 +197,56 @@ function ver(tur, n, bulan) {
 }
 
 // ---- silme ------------------------------------------------------------------
-// Hacimdeki `tur` bloklarini siler, kac tane sildigini doner.
+// Kapi, yatak, uzun bitki: iki hucre, tek nesne. Iki hucreli olus bu blok
+// durumlarindan anlasilir; ust yari ya da yatagin basi ayrica sayilmaz.
+const IKILI_DURUMLAR = ["upper_block_bit", "head_piece_bit", "sea_grass_type"];
+const ikiliMi = (blok) => IKILI_DURUMLAR.some((d) => blok.permutation.getState(d) !== undefined);
+const ikinciYari = (blok) => blok.permutation.getState("upper_block_bit") === true
+  || blok.permutation.getState("head_piece_bit") === true
+  || blok.permutation.getState("sea_grass_type") === "double_top";
+
+// Envanterli blogun icindekileri yere doker.
+function icindekileriDok(dim, blok, yer) {
+  const ic = blok.getComponent("minecraft:inventory")?.container;
+  if (!ic) return;
+  for (let i = 0; i < ic.size; i++) {
+    const e = ic.getItem(i);
+    if (e) dim.spawnItem(e, { x: yer.x + 0.5, y: yer.y + 0.5, z: yer.z + 0.5 });
+  }
+  ic.clearAll();
+}
+
+// Hacimdeki `tur` bloklarini siler. Doner: [silinen hucre, alinan esya].
 // Envanterli bloklar (sandik, firin) tek tek ele alinir: icindekiler yere
-// dokulur, yoksa cocugun esyalari sandikla birlikte yok olurdu. Bir turun
-// envanterli olup olmadigi ilk rastlanan blogundan ogrenilir.
+// dokulur, yoksa cocugun esyalari sandikla birlikte yok olurdu. Iki hucreli
+// bloklarda hucreler tek tek sayilir: yoksa her kapi iki esya ederdi ve
+// koy-kir turu depoyu her seferinde ikiye katlardi. Bir turun ne oldugu ilk
+// rastlanan blogundan ogrenilir.
 function sil(dim, hacim, tur) {
   const suz = { includeTypes: [tur] };
-  let kapli = kap.get(tur);
-  if (kapli === false) return dim.fillBlocks(hacim, HAVA, { blockFilter: suz }).getCapacity();
+  const doldur = () => dim.fillBlocks(hacim, HAVA, { blockFilter: suz }).getCapacity();
+  let y = yapi.get(tur);
+  if (y && !y.kapli && !y.ikili) { const n = doldur(); return [n, n]; }
   const bulunan = dim.getBlocks(hacim, suz);
   const n = bulunan.getCapacity();
-  if (!n) return 0;
-  if (kapli === undefined) {
-    const ilk = bulunan.getBlockLocationIterator().next().value;
-    kapli = !!dim.getBlock(ilk)?.getComponent("minecraft:inventory");
-    kap.set(tur, kapli);
-    if (!kapli) return dim.fillBlocks(hacim, HAVA, { blockFilter: suz }).getCapacity();
+  if (!n) return [0, 0];
+  if (!y) {
+    const ilk = dim.getBlock(bulunan.getBlockLocationIterator().next().value);
+    y = { kapli: !!ilk?.getComponent("minecraft:inventory"), ikili: !!ilk && ikiliMi(ilk) };
+    yapi.set(tur, y);
+    if (!y.kapli && !y.ikili) { const silinen = doldur(); return [silinen, silinen]; }
   }
+  let adet = 0;
   for (const yer of bulunan.getBlockLocationIterator()) {
     const blok = dim.getBlock(yer);
-    const ic = blok.getComponent("minecraft:inventory")?.container;
-    if (ic) {
-      for (let i = 0; i < ic.size; i++) {
-        const e = ic.getItem(i);
-        if (e) dim.spawnItem(e, { x: yer.x + 0.5, y: yer.y + 0.5, z: yer.z + 0.5 });
-      }
-      ic.clearAll();
+    if (!y.ikili || !ikinciYari(blok)) adet++;
+    if (y.kapli) {
+      icindekileriDok(dim, blok, yer);
+      blok.setType(HAVA);
     }
-    blok.setType(HAVA);
   }
-  return n;
+  if (!y.kapli) doldur();
+  return [n, adet];
 }
 
 // `s` sirasindan sonra silinmis turler; en cok rastlanan once (karisik bir
@@ -276,11 +296,11 @@ function* bolumuTemizle(im) {
       const katlar = y1 - y + 1;
       const kat = Math.max(1, Math.min(katlar, Math.floor(blokHedef * katlar / adet)));
       const t0 = Date.now();
-      const n = sil(dim, hacim(y, y + kat - 1), tur);
+      const [n, esyaAdedi] = sil(dim, hacim(y, y + kat - 1), tur);
       const sure = Date.now() - t0;
       if (n) {
         adet -= n; kalan -= n;
-        ver(tur, n, im.bulan);
+        ver(tur, esyaAdedi, im.bulan);
         olc(n, sure);
       }
       y += kat;

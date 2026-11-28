@@ -20,7 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 # Tablete giden her derlemede artir; yoksa Minecraft "zaten var" der.
-VERSION = [1, 1, 0]
+VERSION = [1, 1, 1]
 # fillBlocks'un blockFilter'li bicimi, isChunkLoaded ve worldLoad 2.x hattinda;
 # Olumcul paketleriyle ayni surum (Minecraft 1.21.120 ister).
 MIN_ENGINE = [1, 21, 120]
