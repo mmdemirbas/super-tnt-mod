@@ -91,6 +91,7 @@ MIN_ENGINE = [1, 21, 0]
 CHANGES = {
     "1.57.0": [
         "Su TNT artık senin havuzunu ve gölünü kurutmuyor, yalnız kendi suyunu alıyor.",
+        "Uzağa gitsen de su ve buz artık geri alınıyor, sonsuza kadar kalmıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -5913,8 +5914,16 @@ function tempBitti(id) {
   izYaz(id, []);
   tempYaz(tempOku().filter((t) => t.i !== id));
 }
-// Dilim dilim geri alma. Hem runTimeout hem de supurge ayni yolu kullanir;
-// is BAKILAN konumu sayar (bkz. transform).
+// Kayit ancak HER hucresi gercekten islenince silinir. Yuklu olmayan parcadaki
+// hucreler izde kalir; supurge cocuk oraya donunce yeniden dener.
+function tempKaldi(id, hucreler) {
+  if (!hucreler.length) return tempBitti(id);
+  tempSupuruluyor.delete(id);
+  izYaz(id, hucreler);
+  tempYaz(tempOku().map((t) => (t.i === id ? { ...t, m: 1 } : t)));
+}
+// Dilim dilim geri alma; is BAKILAN konumu sayar (bkz. transform).
+// bitince(islenemeyenler)
 function geciciTemizle(dim, t, per, bitince) {
   const r = t.r, n = 2 * r + 1;
   let hucreler = [];
@@ -5927,22 +5936,22 @@ function geciciTemizle(dim, t, per, bitince) {
   // Buz isik yaninda eriyip su olur; o su da TNT'nindir.
   const silinir = t.b === "minecraft:ice" ? [t.b, "minecraft:water"] : [t.b];
   let k = 0;
+  const kaldi = [];
   const job = system.runInterval(() => {
     for (let d = 0; k < hucreler.length && d < per; k++, d++) {
       const i = hucreler[k];
       try {
         const b = dim.getBlock({ x: t.x + Math.floor(i / (n * n)) - r,
                                  y: t.y + Math.floor(i / n) % n - r, z: t.z + (i % n) - r });
-        if (b && silinir.includes(b.typeId)) b.setType("minecraft:air");
-      } catch (e) {}
+        if (!b) kaldi.push(i);
+        else if (silinir.includes(b.typeId)) b.setType("minecraft:air");
+      } catch (e) { kaldi.push(i); }
     }
-    if (k >= hucreler.length) { system.clearRun(job); if (bitince) bitince(); }
+    if (k >= hucreler.length) { system.clearRun(job); bitince(kaldi); }
   }, 1);
 }
-// Suresi dolmus kayitlar. Normalde runTimeout onlari zaten temizledi ve
-// kaydi sildi; bu supurge yalnizca yeniden yuklemede kalanlar icin. Cevre
-// yuklu degilse getBlock bos doner, kayit BIRAKILIR ve cocuk oraya donunce
-// supurulur.
+// Suresi dolmus kayitlari geri alan TEK yol: bu seansta konan da, onceki
+// seanstan kalan da buradan gecer. Merkez yuklu degilse simdilik dokunulmaz.
 system.runInterval(() => {
   const now = wclock();
   for (const t of tempOku()) {
@@ -5954,9 +5963,9 @@ system.runInterval(() => {
     try { yuklu = !!dim.getBlock({ x: t.x, y: t.y, z: t.z }); } catch (e) {}
     if (!yuklu) continue;
     tempSupuruluyor.add(t.i);
-    geciciTemizle(dim, t, 700, () => tempBitti(t.i));
+    geciciTemizle(dim, t, 700, (kaldi) => tempKaldi(t.i, kaldi));
   }
-}, 100);
+}, 20);
 
 function detonate(dim, c, short, igniterId) {
   const s = SPEC[short];
@@ -6262,7 +6271,7 @@ function detonate(dim, c, short, igniterId) {
         const konan = [];
         if (s.tempSeconds) {
           const tid = tempEkle(dim.id, cx, cy, cz, r, s.block, s.tempSeconds);
-          iz = { i: tid, d: dim.id, x: cx, y: cy, z: cz, r, b: s.block, m: 1 };
+          iz = { i: tid };
         }
         const job = system.runInterval(() => {
           let d = 0;
@@ -6302,12 +6311,7 @@ function detonate(dim, c, short, igniterId) {
             if (iz && !konan.length) tempBitti(iz.i);
           }
         }, 1);
-        if (s.tempSeconds) {
-          // Bu seansin kaydiyla asagidaki runTimeout ilgilenir.
-          system.runTimeout(() => {
-            geciciTemizle(dim, iz, per, () => tempBitti(iz.i));
-          }, s.tempSeconds * 20);
-        }
+        // Geri almayi yukaridaki supurge yapar (sure dunyada yazili).
         spray(dim, c, s.particle || "minecraft:crop_growth_emitter", 40, 4);
         break;
       }
