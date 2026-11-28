@@ -506,6 +506,23 @@ const ikili = (dim, tur, [x, y, z], [x2, y2, z2], bit) => {
   ok(__sim.say(dim, TAS) === 0 && depoOku(b)[TAS] === 5 && b.elde(TAS) === 0, "kiran oyunda degilse bulanin deposuna yazilir", yaz(depoOku(b)));
 }
 
+// Kimin kirdigi dunyada kalir: oyun kapanip acilinca da bulunanlar onundur.
+{
+  const dim = await dunya();
+  __sim.blok(dim, 0, 60, 0, TAS);
+  doldur(dim, TAS, [1600, 1609], [60, 60], [0, 0]);    // 10, B'nin gidecegi yerde
+  const a = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  const b = __sim.oyuncu(dim, 800.5, 65, 8.5);
+  __sim.kir(a, 0, 60, 0);
+  otur();
+  __sim.kapat();
+  await baslat();
+  b.location = { x: 1608.5, y: 65, z: 8.5 };
+  otur();
+  ok(__sim.say(dim, TAS) === 0 && toplam(a, TAS) === 10 && toplam(b, TAS) === 0,
+    "acilistan sonra kardesin buldugu bloklar yine kiranindir", `${toplam(a, TAS)} / ${toplam(b, TAS)}`);
+}
+
 // ------------------------------------------------- boyut: ayni koordinat, ayri parca
 {
   const dim = await dunya();
