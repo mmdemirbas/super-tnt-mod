@@ -99,6 +99,7 @@ CHANGES = {
         "İnciyle ya da ışınlanma gücüyle artık duvarın içine sıkışmıyorsun.",
         "End kapısı: zemin hazır olana kadar düşmüyorsun, inerken yavaş süzülüyorsun.",
         "Fitili yanarken oyundan çıkılan TNT artık takılı kalmıyor, dönünce patlıyor.",
+        "Sahip Kapısı açıkken oyundan çıksan da artık kaybolmuyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -6764,10 +6765,11 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     const dim = b.dimension, loc = { x: b.location.x, y: b.location.y, z: b.location.z }, type = b.typeId;
     system.run(() => {                     // sahip acinca 4 sn acilir
       try {
+        // Once kayit, sonra acma: arada ne olursa olsun kapi geri gelir.
+        const a = kapiOku().filter((q) => !(q.d === dim.id && q.x === loc.x && q.y === loc.y && q.z === loc.z));
+        a.push({ d: dim.id, x: loc.x, y: loc.y, z: loc.z, b: type, t: wclock() + 80 });
+        kapiYaz(a);
         dim.getBlock(loc)?.setType("minecraft:air");
-        // 4 sn sonra KOSULSUZ geri koy: onceden "sadece hala air ise" kontrolu
-        // vardi; o pencerede bir blok akarsa/konursa kapi kalici kayboluyordu.
-        system.runTimeout(() => { try { dim.getBlock(loc)?.setType(type); } catch (e) {} }, 80);
       } catch (e) {}
     });
   } else if (b.typeId === "stnt:blocker_sandik") {
@@ -6775,6 +6777,35 @@ world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     system.run(() => { try { player.onScreenDisplay.setActionBar("§aSenin kilitli sandığın — güvende"); } catch (e) {} });
   }
 });
+
+// Acik duran sahip kapilari dunyada yazili. Geri koyma bir runTimeout idi:
+// cocuk 4 saniye dolmadan cikinca kapi sonsuza kadar kayboluyordu.
+const KAPI_PROP = "stnt:kapilar";
+function kapiOku() {
+  try { const r = world.getDynamicProperty(KAPI_PROP); return typeof r === "string" ? JSON.parse(r) : []; }
+  catch (e) { return []; }
+}
+function kapiYaz(a) {
+  try { world.setDynamicProperty(KAPI_PROP, JSON.stringify(a)); }
+  catch (e) { console.warn(`[SuperTNT] acik kapi kaydi yazilamadi: ${e}`); }
+}
+system.runInterval(() => {
+  const a = kapiOku();
+  if (!a.length) return;
+  const now = wclock();
+  const kalan = a.filter((q) => {
+    if (now < q.t) return true;
+    try {
+      const b = world.getDimension(q.d).getBlock({ x: q.x, y: q.y, z: q.z });
+      if (!b) return true;                 // parca yuklu degil: sonra dene
+      // KOSULSUZ geri koy: "sadece hala air ise" denince o pencerede akan ya
+      // da konan bir blok kapiyi kalici olarak kaybettiriyordu.
+      b.setType(q.b);
+      return false;
+    } catch (e) { return true; }
+  });
+  if (kalan.length !== a.length) kapiYaz(kalan);
+}, 10);
 
 function promptPassword(player, k, rec, isOwner) {
   try {
