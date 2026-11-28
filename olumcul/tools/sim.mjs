@@ -765,6 +765,71 @@ const guvenliMi = (dim, m) => {
   ok(dim.dusenler.length === 3, "yeniden doguste ayni esyalar bir daha dokulmez", dim.dusenler.length);
 }
 
+// ------------------------------------------------- 6d. yuklenmemis bolge
+const yukleme_kapat = (dim) => {
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let y = 62; y <= 68; y++) dim.yuklenmemis.add(`${x},${y},${z}`);
+};
+function turuncuDunya() {
+  const dim = __sim.yeniDunya();
+  for (let x = -20; x <= 20; x++) for (let z = -8; z <= 8; z++) __sim.blok(dim, x, 63, z, "minecraft:grass_block");
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  return { dim, p };
+}
+{
+  // Yeniden doguste bolge henuz yuklenmemis; altinda olumcul blok var.
+  const { dim, p } = turuncuDunya();
+  __sim.blok(dim, 0, 63, 0, "minecraft:grass_block");
+  __sim.baskaOlum(p);
+  yukleme_kapat(dim);
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 100);
+  p.bakis = { x: 0, y: 40 };
+  __sim.tick(KORUMA);
+  dim.yuklenmemis.clear();                           // parcalar yuklendi
+  __sim.tick(KORUMA + 20);
+  ok(__sim.oku(dim, 0, 63, 0) === "minecraft:orange_concrete", "yuklenmemis bolge yuklenince onarilir", __sim.oku(dim, 0, 63, 0));
+  ok(!p.olu, "onarim gecikince cocuk olmez");
+}
+{
+  // Yalniz bir sutun gec yukleniyor, oyuncu onun ustunde: onarim tamamlanana
+  // kadar koruma surer.
+  const { dim, p } = turuncuDunya();
+  __sim.blok(dim, 3, 63, 0, "minecraft:grass_block");
+  __sim.baskaOlum(p);
+  for (let y = 62; y <= 68; y++) dim.yuklenmemis.add(`3,${y},0`);
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  p.location = { x: 3.5, y: 64, z: 0.5 };
+  __sim.tick(KORUMA + 40);
+  dim.yuklenmemis.clear();
+  __sim.tick(1);
+  ok(!p.olu, "bolge tamamlanmadan koruma bitmez: sutun yuklendigi tick'te olunmez");
+  __sim.tick(KORUMA + 40);
+  ok(!p.olu && __sim.oku(dim, 3, 63, 0) === "minecraft:orange_concrete", "gec yuklenen sutun da onarilir", __sim.oku(dim, 3, 63, 0));
+}
+{
+  // Dunyaya bolgeden uzakta giren oyuncu: onarim bekler ama ona sonsuz koruma
+  // vermez; bolgeye donulup parcalar yuklenince onarim yapilir.
+  const { dim, p } = turuncuDunya();
+  __sim.ayril(p);
+  __sim.blok(dim, 0, 63, 0, "minecraft:grass_block");
+  yukleme_kapat(dim);
+  p.location = { x: 15.5, y: 64, z: 0.5 };
+  __sim.katil(p);
+  __sim.dogur(p, true);
+  kipirdat(p);
+  korumadanSonra();
+  ok(p.olu, "bolgeden uzaktaki oyuncu, onarim beklerken de kurala tabidir");
+  dim.yuklenmemis.clear();
+  __sim.tick(20);
+  ok(__sim.oku(dim, 0, 63, 0) === "minecraft:orange_concrete" || p.olu, "olu oyuncu icin hata yok");
+  __sim.dogur(p);
+  __sim.tick(20);
+  ok(__sim.oku(dim, 0, 63, 0) === "minecraft:orange_concrete", "yeniden doguste bolge onarilir", __sim.oku(dim, 0, 63, 0));
+}
+
 // ------------------------------------------------- 7. dunyanin kenarlari
 {
   const { dim, p } = sahne();
