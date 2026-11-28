@@ -22,6 +22,11 @@ komut çalıştırmana gerek yok. Kablo takılı olsun ya da olmasın aynı komu
 çalışır. `VERSION` artırmayı unutma — Minecraft aynı sürümü güncelleme değil
 kopya sayar.
 
+Kablosuz keşif her gönderimde yapılır, başka bir cihaz kabloyla takılı olsa da.
+Tablet adı verilmezse `~/.config/tablet-adlari`'ndaki her tablet beklenir: biri
+bulunamazsa diğerlerine gönderilir, eksik tabletin adı yazılır ve komut sıfır
+olmayan kodla (75) biter.
+
 Gönderdikten sonrası elle: tablette **Dosyalarım > İndirilenler >
 SuperTNT.mcaddon**'a uzun bas, "Sununla aç" > **Minecraft**. Sonra Dünya
 Ayarları'nda Davranış + Kaynak paketlerinin ikisini de etkinleştir.

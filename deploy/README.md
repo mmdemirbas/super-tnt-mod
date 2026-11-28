@@ -34,4 +34,14 @@ aynı tabletin hem kabloyla hem kablosuz bağlı olması, ve kablosuz transport'
 mDNS-ad biçiminde (iki nokta YOK) gelmesi. O biçim adb'nin önbelleğine bağlı,
 istenince oluşmuyor. Sahte `adb` ile o tablo bir saniyede kuruluyor.
 
+## gonder-test.sh
+
+`./ctl deploy <mod> android`'i baştan sona sınar: deponun geçici bir
+kopyasında, sahte `adb` ve `dns-sd` ile, hiçbir cihaza dokunmadan. Keşfi, eksik
+tablet uyarısını ve çıkış kodunu denetler.
+
+```bash
+deploy/gonder-test.sh
+```
+
 Kablosuz kurulumun tamamı: `docs/tablet-kablosuz-deploy.md`.

@@ -26,6 +26,8 @@
 #
 # NOTLAR
 #   * android: kablo GEREKMEZ. Ayni wifi yeterli; baglantiyi ./ctl kendi kurar.
+#     Tablet adi verilmezse ~/.config/tablet-adlari'ndaki HER tablet beklenir:
+#     biri bulunamazsa digerlerine gonderilir ve cikis 75 olur.
 #     Yeni bir tablette bir kereligine kablo gerekir: ./ctl setup wifi kur
 #   * Tablet yeniden baslarsa adb, cihaz BIR KEZ ACILANA (unlock) kadar
 #     kapali kalir — Android guvenlik davranisi, ayarla kapatilamaz. Cocuk
@@ -188,6 +190,19 @@ tablet_sec() {
   printf '%s\n' "${secilen# }"
 }
 
+# Kod adi tablosunda olup secilen transport'larin hicbirinde olmayan tabletler.
+# "deploy ... android" (hepsi) icin: biri eksikse gonderim tamamlanmis sayilmaz.
+eksik_tabletler() {   # eksik_tabletler "<transport> <transport>..."
+  [ -f "$ADLAR" ] || return 0
+  local t ad seri _gerisi gorulen=" " eksik=""
+  for t in $1; do gorulen="$gorulen$(transport_seri "$t") "; done
+  while read -r ad seri _gerisi || [ -n "$ad" ]; do
+    case "$ad" in ''|'#'*) continue ;; esac
+    case "$gorulen" in *" $seri "*) ;; *) eksik="$eksik $ad" ;; esac
+  done < "$ADLAR"
+  printf '%s\n' "${eksik# }"
+}
+
 # ---- modlar: tablo okuma ve arguman ayirma ---------------------------------
 mod_adlari()  { printf '%s\n' "$MODLAR" | cut -d'|' -f1; }
 mod_mu()      { mod_adlari | grep -qx -- "$1"; }
@@ -316,13 +331,13 @@ gonder_android() {
   need "$ADB"
   secilenleri_derle
   # Kablosuz baglantiyi KENDI kurar; ayri bir komut calistirmak gerekmez.
+  # Kesif HER seferinde yapilir: "bagli cihaz var" demek "tabletler bagli"
+  # demek degil. Ebeveynin telefonu ya da cocuklardan birinin tableti
+  # kabloyla takiliyken oteki tabletler eski pakette kaliyordu.
   # Zaten bagliysa "already connected" doner, zararsiz.
+  header "kablosuz tabletler araniyor"
+  wifi_bagla || true
   devs="$(tablet_sec "$hedef")"
-  if [ -z "$devs" ]; then
-    header "kablosuz tabletler araniyor"
-    wifi_bagla || true
-    devs="$(tablet_sec "$hedef")"
-  fi
   if [ -z "$devs" ]; then
     if [ "$hedef" != "all" ]; then
       hold "'$hedef' bagli degil. Bagli olanlar icin: ./ctl status"
@@ -339,6 +354,10 @@ gonder_android() {
     fi
     for m in $SECILI; do "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$d"; done
   done
+  if [ "$hedef" = "all" ]; then
+    local eksik; eksik="$(eksik_tabletler "$devs")"
+    [ -z "$eksik" ] || hold "gonderilmedi: $eksik — tablet acik ve ayni wifi'da mi? Durum: ./ctl status"
+  fi
 }
 
 # iPhone'a uygulama KURMAZ: paketi iCloud Drive'a birakir, iPhone'da Dosyalar
