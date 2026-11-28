@@ -64,10 +64,12 @@ dakikalar sürebilir. Amaç bu yüzden "hepsi bir anda" değil, şu üçüdür:
    55 ms'nin altındaysa 1 ms büyür (1–20 ms arası). Silinen blokların ardından
    gelen iş de (akan su, düşen kum) böyle hesaba girer.
 3. **Aynı yer iki kez taranmaz.** Her parçanın kalıcı bir "sırası" vardır: ona
-   uygulanmış son silmenin numarası. İş sürerken bu sıra bölüm bölüm bellekte
-   tutulur; yeni bir tür kırılınca ya da oyuncu yürüyünce iş sırası baştan
-   kurulur ama bitmiş bölümler yeniden işlenmez. Bir bölüm önce tek geçişle
-   sayılır; boşsa (çoğu bölüm) başka çağrı yapılmaz.
+   uygulanmış son silmenin numarası. Parça yarım kaldıysa sıra bölüm bölüm
+   saklanır: oyuncu uzaklaşsa ya da dünya kapanıp açılsa da bitmiş bölümler
+   yeniden işlenmez ve oraya geri konan bloklar durur. (Kayıt saniyede birdir;
+   kapanmadan önceki son saniyenin bölümleri yeniden taranabilir. Yarısında
+   kalan bölüm bitmiş sayılmaz.) Bir bölüm önce tek geçişle sayılır; boşsa
+   (çoğu bölüm) başka çağrı yapılmaz.
 
 Hiç blok kırılmamış bir dünyada betik dünyayı taramaz ve hiçbir şey yazmaz.
 
@@ -148,5 +150,5 @@ Her şey dünyanın dynamic property'lerinde durur:
 | Anahtar | Değer |
 |---|---|
 | `t:<tür>` | `<sıra>\|<eşya>` — o türün son silinme sırası ve ele gelen eşyası |
-| `p:<boyut>:<kx>:<kz>` | 16×16 parçalık bir kovadaki 256 parçanın sırası |
+| `p:<boyut>:<kx>:<kz>` | 16×16 parçalık bir kovadaki 256 parçanın sırası; yarım parça `sıra*adet.sıra*adet` (bölümler alttan üste) |
 | `d:<oyuncu kimliği>` | depo: `{eşya: adet}` |

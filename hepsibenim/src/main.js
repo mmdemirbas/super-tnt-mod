@@ -16,7 +16,8 @@
 //      256 blok). Tick basina harcanan sure de olculur: tick'ler 50 ms'yi
 //      asmaya baslarsa (oyun geri kaliyor) butce yarilanir, yetisiyorsa buyur.
 //   3. Ayni yer iki kez taranmaz. Her parcanin kalici bir "sirasi" vardir
-//      (uygulanan son silmenin numarasi); is surerken bolum bolum da tutulur.
+//      (uygulanan son silmenin numarasi); parca yarim kaldiysa bolum bolum
+//      saklanir.
 //
 // Betik API'si @minecraft/server 2.3.0 (fillBlocks'un blockFilter'li ve
 // ListBlockVolume donduren bicimi, isChunkLoaded, worldLoad).
@@ -51,7 +52,8 @@ const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 // ---- durum ----------------------------------------------------------------
 // Kalici olan her sey dunyanin dynamic property'lerinde:
 //   t:<tur>            "<sira>|<esya>"   o turun SON silinme sirasi ve esyasi
-//   p:<boyut>:<kx>:<kz> kovadaki 256 parcanin sirasi (36'lik sayilar, virgullu)
+//   p:<boyut>:<kx>:<kz> kovadaki 256 parcanin sirasi (36'lik sayilar, virgullu);
+//                       bolumleri farkli parca "sira*adet.sira*adet" (alttan uste)
 //   d:<oyuncu>         depo: {esya: adet}
 let hazir = false;                   // worldLoad'dan once dunyaya dokunulamaz
 let sira = 0;                        // son silmenin numarasi; her kirma bir artirir
@@ -69,7 +71,6 @@ let sonUyari = -UYARI_ARASI;
 const turler = new Map();            // tur -> { sira, esya, toplam }
 const bekleyenler = new Map();       // sira -> o siradan sonra silinmis turler (onbellek)
 const kovalar = new Map();           // kova adi -> 256 sira
-const bolumler = new Map();          // parca anahtari -> bolum bolum siralar (is surerken, bellekte)
 const bekletilen = new Map();        // parca anahtari -> yeniden denenecegi tick
 const depolar = new Map();           // oyuncu kimligi -> { esya: adet }
 const kirliKova = new Set();
@@ -109,24 +110,51 @@ function ornek(esya) {
 // ---- parca siralari ---------------------------------------------------------
 // Bir parcanin sirasi, ona uygulanmis son silmenin numarasidir. Hic gorulmemis
 // parca 0'dir: simdiye kadar silinen butun turler orada bekliyor demektir.
-// Anahtar boyutu da tasir: Nether ile ust dunyanin ayni koordinatlari cakismaz.
+// Kayit bir sayidir; parcaya is basladiysa bolum bolum siralarin dizisidir ve
+// yarim kalirsa oyle saklanir: biten bolum yeniden taranmaz, yoksa oraya geri
+// konan bloklar silinirdi. Anahtar boyutu da tasir: Nether ile ust dunyanin
+// ayni koordinatlari cakismaz.
 const kovaAdi = (boyut, px, pz) => `p:${boyut}:${Math.floor(px / KOVA)}:${Math.floor(pz / KOVA)}`;
 const kovadaki = (px, pz) => (px & (KOVA - 1)) * KOVA + (pz & (KOVA - 1));
+const enEski = (kayit) => typeof kayit === "number" ? kayit : Math.min(...kayit);
+
+function coz(metin) {
+  if (!metin.includes("*")) return parseInt(metin, 36);
+  return metin.split(".").flatMap((parca) => {
+    const [s, adet] = parca.split("*");
+    return new Array(Number(adet)).fill(parseInt(s, 36));
+  });
+}
+
+// Bolumleri ayni olan parca tek sayi yazilir; farkli olan, esit komsu
+// bolumler birlestirilerek.
+function kodla(kayit) {
+  if (typeof kayit === "number") return kayit.toString(36);
+  const dilimler = [];
+  for (let i = 0, j = 0; i < kayit.length; i = j) {
+    while (j < kayit.length && kayit[j] === kayit[i]) j++;
+    dilimler.push([kayit[i], j - i]);
+  }
+  return dilimler.length === 1 ? kayit[0].toString(36) : dilimler.map(([s, adet]) => s.toString(36) + "*" + adet).join(".");
+}
 
 function kova(ad) {
   let k = kovalar.get(ad);
   if (!k) {
     const ham = world.getDynamicProperty(ad);
-    k = typeof ham === "string" ? ham.split(",").map((s) => parseInt(s, 36)) : new Array(KOVA * KOVA).fill(0);
+    k = typeof ham === "string" ? ham.split(",").map(coz) : new Array(KOVA * KOVA).fill(0);
     kovalar.set(ad, k);
   }
   return k;
 }
-const parcaSirasi = (boyut, px, pz) => kova(kovaAdi(boyut, px, pz))[kovadaki(px, pz)];
-function parcaSirasiYaz(boyut, px, pz, s) {
-  const ad = kovaAdi(boyut, px, pz);
-  kova(ad)[kovadaki(px, pz)] = s;
-  kirliKova.add(ad);
+
+function kovaYaz(ad) {
+  const k = kovalar.get(ad);
+  let metin = k.map(kodla).join(",");
+  // Dynamic property en cok 32767 karakter. Asilirsa (her parcanin her bolumu
+  // ayri sirada olmali) en eski siraya yuvarlanir: bazi bolumler yeniden taranir.
+  if (metin.length > 32767) metin = k.map((kayit) => enEski(kayit).toString(36)).join(",");
+  world.setDynamicProperty(ad, metin);
 }
 
 // ---- depo -------------------------------------------------------------------
@@ -308,6 +336,7 @@ function* bolumuTemizle(im) {
     }
   }
   im.b[i] = hedef;
+  kirliKova.add(kovaAdi(dim.id, px, pz));
 }
 
 // ---- is sirasi --------------------------------------------------------------
@@ -356,15 +385,9 @@ function yigindanAl() {
   return tepe;
 }
 
-// Butun bolumleri temizlenen parca: sirasi kalici yazilir, bolum kaydi atilir.
-function parcaBitti(im) {
-  parcaSirasiYaz(im.dim.id, im.px, im.pz, Math.min(...im.b));
-  bolumler.delete(im.anahtar);
-}
-
 // Imleci bir sonraki bekleyen bolumune tasir; kalmadiysa parca bitmistir.
 function surdur(im) {
-  if (ilerlet(im)) yiginaKoy(im); else parcaBitti(im);
+  if (ilerlet(im)) yiginaKoy(im);
 }
 
 // Siradaki is: temizlenecek en yakin bolumun imleci.
@@ -393,8 +416,9 @@ function isSirasiniKur() {
     for (let dx = -MENZIL; dx <= MENZIL; dx++) {
       for (let dz = -MENZIL; dz <= MENZIL; dz++) {
         const px = ox + dx, pz = oz + dz;
-        const eski = parcaSirasi(dim.id, px, pz);
-        if (eski >= sira) continue;
+        const ad = kovaAdi(dim.id, px, pz), yeri = kovadaki(px, pz);
+        let b = kova(ad)[yeri];
+        if (enEski(b) >= sira) continue;
         const anahtar = `${dim.id}:${px}:${pz}`;
         const xz2 = (px * 16 + 8 - yer.x) ** 2 + (pz * 16 + 8 - yer.z) ** 2;
         const onceki = bulunan.get(anahtar);
@@ -404,21 +428,18 @@ function isSirasiniKur() {
         }
         if (bekletilen.get(anahtar) > simdi) continue;
         if (!dim.isChunkLoaded({ x: px * 16, y: min, z: pz * 16 })) continue;
-        let b = bolumler.get(anahtar);
-        if (!b) bolumler.set(anahtar, b = new Array(n).fill(eski));
+        // Dizi kayitta durur: bu parcanin butun imlecleri ayni diziye yazar.
+        if (typeof b === "number") kova(ad)[yeri] = b = new Array(n).fill(b);
         bulunan.set(anahtar, { dim, px, pz, anahtar, b, taban: min, xz2, oy: yer.y, i0, bulan: p.id, nesil, k: 0, i: 0, uzak: 0 });
       }
     }
   }
-  // Menzilden cikan parcalarin yarim kalan bolum kaydi atilir; geri gelinince yeniden taranir.
-  for (const anahtar of bolumler.keys()) if (!bulunan.has(anahtar)) bolumler.delete(anahtar);
-  const liste = [];
-  for (const im of bulunan.values()) if (ilerlet(im)) liste.push(im); else parcaBitti(im);
+  const liste = [...bulunan.values()].filter(ilerlet);
   yigin = liste.sort((a, b) => a.uzak - b.uzak);   // sirali dizi gecerli bir min-heap'tir
 }
 
 function kaydet() {
-  for (const ad of kirliKova) world.setDynamicProperty(ad, kovalar.get(ad).map((s) => s.toString(36)).join(","));
+  for (const ad of kirliKova) kovaYaz(ad);
   kirliKova.clear();
   for (const kimlik of kirliDepo) {
     const d = depolar.get(kimlik);
