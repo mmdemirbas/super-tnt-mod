@@ -1440,6 +1440,27 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
   eq(eksik.length, 0, "rehberdeki her kaydin adi ve aciklamasi var", eksik.slice(0, 3).join(","));
 }
 
+// ======================================= 2026-11-29 inceleme turu (1.57.0)
+const OW = "minecraft:overworld";
+const bl = (x, y, z, d = OW) => __sim.dim(d).getBlock({ x, y, z })?.typeId;
+const say = (id) => [...__sim.state.blocks.values()].filter((v) => v === id).length;
+
+// ---- 32. Su TNT yalnizca KENDI koydugu suyu geri alir
+{
+  settle();
+  const p = fresh();
+  mc.world.setDynamicProperty("stnt:temp", "[]");
+  const havuz = [[2, 63, 0], [3, 63, 0], [4, 63, 0], [5, 63, 0], [0, 70, 3]];
+  for (const [x, y, z] of havuz) __sim.setBlock(OW, x, y, z, "minecraft:water");
+  detonateTnt("water_tnt", p, { x: 0, y: 64, z: 0 });
+  __sim.tick(150);
+  ok(say("minecraft:water") > havuz.length, "Su TNT su koyuyor", `${say("minecraft:water")}`);
+  __sim.tick(400);
+  const duran = havuz.filter(([x, y, z]) => bl(x, y, z) === "minecraft:water").length;
+  eq(duran, havuz.length, "Su TNT onceden var olan suyu silmiyor");
+  eq(say("minecraft:water"), havuz.length, "Su TNT kendi suyunu geri aliyor");
+}
+
 report();
 
 function report() {
