@@ -830,6 +830,28 @@ function turuncuDunya() {
   ok(__sim.oku(dim, 0, 63, 0) === "minecraft:orange_concrete", "yeniden doguste bolge onarilir", __sim.oku(dim, 0, 63, 0));
 }
 
+// ------------------------------------------------- 6e. yuva yalniz ust dunyada
+for (const boyut of ["Nether", "End"]) {
+  // Paket, oyuncusu baska boyutta olan bir dunyaya sonradan eklenmis.
+  const ust = __sim.yeniDunya();
+  for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) __sim.blok(ust, x, 63, z, "minecraft:grass_block");
+  const diger = __sim.nether();
+  diger.id = boyut === "End" ? "minecraft:the_end" : "minecraft:nether";
+  const p = __sim.oyuncu(diger, 40.5, 70, 40.5);
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  ok(!p.ozellikler.has("olumcul_yesil:yuva") && diger.yazilan === 0 && ust.yazilan === 0,
+     boyut + "'de gorulen oyuncunun yeri ust dunyanin yuvasi olarak kaydedilmez", `${diger.yazilan + ust.yazilan} blok yazildi`);
+  // Ust dunyada dogunca yuva orada kurulur.
+  __sim.baskaOlum(p);
+  p.dimension = ust;
+  p.location = { x: 0.5, y: 64, z: 0.5 };
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(p.ozellikler.get("olumcul_yesil:yuva")?.x === 0.5 && __sim.oku(ust, 0, 63, 0) === "minecraft:orange_concrete",
+     boyut + " sonrasi ust dunyada dogunca yuva orada kurulur", JSON.stringify(p.ozellikler.get("olumcul_yesil:yuva")));
+}
+
 // ------------------------------------------------- 7. dunyanin kenarlari
 {
   const { dim, p } = sahne();

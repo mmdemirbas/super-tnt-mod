@@ -152,6 +152,12 @@ export const world = {
 let sayac = 0;
 export const __sim = {
   mesajlar,
+  // Ikinci bir boyut: world.getDimension("overworld") ust dunyayi vermeyi surdurur.
+  nether() {
+    const dim = new Dimension();
+    dim.id = "minecraft:nether";
+    return dim;
+  },
   // Her senaryo temiz bir dunya ve yeni bir oyuncu kimligiyle baslar.
   yeniDunya() {
     oyuncular.length = 0;
