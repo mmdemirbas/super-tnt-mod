@@ -5274,9 +5274,10 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 
 // ---------------------------------------------------------------- mob takimi
 // Takim Asasi ile bir mob'a dokun -> mob senin takim etiketini alir. Ayni
-// takimdakiler birbirini OLDURMEZ (asagida afterEvents.entityHurt ile hasar
-// geri iyilestirilir; script'ten mob AI hedefi degistirilemedigi icin dostlugu
-// boyle sagliyoruz). Etiket save/reload'da mob'da kalir.
+// takimdakiler birbirine vurunca hasar geri iyilestirilir (asagida
+// afterEvents.entityHurt; oldurucu vurus geri alinamaz). Script'ten mob AI
+// hedefi degistirilemedigi icin dostlugu boyle sagliyoruz. Etiket
+// save/reload'da mob'da kalir.
 const TEAM_PREFIX = "stnt_team:";
 function teamOf(e) {
   try { return e.getTags().find((t) => t.startsWith(TEAM_PREFIX)); } catch (x) { return undefined; }
@@ -5947,10 +5948,8 @@ function rnd(n) { return (Math.random() - 0.5) * n; }
 // TNT'yi atip 10 saniye dolmadan oyundan cikinca su SONSUZA KADAR kaliyordu;
 // Buz TNT'de pencere 30 saniye. Tablette oyundan cikmak siradan bir sey.
 //
-// Cozum: her yerlestirme icin kucuk bir kayit (merkez + yaricap + blok turu).
-// Bu seansta yaratilan kayitlarla runTimeout zaten ilgileniyor, o yuzden
-// bellekteki kume onlari supurgeden ayirir. Onceki seanstan kalan kayitlar
-// bellekte olmadigi icin, cevre yuklenir yuklenmez suprulur.
+// Cozum: her yerlestirme icin kucuk bir kayit (merkez + yaricap + blok turu);
+// geri almayi yalniz asagidaki supurge yapar, sure dolunca.
 //
 // YALNIZ TNT'NIN KOYDUGU yer geri alinir. Eskiden kure icindeki o turden her
 // blok siliniyordu: havuz, gol, evdeki buz TNT'nin suyu/buzuyla birlikte gidiyordu.
