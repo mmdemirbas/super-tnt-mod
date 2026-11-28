@@ -105,6 +105,7 @@ CHANGES = {
         "Takım Asası artık moba dokununca da çalışıyor.",
         "Odun TNT artık tahta kapını ve basınç plakanı yok etmiyor.",
         "Craft Baltası büyük alanı artık yarıda bırakmıyor.",
+        "Mega Gübre artık evini ve sandığını ezmiyor; yer yoksa büyümüyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -1398,12 +1399,13 @@ ITEMS = [
          trtip=f"Bir fidana sağ tıkla — gövdesi {TREE_H} blok, yapraklarıyla "
                f"{TREE_TOP} blok yüksekliğinde DEV bir ağaç büyür! Tepesi "
                f"{2 * TREE_CROWN + 1} blok geniş. Gözünün önünde, aşağıdan yukarı "
-               f"büyür. Toprağa tıklarsan meşe olur; üstünde {TREE_TOP} blok boş "
-               f"yer yoksa büyümez.",
+               f"büyür. Toprağa tıklarsan meşe olur. Gövdenin yolunda blok varsa "
+               f"büyümez. Yaprak ve bitki dışında bloğunu ezmez.",
          entip=f"Right-click a sapling - grows a GIANT tree: a {TREE_H}-block trunk, "
                f"{TREE_TOP} blocks tall with its leaves, crown {2 * TREE_CROWN + 1} "
                f"blocks wide. It grows bottom-up before your eyes. Click plain ground "
-               f"and you get an oak; it needs {TREE_TOP} blocks of headroom.",
+               f"and you get an oak. It will not grow if a block is in the trunk's "
+               f"way. It only replaces air, leaves and plants.",
          color=(120, 200, 70),
          action=dict(type="mega_tree", height=TREE_H, trunk=TREE_TRUNK,
                      crown=TREE_CROWN, perTick=400)),
@@ -4588,20 +4590,17 @@ function megaTree(player, a) {
   const logZ = resolvePerm(logId, { pillar_axis: "z" });
 
   let total = 0, budget = 0;
-  // onlyAir: yaprak yalniz havanin/yapragin yerine konur — agac tepesi araziyi
-  // ya da govdeyi yemesin. Govde ve dallar ise kayanin disinda her seyi ezer,
-  // yoksa yamacta buyuyen agac delik desik kalir.
-  const put = (x, y, z, perm, id, onlyAir) => {
+  // Govde, dal ve yaprak YALNIZ havaya, yapraga ve bitkiye yazilir: eskiden
+  // govde ve dallar kayanin disinda her seyi, evi ve sandigi da eziyordu.
+  const put = (x, y, z, perm, id) => {
     // budget INCELENEN pozisyonu sayar. Erken return'lerin altinda olsaydi
-    // (ve oyleydi) yamacta buyuyen agacta tepe katmanlari onlyAir'e takilip
+    // (ve oyleydi) yamacta buyuyen agacta tepe katmanlari engele takilip
     // geri doner, budget sifirda kalir ve kalan ~58 katman tek tick'te inerdi.
     budget++;
     try {
       const b = dim.getBlock({ x, y, z });
       if (!b) return;
-      const cur = b.typeId;
-      if (cur === "minecraft:bedrock") return;
-      if (onlyAir && cur !== "minecraft:air" && !cur.endsWith("_leaves")) return;
+      if (!agacaAcik(b.typeId)) return;
       if (perm) b.setPermutation(perm); else b.setType(id);
       total++;
     } catch (e) {}
@@ -4637,6 +4636,26 @@ function megaTree(player, a) {
     if (y < cy0 || y > cy1) return 0;
     return CR * Math.pow(Math.sin(Math.PI * (y - cy0) / (cy1 - cy0)), 0.55);
   };
+
+  // Govdenin cikacagi yer bos olmali, yoksa ipucunun dedigi gibi buyumez.
+  // Zemin katmani (y=0) bakilmaz: hafif yamacta da buyusun.
+  for (let y = 1; y <= H; y++) {
+    const r = trunkR(y), ri = Math.ceil(r);
+    for (let dx = -ri; dx <= ri; dx++) {
+      for (let dz = -ri; dz <= ri; dz++) {
+        if (dx * dx + dz * dz > r * r) continue;
+        let b = null;
+        try { b = dim.getBlock({ x: base.x + dx, y: base.y + y, z: base.z + dz }); } catch (e) {}
+        if (b && !agacaAcik(b.typeId)) {
+          try {
+            player.onScreenDisplay.setActionBar(
+              `§cBurada yer yok — ${y} blok yukarıda bir şey var. Açık bir yere dik.`);
+          } catch (e) {}
+          return;
+        }
+      }
+    }
+  }
 
   // Oyuncu neredeyse her zaman govdenin icinde kalir: taban yaricapi 5, cocuk
   // fidana 1-2 blok mesafeden tikliyor. Ilk tick'te govde onu diri diri
@@ -4694,14 +4713,14 @@ function megaTree(player, a) {
         for (let dx = -ri; dx <= ri; dx++) {
           for (let dz = -ri; dz <= ri; dz++) {
             if (dx * dx + dz * dz > r * r) continue;
-            put(base.x + dx, base.y + y, base.z + dz, logY, logId, false);
+            put(base.x + dx, base.y + y, base.z + dz, logY, logId);
           }
         }
       }
       const bs = branches.get(y);                   // dallar
       if (bs) {
         for (const c of bs) {
-          put(base.x + c[0], base.y + y, base.z + c[1], c[2] === "x" ? logX : logZ, logId, false);
+          put(base.x + c[0], base.y + y, base.z + c[1], c[2] === "x" ? logX : logZ, logId);
         }
       }
       const cr = crownR(y);                         // tepe
@@ -4713,7 +4732,7 @@ function megaTree(player, a) {
             if (dd > cr) continue;
             // Kabuk dolu, ici seyrek: hem dogal gorunur hem ~3 kat az blok.
             if (dd < inner && Math.random() > 0.1) continue;
-            put(base.x + dx, base.y + y, base.z + dz, leafPerm, leafId, true);
+            put(base.x + dx, base.y + y, base.z + dz, leafPerm, leafId);
           }
         }
       }
@@ -6928,6 +6947,8 @@ function isinlanmaYeri(dim, hit) {
   }
   return null;
 }
+// Agacin yazabilecegi hucre: hava, yaprak, bitki.
+function agacaAcik(t) { return t === "minecraft:air" || t.includes("leaves") || bitkiMi(t); }
 function tavanVarMi(pl, hedefY) {
   const l = pl.location, dim = pl.dimension;
   const x = Math.floor(l.x), z = Math.floor(l.z), y0 = Math.floor(l.y);
