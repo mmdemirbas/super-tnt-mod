@@ -104,6 +104,7 @@ CHANGES = {
         "Tükenmez totem ve zırh, sol ele ya da üstüne takınca artık kopyalanmıyor.",
         "Takım Asası artık moba dokununca da çalışıyor.",
         "Odun TNT artık tahta kapını ve basınç plakanı yok etmiyor.",
+        "Craft Baltası büyük alanı artık yarıda bırakmıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -5088,7 +5089,8 @@ function itemAction(player, a) {
           `§eİlk nokta — §b${bn}§e ile doldurulacak. İkinci noktaya tıkla`);
         if (!box) break;
         const fill = box.extra || "minecraft:stone";    // ilk noktadaki blok tipi
-        boxJob(dim, box, 4096, (b) => {
+        // Kabul edilen kutu zaten CRAFT_AXE_MAX ile sinirli: tamami dolar.
+        boxJob(dim, box, CRAFT_AXE_MAX, (b) => {
           if (b.typeId !== "minecraft:air") return false;
           b.setType(fill); return true;
         }, (n) => {
