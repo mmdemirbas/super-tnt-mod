@@ -100,6 +100,7 @@ CHANGES = {
         "End kapısı: zemin hazır olana kadar düşmüyorsun, inerken yavaş süzülüyorsun.",
         "Fitili yanarken oyundan çıkılan TNT artık takılı kalmıyor, dönünce patlıyor.",
         "Sahip Kapısı açıkken oyundan çıksan da artık kaybolmuyor.",
+        "Şifreli Sandık artık boş şifre kabul etmiyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -6821,6 +6822,11 @@ function promptPassword(player, k, rec, isOwner) {
       if (r.canceled || !r.formValues) return;
       const pw = String(r.formValues[0] || "");
       const h = hashStr(pw);
+      if (first && !pw.trim()) {
+        // Bos sifrenin hash'i 0: "belirlendi" deyip kardesi kilitliyordu.
+        try { player.onScreenDisplay.setActionBar("\u00a7cŞifre boş olamaz — sandığa tekrar dokun"); } catch (e) {}
+        return;
+      }
       if (first) {
         rec.hash = h; owners[k] = rec; saveOwners();
         try { player.onScreenDisplay.setActionBar("\u00A7a\u015Eifre belirlendi! Do\u011Fru \u015Fifreyi giren a\u00E7ar."); } catch (e) {}
