@@ -92,6 +92,7 @@ CHANGES = {
     "1.57.0": [
         "Su TNT artık senin havuzunu ve gölünü kurutmuyor, yalnız kendi suyunu alıyor.",
         "Uzağa gitsen de su ve buz artık geri alınıyor, sonsuza kadar kalmıyor.",
+        "Mob Dondurucu TNT artık evini ve sandığını silmiyor, yalnız boşlukları dolduruyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -942,10 +943,10 @@ TNTS = [
          color=((30, 70, 150), (44, 92, 180), (24, 56, 120)), mat="minecraft:pufferfish",
          effect=dict(kind="place", block="minecraft:water", radius=15, onlyAir=True, tempSeconds=30, perTick=700)),
     dict(id="mob_freeze_tnt", tr="Mob Dondurucu TNT", en="Mob Freeze TNT",
-         trtip="14 blok yarıçapını geçici buza çevirir.",
-         entip="Turns a 14 block radius into temporary ice.",
+         trtip="14 blok yarıçapındaki boş yerleri buzla doldurur. 30 sn sonra buz gider. Blokların kalır.",
+         entip="Fills empty space within 14 blocks with ice for 30s. Your blocks stay.",
          color=((160, 210, 235), (186, 226, 246), (150, 200, 232)), mat="minecraft:blue_ice",
-         effect=dict(kind="place", block="minecraft:ice", radius=14, onlyAir=False, tempSeconds=30, perTick=700)),
+         effect=dict(kind="place", block="minecraft:ice", radius=14, onlyAir=True, tempSeconds=30, perTick=700)),
     dict(id="nether_tnt", tr="Nether TNT", en="Nether TNT",
          trtip="Patlayınca büyük netherrack adası yaratır!",
          entip="Creates a big netherrack island!",
