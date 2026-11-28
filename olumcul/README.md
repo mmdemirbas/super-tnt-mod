@@ -37,7 +37,7 @@ gerekir. Dünyada "envanteri koru" açıksa eşyalar oyuncuda kalır.
 
 ## Doğulan yer turuncu
 
-Oyuncu bir dünyada ilk doğduğunda ayağının altına beş blok yarıçaplı turuncu
+Oyuncu bir dünyada (üst dünyada) ilk doğduğunda ayağının altına beş blok yarıçaplı turuncu
 (beton) bir daire döşenir ve dairenin üstündeki ölümcül bloklar kaldırılır
 (Yeşil'de ot ve yaprak, Gri'de taş). Başka engellere dokunulmaz. Dairede kalan
 ya da kalkan ocak, huni, fırlatıcı, sandık gibi blokların içindekiler yok olmaz,
@@ -61,6 +61,10 @@ Doğulan yerin parçaları henüz yüklenmemişse onarım yapılmış sayılmaz;
 saniyede bir, bölgenin her bloğu okunana kadar yeniden denenir. Bu sırada
 bölgede duran oyuncunun koruması sürer; bölgeden uzaktaki oyuncu kurala
 tabidir.
+
+Bölge yalnız üst dünyada kurulur. Paket, oyuncusu Nether ya da End'de olan bir
+dünyaya sonradan eklendiyse o yer kaydedilmez; bölge ve başlangıç eşyaları,
+oyuncu üst dünyada doğduğunda (ölünce ya da dünyaya girince) gelir.
 
 ## Başlangıç eşyaları
 

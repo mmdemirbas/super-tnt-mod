@@ -286,6 +286,9 @@ function zeminiKur(p) {
   // Onarim KAYITLI yere yapilir, oyuncunun o anki yerine degil: ziplarken
   // onarilirsa zemin bir blok yukari dosenir (tablette oldu, 2026-11-20).
   if (yuva) return turuncuZemin(world.getDimension("overworld"), yuva);
+  // Yuva ust dunyada aranir: Nether'de ya da End'de gorulen oyuncunun yeri
+  // kaydedilmez, ust dunyada ilk dogusu beklenir.
+  if (p.dimension.id !== "minecraft:overworld") return true;
   // Ilk dogus: ayaklar yere basar basmaz, DOGULAN yere dosenir. Beklenirse kosan
   // oyuncu ilerlemis olur ve bolge dogulan yerden kayar (tablette oldu,
   // 2026-11-20). Havadayken (dusme, ziplama) olculen yukseklik de zemini havaya

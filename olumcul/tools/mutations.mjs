@@ -89,6 +89,7 @@ const YESIL_MUTASYONLAR = [
   ["basin ustu temizlenmiyor", "const ZEMIN_BOSLUK = 4;", "const ZEMIN_BOSLUK = 2;"],
   ["olumden sonra yuvaya isinlanmiyor", "if (!ev.initialSpawn && yuva) p.teleport", "if (false) p.teleport"],
   ["dunyaya girince de yuvaya isinlaniyor", "if (!ev.initialSpawn && yuva) p.teleport", "if (yuva) p.teleport"],
+  ["baska boyuttaki konum yuva oluyor", "  if (p.dimension.id !== \"minecraft:overworld\") return true;\n", ""],
   ["yuva kaydedilmiyor", "  p.setDynamicProperty(YUVA, { x: yer.x, y: yer.y, z: yer.z });\n", ""],
   ["olumden sonra zemin onarilmiyor", "  if (yuva) return turuncuZemin(world.getDimension(\"overworld\"), yuva);\n", "  if (yuva) return true;\n"],
   ["yuklenmemis bolge tamam sayiliyor", "if (!blok) { tam = false; continue; }", "if (!blok) continue;"],
