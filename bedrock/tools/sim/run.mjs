@@ -1754,6 +1754,19 @@ for (const [ad, typeId, yuva] of [["totem", "minecraft:totem_of_undying", "Offha
      JSON.stringify(inek.tags || []));
 }
 
+// ---- 45. Odun TNT yalniz agaci alir: tahta kapi ve basinc plakasi kalir
+{
+  settle();
+  const p = fresh();
+  const agac = ["minecraft:oak_log", "minecraft:oak_leaves", "minecraft:oak_wood", "minecraft:stripped_birch_log"];
+  const esya = ["minecraft:wooden_door", "minecraft:wooden_pressure_plate"];
+  [...agac, ...esya].forEach((id, i) => __sim.setBlock(OW, 2 + i, 65, 0, id));
+  detonateTnt("wood_tnt", p, { x: 0, y: 64, z: 0 });
+  __sim.tick(300);
+  agac.forEach((id, i) => eq(bl(2 + i, 65, 0), "minecraft:air", `Odun TNT ${id} yok ediyor`));
+  esya.forEach((id, i) => eq(bl(6 + i, 65, 0), id, `Odun TNT ${id} birakiyor`));
+}
+
 report();
 
 function report() {

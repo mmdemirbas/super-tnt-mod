@@ -849,6 +849,11 @@ def check_tooltip_contract(js):
         e = t.get("effect") or {}
         tr, en, tid = t["trtip"], t["entip"], t["id"]
 
+        # (0) Kutuk yikan TNT evin kutuk duvarini da yikar; ipucu bunu soyler.
+        if set(e.get("filter") or []) & {"log", "_log"}:
+            check("duvar" in tr and "walls" in en,
+                  f"{tid}: kutuk yikiyor ama ipucu evlerin kutuk duvarlarini soylemiyor")
+
         # (1) "Söndürür" diyen TNT ates blogunu GERCEKTEN degistirmeli.
         #     onlyAir tek basina ates blogunu atliyordu: soz verilen tek is
         #     yapilmiyordu, cocuk atesin uzerine atip hicbir sey olmuyordu.
