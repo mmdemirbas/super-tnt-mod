@@ -51,7 +51,8 @@ const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 
 // ---- durum ----------------------------------------------------------------
 // Kalici olan her sey dunyanin dynamic property'lerinde:
-//   t:<tur>            "<sira>|<esya>"   o turun SON silinme sirasi ve esyasi
+//   t:<tur>            "<sira>|<esya>|<oyuncu>"  o turun SON silinme sirasi,
+//                       esyasi ve onu son kiran
 //   p:<boyut>:<kx>:<kz> kovadaki 256 parcanin sirasi (36'lik sayilar, virgullu);
 //                       bolumleri farkli parca "sira*adet.sira*adet" (alttan uste)
 //   d:<oyuncu>         depo: {esya: adet}
@@ -68,14 +69,13 @@ let sonTick = 0;                     // onceki tick'in basladigi an (ms)
 let tickArasi = 50;                  // iki tick arasi, yumusatilmis (ms)
 let oyuncular = new Map();           // kimlik -> Player (her tick tazelenir)
 let sonUyari = -UYARI_ARASI;
-const turler = new Map();            // tur -> { sira, esya, toplam }
+const turler = new Map();            // tur -> { sira, esya, kiran, toplam }
 const bekleyenler = new Map();       // sira -> o siradan sonra silinmis turler (onbellek)
 const kovalar = new Map();           // kova adi -> 256 sira
 const bekletilen = new Map();        // parca anahtari -> yeniden denenecegi tick
 const depolar = new Map();           // oyuncu kimligi -> { esya: adet }
 const kirliKova = new Set();
 const kirliDepo = new Set();
-const kiran = new Map();             // tur -> onu son kiran oyuncunun kimligi
 const borc = new Map();              // oyuncu kimligi -> eline bir yigin gelecek esyalar
 const gosterge = new Map();          // oyuncu kimligi -> { tur, ad, esya, n, tick }
 const yapi = new Map();              // tur -> { kapli: envanteri var (sandik), ikili: iki hucreli (kapi) }
@@ -214,7 +214,7 @@ function borclariOde() {
 function ver(tur, n, bulan) {
   const t = turler.get(tur);
   t.toplam += n;
-  const sahip = kiran.get(tur);
+  const sahip = t.kiran;
   const kime = oyuncular.has(sahip) ? sahip : bulan;
   const g = gosterge.get(kime);
   if (g?.tur === tur) { g.n += n; g.tick = system.currentTick; }
@@ -542,8 +542,8 @@ function depoyuAc(p, not) {
 world.afterEvents.worldLoad.subscribe(() => {
   for (const ad of world.getDynamicPropertyIds()) {
     if (!ad.startsWith("t:")) continue;
-    const [s, esya] = String(world.getDynamicProperty(ad)).split("|");
-    turler.set(ad.slice(2), { sira: Number(s), esya: esya || null, toplam: 0 });
+    const [s, esya, kiran] = String(world.getDynamicProperty(ad)).split("|");
+    turler.set(ad.slice(2), { sira: Number(s), esya: esya || null, kiran: kiran || null, toplam: 0 });
     sira = Math.max(sira, Number(s));
   }
   hazir = true;
@@ -561,8 +561,8 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
       turler.set(tur, t);
     }
     t.sira = ++sira;
-    world.setDynamicProperty("t:" + tur, t.sira + "|" + (t.esya ?? ""));
-    kiran.set(tur, p.id);
+    t.kiran = p.id;
+    world.setDynamicProperty("t:" + tur, t.sira + "|" + (t.esya ?? "") + "|" + t.kiran);
     const o = t.esya ? ornek(t.esya) : null;
     if (o) {
       if (!borc.has(p.id)) borc.set(p.id, new Set());

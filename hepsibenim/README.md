@@ -36,7 +36,8 @@ yalnız davranış paketidir (yeni blok ya da doku eklemez).
   gelir; herhangi bir kitabı kullanmak (ekrana dokunmak) depoyu açar. Listede
   en çok olan en üsttedir; bir türe dokunmak bir yığın verir.
 - **Kıran alır.** Başka bir oyuncunun yanında bulunan bloklar da kıranın
-  deposuna yazılır. Kıran oyunda değilse, o parçayı bulan oyuncuya yazılır.
+  deposuna yazılır; kimin kırdığı dünyayla birlikte kaydedilir. Kıran oyunda
+  değilse, o parçayı bulan oyuncuya yazılır.
 - **İki hücreli blok tek eşyadır.** Kapı, yatak ve uzun bitkiler (uzun ot,
   büyük eğrelti, ayçiçeği, uzun deniz otu) iki hücre kaplar ama depoya bir tane
   yazılır; yoksa koy-kır turu depoyu her seferinde ikiye katlardı. Ayrım blok
@@ -149,6 +150,6 @@ Her şey dünyanın dynamic property'lerinde durur:
 
 | Anahtar | Değer |
 |---|---|
-| `t:<tür>` | `<sıra>\|<eşya>` — o türün son silinme sırası ve ele gelen eşyası |
+| `t:<tür>` | `<sıra>\|<eşya>\|<oyuncu>` — o türün son silinme sırası, ele gelen eşyası ve onu son kıran |
 | `p:<boyut>:<kx>:<kz>` | 16×16 parçalık bir kovadaki 256 parçanın sırası; yarım parça `sıra*adet.sıra*adet` (bölümler alttan üste) |
 | `d:<oyuncu kimliği>` | depo: `{eşya: adet}` |

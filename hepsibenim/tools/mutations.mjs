@@ -28,7 +28,8 @@ const MUTASYONLAR = [
   ["kova adinda boyut yok", "`p:${boyut}:${Math.floor(px / KOVA)}", "`p:${Math.floor(px / KOVA)}"],
   // kalicilik
   ["parca siralari kalici degil", "  for (const ad of kirliKova) kovaYaz(ad);\n", ""],
-  ["silinen turler kalici degil", "    world.setDynamicProperty(\"t:\" + tur, t.sira + \"|\" + (t.esya ?? \"\"));\n", ""],
+  ["silinen turler kalici degil", "    world.setDynamicProperty(\"t:\" + tur, t.sira + \"|\" + (t.esya ?? \"\") + \"|\" + t.kiran);\n", ""],
+  ["kimin kirdigi kalici degil", " + \"|\" + t.kiran);", ");"],
   ["depo kalici degil", "    world.setDynamicProperty(\"d:\" + kimlik, JSON.stringify(d));\n", ""],
   ["dunya yuklenmeden calisiyor", "  if (!hazir) return;\n", ""],
   // hiz
