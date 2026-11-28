@@ -1577,6 +1577,21 @@ const portalKir = (p, x, z, c) => {
   mc.world.setDynamicProperty("stnt:portals", "[]");
 }
 
+// ---- 37. buyume yeri: boy kadar hucre bakilir, ne eksik ne fazla
+const boyut = (size, tavanlar, esya) => {
+  settle();
+  const p = fresh();
+  p.props.set("st:size", size);
+  for (const y of tavanlar) __sim.setBlock(OW, 0, y, 0, "minecraft:oak_planks");
+  kullan(p, esya);
+  __sim.tick(3);
+  return p.getProperty("st:size");
+};
+eq(boyut(1, [66], "normal_boyut_topu"), 2, "2 blokluk odada normale donulebiliyor");
+eq(boyut(0, [65], "normal_boyut_topu"), 0, "1 blokluk boslukta (ince tavan) normale donulemiyor");
+eq(boyut(2, [67], "buyutme_topu"), 3, "3 blokluk odada bir kademe buyunebiliyor");
+eq(boyut(2, [66], "buyutme_topu"), 2, "2 blokluk odada 3 blok boya buyunemiyor");
+
 report();
 
 function report() {
