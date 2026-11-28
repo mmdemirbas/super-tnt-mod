@@ -13,6 +13,8 @@ yalnız davranış paketidir (yeni blok ya da doku eklemez).
 
 - **Tür, bloğun kimliğidir** (`minecraft:stone`, `minecraft:poppy`). Granit
   taştan, meşe kalası huş kalasından, gelincik karahindibadan ayrı türdür.
+  Tek ayrık durum kızıl taş cevheri: kazılınca yandığı için yanan ve sönük
+  hali aynı türdür (taş ve derin taş içindekiler yine ayrı türler).
 - **Yüklü parçalar hemen, gerisi yanına varınca.** Betik yalnız yüklü
   parçalara (chunk) dokunabilir. Kırıldığı an oyuncuların çevresindeki bütün
   yüklü parçalar temizlenir; o an yüklü olmayan yerler, bir oyuncu oraya

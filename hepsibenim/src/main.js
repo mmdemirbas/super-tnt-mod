@@ -49,6 +49,17 @@ const EL = 5;                        // ele verme araligi (tick)
 const GOSTER = 60;                   // sayac son degisimden sonra bu kadar tick gorunur
 const UYARI_ARASI = 200;             // gunluge en cok 10 saniyede bir hata
 
+// Kazilan kizil tas cevheri yanar: kirilan blok lit_redstone_ore olabilir.
+// Yanan ve sonuk hali tek turdur; tas ile derin tas icindeki cevher, oteki
+// cevherlerde oldugu gibi, ayri turdur.
+const YANAN = {
+  "minecraft:lit_redstone_ore": "minecraft:redstone_ore",
+  "minecraft:lit_deepslate_redstone_ore": "minecraft:deepslate_redstone_ore",
+};
+const asilTur = (kimlik) => YANAN[kimlik] ?? kimlik;
+// Bir turun dunyadaki butun blok kimlikleri.
+const kimlikler = (tur) => [tur, ...Object.keys(YANAN).filter((y) => YANAN[y] === tur)];
+
 // ---- durum ----------------------------------------------------------------
 // Kalici olan her sey dunyanin dynamic property'lerinde:
 //   t:<tur>            "<sira>|<esya>|<oyuncu>"  o turun SON silinme sirasi,
@@ -251,7 +262,7 @@ function icindekileriDok(dim, blok, yer) {
 // koy-kir turu depoyu her seferinde ikiye katlardi. Bir turun ne oldugu ilk
 // rastlanan blogundan ogrenilir.
 function sil(dim, hacim, tur) {
-  const suz = { includeTypes: [tur] };
+  const suz = { includeTypes: kimlikler(tur) };
   const doldur = () => dim.fillBlocks(hacim, HAVA, { blockFilter: suz }).getCapacity();
   let y = yapi.get(tur);
   if (y && !y.kapli && !y.ikili) { const n = doldur(); return [n, n]; }
@@ -308,14 +319,14 @@ function* bolumuTemizle(im) {
   const y0 = im.taban + i * BOLUM, y1 = Math.min(y0 + BOLUM, dim.heightRange.max) - 1;
   const hacim = (alt, ust) => new BlockVolume({ x: px * 16, y: alt, z: pz * 16 }, { x: px * 16 + 15, y: ust, z: pz * 16 + 15 });
   // Once tek gecisle topunu say: bos bolumde (cogu bolum) baska cagri yapilmaz.
-  let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler }).getCapacity();
+  let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler.flatMap(kimlikler) }).getCapacity();
   olcum.tarama++;
   yield;
   for (const tur of tipler) {
     if (kalan <= 0) break;
     let adet = kalan;
     if (tipler.length > 1) {         // bu turden kac tane var: olmayan tur icin dilim dilim gezilmez
-      adet = dim.getBlocks(hacim(y0, y1), { includeTypes: [tur] }).getCapacity();
+      adet = dim.getBlocks(hacim(y0, y1), { includeTypes: kimlikler(tur) }).getCapacity();
       olcum.tarama++;
       yield;
     }
@@ -543,8 +554,10 @@ world.afterEvents.worldLoad.subscribe(() => {
   for (const ad of world.getDynamicPropertyIds()) {
     if (!ad.startsWith("t:")) continue;
     const [s, esya, kiran] = String(world.getDynamicProperty(ad)).split("|");
-    turler.set(ad.slice(2), { sira: Number(s), esya: esya || null, kiran: kiran || null, toplam: 0 });
+    const kimlik = ad.slice(2), tur = asilTur(kimlik);
     sira = Math.max(sira, Number(s));
+    if (turler.get(tur)?.sira > Number(s)) continue;   // onceki surumun ayri yanan kaydi
+    turler.set(tur, { sira: Number(s), esya: kimlik === tur ? esya || null : tur, kiran: kiran || null, toplam: 0 });
   }
   hazir = true;
   yenile = true;
@@ -552,12 +565,14 @@ world.afterEvents.worldLoad.subscribe(() => {
 
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
   try {
-    const tur = ev.brokenBlockPermutation.type.id;
-    if (tur === HAVA) return;
+    const kimlik = ev.brokenBlockPermutation.type.id;
+    if (kimlik === HAVA) return;
+    const tur = asilTur(kimlik);
     const p = ev.player;
     let t = turler.get(tur);
     if (!t) {
-      t = { sira: 0, esya: ev.brokenBlockPermutation.getItemStack(1)?.typeId ?? null, toplam: 0 };
+      const esya = YANAN[kimlik] ? tur : ev.brokenBlockPermutation.getItemStack(1)?.typeId ?? null;
+      t = { sira: 0, esya, toplam: 0 };
       turler.set(tur, t);
     }
     t.sira = ++sira;

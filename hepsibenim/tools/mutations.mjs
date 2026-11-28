@@ -22,8 +22,8 @@ const MUTASYONLAR = [
   ["yarim parca en eski siraya yuvarlaniyor", "if (typeof kayit === \"number\") return kayit.toString(36);", "return enEski(kayit).toString(36);"],
   ["yarim parca kaydi okunurken bozuluyor", "if (!metin.includes(\"*\")) return parseInt(metin, 36);", "return parseInt(metin, 36);"],
   ["is surerken gelen silme o bolumde kaciyor", "im.b[i] = hedef;", "im.b[i] = sira;"],
-  ["yarida kalan parca temiz sayiliyor", "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler }).getCapacity();",
-    "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler }, true).getCapacity();"],
+  ["yarida kalan parca temiz sayiliyor", "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler.flatMap(kimlikler) }).getCapacity();",
+    "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler.flatMap(kimlikler) }, true).getCapacity();"],
   ["erisilemeyen parca bekletilmiyor", "        bekletilen.set(imlec.anahtar, simdi + BEKLETME);\n", ""],
   ["kova adinda boyut yok", "`p:${boyut}:${Math.floor(px / KOVA)}", "`p:${Math.floor(px / KOVA)}"],
   // kalicilik
@@ -43,7 +43,7 @@ const MUTASYONLAR = [
   ["cagri buyumuyor", "else if (sure * 2 < CAGRI_MS && n * 2 >= blokHedef) blokHedef = Math.min(BLOK_EN_COK, blokHedef * 2);", ""],
   ["en kucuk cagridan baslanmiyor", "let blokHedef = BLOK_EN_AZ;", "let blokHedef = BLOK_EN_COK;"],
   ["birkac blok silen hizli cagri da buyutuyor", "sure * 2 < CAGRI_MS && n * 2 >= blokHedef", "sure * 2 < CAGRI_MS"],
-  ["bos bolumde tur basina gecis yapiliyor", "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler }).getCapacity();", "let kalan = Infinity;"],
+  ["bos bolumde tur basina gecis yapiliyor", "let kalan = dim.getBlocks(hacim(y0, y1), { includeTypes: tipler.flatMap(kimlikler) }).getCapacity();", "let kalan = Infinity;"],
   ["bolumde olmayan tur icin kat kat geziliyor", "if (tipler.length > 1) {         // bu turden kac tane var", "if (false) {         // bu turden kac tane var"],
   ["sayim tamamlaninca durulmuyor", "    if (kalan <= 0) break;\n", ""],
   ["en cok rastlanan tur once degil", "\n      .sort((a, b) => b[1].toplam - a[1].toplam)", ""],
@@ -71,6 +71,12 @@ const MUTASYONLAR = [
   ["yatagin basi sayiliyor", "  || blok.permutation.getState(\"head_piece_bit\") === true\n", ""],
   ["uzun deniz otu iki sayiliyor", "  || blok.permutation.getState(\"sea_grass_type\") === \"double_top\";", ";"],
   ["iki hucreli blok dunyada kaliyor", "  if (!y.kapli) doldur();\n", ""],
+  // yanan ve sonuk kizil tas cevheri
+  ["yanan cevher ayri tur", "const asilTur = (kimlik) => YANAN[kimlik] ?? kimlik;", "const asilTur = (kimlik) => kimlik;"],
+  ["silme yanan cevheri atliyor", "const suz = { includeTypes: kimlikler(tur) };", "const suz = { includeTypes: [tur] };"],
+  ["bolum sayimi yanan cevheri atliyor", "{ includeTypes: tipler.flatMap(kimlikler) }).getCapacity();", "{ includeTypes: tipler }).getCapacity();"],
+  ["yanan cevher kendi esyasiyla geliyor", "const esya = YANAN[kimlik] ? tur : ", "const esya = "],
+  ["eski yanan cevher kaydi cevrilmiyor", "const kimlik = ad.slice(2), tur = asilTur(kimlik);", "const kimlik = ad.slice(2), tur = kimlik;"],
   // depo defteri
   ["defter verilmiyor", "    ic.addItem(defter);\n", ""],
   ["her dogusta defter veriliyor", "    for (let i = 0; i < ic.size; i++) if (ic.getItem(i)?.typeId === DEFTER) return;\n", ""],

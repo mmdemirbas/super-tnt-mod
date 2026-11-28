@@ -531,6 +531,7 @@ for (const [sonuk, yanan] of [["minecraft:redstone_ore", "minecraft:lit_redstone
     const dim = await dunya();
     doldur(dim, sonuk, [0, 9], [60, 60], [0, 0]);      // 10
     doldur(dim, yanan, [0, 4], [61, 61], [0, 0]);      // 5
+    __sim.blok(dim, 1, -20, 0, yanan);                 // 1: bolumunde yalniz yanan cevher
     __sim.blok(dim, 0, 70, 0, kirilan);
     const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
     __sim.kir(p, 0, 70, 0);
@@ -538,7 +539,7 @@ for (const [sonuk, yanan] of [["minecraft:redstone_ore", "minecraft:lit_redstone
     const ad = kirilan.replace("minecraft:", "");
     ok(__sim.say(dim, sonuk) + __sim.say(dim, yanan) === 0, ad + " kirilinca yanan da sonuk de yok olur",
       `sonuk ${__sim.say(dim, sonuk)}, yanan ${__sim.say(dim, yanan)}`);
-    ok(toplam(p, sonuk) === 15 && toplam(p, yanan) === 0, ad + ": hepsi sonuk cevher olarak gelir", `${toplam(p, sonuk)} / ${toplam(p, yanan)}`);
+    ok(toplam(p, sonuk) === 16 && toplam(p, yanan) === 0, ad + ": hepsi sonuk cevher olarak gelir", `${toplam(p, sonuk)} / ${toplam(p, yanan)}`);
     ok(!uyarilar.length, "gunlukte uyari yok (kizil tas)", uyarilar[0]);
   }
 }
