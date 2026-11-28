@@ -1649,6 +1649,35 @@ for (const [ad, yap] of [
   __sim.state.ground = 63;
 }
 
+// ---- 40. fitil yanarken cikilan / bosalan TNT sonsuza kalmaz, iki kez patlamaz
+const patlama = () => __sim.state.log.sounds.filter((s) => s === "random.explode").length;
+const fitilli = () => __sim.state.entities.filter((e) => e.typeId.endsWith("_primed")).length;
+{
+  // Onceki seanstan kalan: betigin listesinde olmayan fitilli TNT.
+  settle();
+  fresh();
+  __sim.dim().spawnEntity("stnt:diamond_tnt_primed", { x: 30.5, y: 64.5, z: 30.5 });
+  __sim.tick(200);
+  eq(fitilli(), 0, "sahipsiz fitilli TNT ortada kalmiyor");
+  eq(patlama(), 1, "sahipsiz fitilli TNT bir kez patliyor");
+}
+{
+  // Fitil yanarken parca bosaldi: yuklu degilken patlamaz, donunce BIR kez.
+  settle();
+  const p = fresh();
+  detonateTnt("diamond_tnt", p, { x: 0, y: 64, z: 0 });
+  __sim.tick(10);
+  const e = __sim.state.entities.find((q) => q.typeId === "stnt:diamond_tnt_primed");
+  __sim.gecersizKil(e);
+  __sim.state.unloaded = () => true;
+  __sim.tick(300);
+  __sim.state.unloaded = null;
+  __sim.geriGetir(e);
+  __sim.tick(300);
+  eq(fitilli(), 0, "bosalan parcadaki fitilli TNT geri donunce kaliyor degil");
+  eq(patlama(), 1, "bosalan parcadaki TNT toplam bir kez patliyor");
+}
+
 report();
 
 function report() {
