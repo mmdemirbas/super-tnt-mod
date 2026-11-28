@@ -93,6 +93,7 @@ CHANGES = {
         "Su TNT artık senin havuzunu ve gölünü kurutmuyor, yalnız kendi suyunu alıyor.",
         "Uzağa gitsen de su ve buz artık geri alınıyor, sonsuza kadar kalmıyor.",
         "Mob Dondurucu TNT artık evini ve sandığını silmiyor, yalnız boşlukları dolduruyor.",
+        "Portal Silahı artık sandığın ya da bloğun yerine portal koymuyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -4913,9 +4914,18 @@ function itemAction(player, a) {
         const PORTAL_N = __PORTAL_N__;   // build.py PORTAL_COLORS ile senkron
         const PC = __PORTAL_NAMES__;
         const gc = portalGunCount.get(player.id) || 0;
-        portalGunCount.set(player.id, gc + 1);
         const c = Math.floor(gc / 2) % PORTAL_N;   // 1.-2. tik renk0, 3.-4. renk1 ...
-        try { dim.getBlock(above)?.setType("stnt:portal_" + c); } catch (e) {}
+        // Yalniz HAVAYA konur: eskiden ustteki sandik icindekilerle siliniyordu.
+        let kondu = false;
+        try {
+          const b = dim.getBlock(above);
+          if (b && b.typeId === "minecraft:air") { b.setType("stnt:portal_" + c); kondu = true; }
+        } catch (e) {}
+        if (!kondu) {
+          try { player.onScreenDisplay.setActionBar("§cPortal sığmadı — üstünde boş yer olan bir yüzeye bak"); } catch (e) {}
+          break;
+        }
+        portalGunCount.set(player.id, gc + 1);     // renk sirasi yalniz konunca ilerler
         addPortal(player.dimension.id, above.x, above.y, above.z, c);
         const total = getPortals().filter((q) => q.c === c).length;
         try { player.onScreenDisplay.setActionBar(total >= 2
