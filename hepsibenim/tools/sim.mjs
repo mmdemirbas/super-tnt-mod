@@ -523,6 +523,38 @@ const ikili = (dim, tur, [x, y, z], [x2, y2, z2], bit) => {
     "acilistan sonra kardesin buldugu bloklar yine kiranindir", `${toplam(a, TAS)} / ${toplam(b, TAS)}`);
 }
 
+// ------------------------------------------------- kizil tas cevheri: yanan ve sonuk tek tur
+// Kazilan cevher yanar; kirilan blok lit_redstone_ore olabilir.
+for (const [sonuk, yanan] of [["minecraft:redstone_ore", "minecraft:lit_redstone_ore"],
+  ["minecraft:deepslate_redstone_ore", "minecraft:lit_deepslate_redstone_ore"]]) {
+  for (const kirilan of [yanan, sonuk]) {
+    const dim = await dunya();
+    doldur(dim, sonuk, [0, 9], [60, 60], [0, 0]);      // 10
+    doldur(dim, yanan, [0, 4], [61, 61], [0, 0]);      // 5
+    __sim.blok(dim, 0, 70, 0, kirilan);
+    const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+    __sim.kir(p, 0, 70, 0);
+    otur();
+    const ad = kirilan.replace("minecraft:", "");
+    ok(__sim.say(dim, sonuk) + __sim.say(dim, yanan) === 0, ad + " kirilinca yanan da sonuk de yok olur",
+      `sonuk ${__sim.say(dim, sonuk)}, yanan ${__sim.say(dim, yanan)}`);
+    ok(toplam(p, sonuk) === 15 && toplam(p, yanan) === 0, ad + ": hepsi sonuk cevher olarak gelir", `${toplam(p, sonuk)} / ${toplam(p, yanan)}`);
+    ok(!uyarilar.length, "gunlukte uyari yok (kizil tas)", uyarilar[0]);
+  }
+}
+// Onceki surumun yanan cevher kaydi (t:lit_redstone_ore) da ayni tur sayilir.
+{
+  const dim = await dunya();
+  __sim.ozellikler.set("t:minecraft:lit_redstone_ore", "1|minecraft:lit_redstone_ore");
+  doldur(dim, "minecraft:redstone_ore", [0, 4], [60, 60], [0, 0]);
+  __sim.kapat();
+  await baslat();
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  otur();
+  ok(__sim.say(dim, "minecraft:redstone_ore") === 0 && toplam(p, "minecraft:redstone_ore") === 5,
+    "eski yanan cevher kaydi sonuk cevheri de siler", "kalan " + __sim.say(dim, "minecraft:redstone_ore"));
+}
+
 // ------------------------------------------------- boyut: ayni koordinat, ayri parca
 {
   const dim = await dunya();
