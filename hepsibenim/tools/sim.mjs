@@ -314,6 +314,54 @@ function tasTabani(dim) {
     "icindekiler sandigin oldugu yere dokulur", dusen);
 }
 
+// ------------------------------------------------- iki hucreli bloklar: nesne basina bir esya
+const KAPI = "minecraft:wooden_door", YATAK = "minecraft:bed", UZUN_OT = "minecraft:tall_grass", DENIZ_OTU = "minecraft:seagrass";
+// alt ve ust (ya da ayak ve bas) hucrelerini koyar
+const ikili = (dim, tur, [x, y, z], [x2, y2, z2], bit) => {
+  __sim.blok(dim, x, y, z, tur, { [bit]: false });
+  __sim.blok(dim, x2, y2, z2, tur, { [bit]: true });
+};
+{
+  const dim = await dunya();
+  const kapiKoy = () => { for (let i = 0; i < 64; i++) ikili(dim, KAPI, [i % 16, 66, Math.floor(i / 16)], [i % 16, 67, Math.floor(i / 16)], "upper_block_bit"); };
+  // Oyuncu bir kapiyi kirar: oyun oteki yarisini da kendi kaldirir.
+  const kapiKir = (p) => { __sim.blok(dim, 0, 67, 0, "minecraft:air"); __sim.kir(p, 0, 66, 0); };
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  kapiKoy();
+  kapiKir(p);
+  otur();
+  ok(__sim.say(dim, KAPI) === 0 && toplam(p, KAPI) === 63, "iki hucreli kapi bir esya sayilir", toplam(p, KAPI));
+  kapiKoy();                                           // 64 kapiyi yine koyup birini kirar
+  kapiKir(p);
+  otur();
+  ok(toplam(p, KAPI) === 126, "koy-kir turunda depo ikiye katlanmaz", toplam(p, KAPI));
+}
+{
+  // Yatak iki parcaya, uzun ot iki bolume yayilsa da birdir.
+  const dim = await dunya();
+  const p = __sim.oyuncu(dim, 8.5, 65, 8.5);
+  ikili(dim, YATAK, [15, 66, 2], [16, 66, 2], "head_piece_bit");      // parca siniri
+  ikili(dim, YATAK, [3, 66, 4], [4, 66, 4], "head_piece_bit");
+  __sim.blok(dim, 0, 70, 0, YATAK, { head_piece_bit: false });         // kirilacak
+  ikili(dim, UZUN_OT, [2, 63, 0], [2, 64, 0], "upper_block_bit");      // bolum siniri (y 64)
+  ikili(dim, UZUN_OT, [5, 66, 0], [5, 67, 0], "upper_block_bit");
+  __sim.blok(dim, 0, 72, 0, UZUN_OT, { upper_block_bit: false });
+  for (const x of [1, 2]) {                            // iki uzun, bir kisa deniz otu
+    __sim.blok(dim, x, 50, 9, DENIZ_OTU, { sea_grass_type: "double_bot" });
+    __sim.blok(dim, x, 51, 9, DENIZ_OTU, { sea_grass_type: "double_top" });
+  }
+  __sim.blok(dim, 3, 50, 9, DENIZ_OTU, { sea_grass_type: "default" });
+  __sim.blok(dim, 0, 74, 0, DENIZ_OTU, { sea_grass_type: "default" });
+  __sim.kir(p, 0, 70, 0); otur();
+  __sim.kir(p, 0, 72, 0); otur();
+  __sim.kir(p, 0, 74, 0); otur();
+  ok(__sim.say(dim, YATAK) + __sim.say(dim, UZUN_OT) + __sim.say(dim, DENIZ_OTU) === 0, "iki hucreli bloklarin iki yarisi da yok olur");
+  ok(toplam(p, YATAK) === 2, "yatak bir esya sayilir", toplam(p, YATAK));
+  ok(toplam(p, UZUN_OT) === 2, "uzun ot bir esya sayilir", toplam(p, UZUN_OT));
+  ok(toplam(p, DENIZ_OTU) === 3, "uzun deniz otu bir, kisasi bir esya sayilir", toplam(p, DENIZ_OTU));
+  ok(!uyarilar.length, "gunlukte uyari yok (iki hucreli)", uyarilar[0]);
+}
+
 // ------------------------------------------------- esyasi olmayan blok; esyasi baska adli blok
 {
   const dim = await dunya();

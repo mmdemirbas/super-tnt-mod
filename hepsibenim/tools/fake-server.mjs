@@ -52,6 +52,7 @@ const parcaAdi = (px, pz) => `${px},${pz}`;
 class Dimension {
   parcalar = new Map();            // "px,pz" -> Map("x,y,z" -> tur)
   icerik = new Map();              // "x,y,z" -> [ItemStack] (sandigin ici)
+  durumlar = new Map();            // "x,y,z" -> blok durumlari ({ upper_block_bit: true })
   bosaltilan = new Set();          // zorla yuklenmemis sayilan parcalar
   yukYaricap = 2;                  // oyuncunun cevresinde yuklu parca yaricapi
   dolgular = [];                   // her fillBlocks: { yukseklik, n, tick, px, pz }
@@ -116,6 +117,7 @@ class Dimension {
       if (blok === "minecraft:air") parca.delete(ad); else parca.set(ad, blok);
       this.yitenEsya += this.icerik.get(ad)?.length ?? 0;
       this.icerik.delete(ad);
+      this.durumlar.delete(ad);
     }
     this.dolgular.push({ yukseklik, n: sonuc.length, tick: system.currentTick, px, pz });
     __sim.saat += sonuc.length * __sim.maliyet.blok;
@@ -129,6 +131,7 @@ class Dimension {
     const dim = this, ad = anahtar(x, y, z);
     return {
       typeId: this.parcalar.get(parcaAdi(px, pz))?.get(ad) ?? "minecraft:air", location: { x, y, z },
+      permutation: { getState: (durum) => dim.durumlar.get(ad)?.[durum] },
       getComponent(bilesen) {
         if (bilesen !== "minecraft:inventory") return undefined;
         const ic = dim.icerik.get(ad);
@@ -140,7 +143,7 @@ class Dimension {
         dim.cagri.setType++;
         dim.yitenEsya += dim.icerik.get(ad)?.length ?? 0;
         dim.icerik.delete(ad);
-        __sim.blok(dim, x, y, z, yeni);
+        __sim.blok(dim, x, y, z, yeni);   // durumlar da silinir
       },
     };
   }
@@ -298,8 +301,9 @@ export const __sim = {
   },
   ayril(p) { oyuncular.splice(oyuncular.indexOf(p), 1); },
   katil(p) { if (!oyuncular.includes(p)) oyuncular.push(p); },
-  blok(dim, x, y, z, tur) {
+  blok(dim, x, y, z, tur, durum) {
     const ad = parcaAdi(Math.floor(x / 16), Math.floor(z / 16));
+    if (durum) dim.durumlar.set(anahtar(x, y, z), durum); else dim.durumlar.delete(anahtar(x, y, z));
     if (!dim.parcalar.has(ad)) dim.parcalar.set(ad, new Map());
     if (tur === "minecraft:air") dim.parcalar.get(ad).delete(anahtar(x, y, z));
     else dim.parcalar.get(ad).set(anahtar(x, y, z), tur);
