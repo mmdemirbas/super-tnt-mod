@@ -101,6 +101,7 @@ CHANGES = {
         "Fitili yanarken oyundan çıkılan TNT artık takılı kalmıyor, dönünce patlıyor.",
         "Sahip Kapısı açıkken oyundan çıksan da artık kaybolmuyor.",
         "Şifreli Sandık artık boş şifre kabul etmiyor.",
+        "Tükenmez totem ve zırh, sol ele ya da üstüne takınca artık kopyalanmıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -7544,9 +7545,15 @@ function refreshUnending(it) {                          // true = geri yazilmali
   try { const d = it.getComponent("minecraft:durability"); if (d && d.damage > 0) { d.damage = 0; changed = true; } } catch (e) {}
   return changed;
 }
-function anySlotHas(con, typeId) {
+// Envanter VE giyilen yuvalar: sol ele/zirha tasinan esya kaybolmus sayilip
+// eski yerine kopyasi konuyordu.
+function anySlotHas(con, eq, typeId) {
+  const ayni = (it) => !!it && it.typeId === typeId && isUnending(it);
   for (let i = 0; i < con.size; i++) {
-    try { const it = con.getItem(i); if (it && it.typeId === typeId && isUnending(it)) return true; } catch (e) {}
+    try { if (ayni(con.getItem(i))) return true; } catch (e) {}
+  }
+  if (eq) for (const name of UN_SLOTS) {
+    try { if (ayni(eq.getEquipment(EquipmentSlot[name]))) return true; } catch (e) {}
   }
   return false;
 }
@@ -7564,13 +7571,14 @@ system.runInterval(() => {
       if (!con) continue;
       const seen = unendingSeen.get(p.id) || {};
       const next = {};
+      const eq = p.getComponent("minecraft:equippable");
       for (let i = 0; i < con.size; i++) {
         const it = con.getItem(i);
         if (!it) {
           // Tek adetli isaretli esya tukendi mi? Baska yuvaya tasindiysa
           // dokunma; envanterde hic yoksa ayni yuvaya geri koy.
           const gone = seen[i];
-          if (gone && !anySlotHas(con, gone)) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }
+          if (gone && !anySlotHas(con, eq, gone)) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }
           continue;
         }
         if (!isUnending(it)) continue;
@@ -7578,7 +7586,6 @@ system.runInterval(() => {
         if (refreshUnending(it)) con.setItem(i, it);
       }
       // Giyilen zirh ve sol el (totem cogunlukla orada).
-      const eq = p.getComponent("minecraft:equippable");
       if (eq) for (const name of UN_SLOTS) {
         const sl = EquipmentSlot[name];
         if (!sl) continue;
@@ -7586,7 +7593,7 @@ system.runInterval(() => {
           const it = eq.getEquipment(sl);
           if (!it) {
             const gone = seen["eq:" + name];
-            if (gone && !anySlotHas(con, gone)) { eq.setEquipment(sl, restoreUnending(gone)); next["eq:" + name] = gone; }
+            if (gone && !anySlotHas(con, eq, gone)) { eq.setEquipment(sl, restoreUnending(gone)); next["eq:" + name] = gone; }
             continue;
           }
           if (!isUnending(it)) continue;

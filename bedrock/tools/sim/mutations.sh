@@ -502,7 +502,7 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = "          if (gone && !anySlotHas(con, gone)) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }"
+old = "          if (gone && !anySlotHas(con, eq, gone)) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }"
 assert s.count(old) == 1
 io.open("bedrock/build.py", "w", encoding="utf-8").write(
     s.replace(old, "          if (gone) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }", 1))
