@@ -613,5 +613,49 @@ PYX
 run "rehber ayrintisi aciklamasiz" "ayrintida yapilis cumlesi var"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Ruzgar Capasi Ruzgar Saldirisi'ni harcamasin -> ipucu "her atis bir tane harcar" der, envanter hic azalmaz
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '  if (!creative) {                      // vanilyada da yaratici modda harcanmaz'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  if (false) {', 1))
+PYX
+run "Ruzgar Capasi harcamiyor" "her atis bir Ruzgar Saldirisi harciyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Ruzgar Capasi yaratici modu tanimasin -> yaratici modda da harcar, vanilyadan farkli
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '  try { creative = player.getGameMode() === "creative"; } catch (e) {}'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+PYX
+run "Ruzgar Capasi yaratici modda harciyor" "yaratici modda Ruzgar Saldirisi harcanmiyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# beklemedeki tik silme isine dussun -> hizli iki tik bir atis ve bir ilk nokta uretir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '  if ((windCd.get(player.id) || 0) > now) return true;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  if ((windCd.get(player.id) || 0) > now) return false;', 1))
+PYX
+run "beklerken capa silmeye geciyor" "beklerken silme secimi de baslamiyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Ruzgar Capasi bedrock'u da silsin -> dunyanin tabani acilir, ipucu "bedrock kalir" der
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '          if (t === "minecraft:air" || t === "minecraft:bedrock") return false;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '          if (t === "minecraft:air") return false;', 1))
+PYX
+run "Ruzgar Capasi bedrock siliyor" "bedrock kaliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

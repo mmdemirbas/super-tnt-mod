@@ -3,7 +3,29 @@
 Son sürüm: **v1.55.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
 
-## v1.55.0 — Craft Baltası deliksiz dolduruyor
+## v1.55.0 — Rüzgâr Çapası; Craft Baltası deliksiz dolduruyor
+
+**Rüzgâr Çapası** (`ruzgar_capasi`, tarif: 2 Rüzgâr Çubuğu + 2 çubuk, çapa
+biçiminde). Hangi işi yapacağını envanter belirler:
+
+- Envanterde vanilya **Rüzgâr Saldırısı** (`minecraft:wind_charge`; Bedrock
+  Türkçesinde adı bu) varsa birini harcar ve bakılan yöne
+  `minecraft:wind_charge_projectile` fırlatır. Hız 2,5 blok/tick (elle atış
+  1,5), atışlar arası 5 tick (elle atış 10). Merminin sahibi atan oyuncu.
+  Yaratıcı modda harcamaz, vanilya gibi. Bekleme süresindeki tık silme işine
+  geçmez; yoksa hızlı iki tık bir atış ve bir "ilk nokta" üretirdi.
+- Yoksa Craft Baltası'nın tersi: iki bloğa tıklanır, iki blok ve aradaki her
+  şey `setType("minecraft:air")` ile silinir. Bedrock kalır. Hiçbir şey
+  düşmez, sandığın içindekiler de gider; ipucu ikisini de söylüyor. Tavan ve
+  tick bütçesi Craft Baltası'yla aynı (20 000 konum, tick başına 700); seçim
+  ayrı anahtarda (`stnt:hoe_<oyuncu>`), iki aletin yarım seçimi birbirine
+  karışmaz.
+
+Mermi `EntityProjectileComponent.shoot()` ile atılıyor; 1.14.0'ın tip
+tanımında var. Bileşen gelmezse mermi silinir, eşya harcanmaz, çocuk "Bu eşya
+şu an çalışmadı" görür. Sim'in sahtesi `minecraft:projectile` bileşenini ve
+`getGameMode()`'u öğrendi. Oyunda henüz görülmedi: atışın hissi, hızı ve
+rüzgâr patlamasının çocuğu savurması emülatörde denenecek.
 
 **Craft Baltası büyük kutularda delik bırakıyordu.** İş tick'lere bölünürken
 üç iç içe döngü vardı; tick'in bütçesi (700 konum) bir x-diliminin ortasında
