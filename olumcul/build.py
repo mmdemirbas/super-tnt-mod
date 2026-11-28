@@ -116,7 +116,7 @@ def gri_bloklar(bilinen):
 # Simge: blogun dokusu (cimen | tas), gozlerin isigi, kemigin golge tonu.
 RENKLER = {
     "yesil": {
-        "surum": [1, 6, 1],
+        "surum": [1, 6, 2],
         "kimlik": ("6579b3f7-0535-4862-a56f-de79bc311cb1",
                    "8a4cee86-8ceb-4b42-893f-bf744db082b2",
                    "1980d638-0519-4e5d-a964-886bc6925df6"),
@@ -138,7 +138,7 @@ RENKLER = {
         },
     },
     "gri": {
-        "surum": [1, 2, 1],
+        "surum": [1, 2, 2],
         "kimlik": ("fa20fd3e-1233-4147-b9ed-9db3df80f679",
                    "9358fff9-68a5-4eb1-bbf9-ae4de98bd498",
                    "3ac0a3dc-e3be-4ff3-8ef7-058f7df4e912"),

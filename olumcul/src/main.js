@@ -160,9 +160,24 @@ function bolgeyiBosalt(dim, merkez) {
   }
 }
 
+// Envanterli blogun (ocak, huni, firlatici, sandik, kutu) icindekileri `yer`e
+// doker; yoksa blok degisirken cocugun esyalari da yok olurdu. Yuva yuva
+// bosaltilir: yarida kesilirse yeniden denemede ayni esya iki kez dokulmez.
+function icindekileriDok(dim, blok, yer) {
+  const ic = blok.getComponent("minecraft:inventory")?.container;
+  if (!ic) return;
+  for (let i = 0; i < ic.size; i++) {
+    const esya = ic.getItem(i);
+    if (!esya) continue;
+    dim.spawnItem(esya, yer);
+    ic.setItem(i, undefined);
+  }
+}
+
 // Oyuncunun ayak hizasinin bir altina ZEMIN_YARICAP yaricapli turuncu daire
 // doser, dairenin ustundeki olumcul bloklari kaldirir. Baska engellere
-// (toprak yamac, agac govdesi) dokunmaz. Iki kez calismasi ayni sonucu verir.
+// (toprak yamac, agac govdesi) dokunmaz. Degisen envanterli blogun icindekiler
+// zeminin ustune dokulur. Iki kez calismasi ayni sonucu verir.
 function turuncuZemin(dim, yer) {
   const ox = Math.floor(yer.x), oz = Math.floor(yer.z);
   const oy = Math.floor(yer.y + 0.01);
@@ -176,8 +191,12 @@ function turuncuZemin(dim, yer) {
         if (y < sinir.min || y >= sinir.max) continue;
         const blok = dim.getBlock({ x: ox + dx, y, z: oz + dz });
         if (!blok) continue;                   // yuklenmemis chunk
-        if (dy === -1) { if (blok.typeId !== ZEMIN) blok.setType(ZEMIN); }
-        else if (BLOKLAR[blok.typeId]) blok.setType("minecraft:air");
+        const degistir = (yeni) => {
+          icindekileriDok(dim, blok, { x: ox + dx + 0.5, y: Math.max(y, oy) + 0.5, z: oz + dz + 0.5 });
+          blok.setType(yeni);
+        };
+        if (dy === -1) { if (blok.typeId !== ZEMIN) degistir(ZEMIN); }
+        else if (BLOKLAR[blok.typeId]) degistir("minecraft:air");
       }
     }
   }

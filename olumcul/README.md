@@ -39,7 +39,9 @@ gerekir. Dünyada "envanteri koru" açıksa eşyalar oyuncuda kalır.
 
 Oyuncu bir dünyada ilk doğduğunda ayağının altına beş blok yarıçaplı turuncu
 (beton) bir daire döşenir ve dairenin üstündeki ölümcül bloklar kaldırılır
-(Yeşil'de ot ve yaprak, Gri'de taş). Başka engellere dokunulmaz.
+(Yeşil'de ot ve yaprak, Gri'de taş). Başka engellere dokunulmaz. Dairede kalan
+ya da kalkan ocak, huni, fırlatıcı, sandık gibi blokların içindekiler yok olmaz,
+zeminin üstüne dökülür (blok gider).
 
 Bölge, oyuncu doğar doğmaz koşsa da doğduğu noktaya döşenir. Koruma sürerken
 bölgedeki ölümcül moblar (Yeşil'de zombi, Gri'de iskelet...) dünyadan kaldırılır;
