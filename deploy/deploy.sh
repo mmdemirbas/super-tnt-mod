@@ -64,6 +64,7 @@ else
   fi
 fi
 
+HATALI=0
 if [ -z "${DEVICES// }" ]; then
   echo "== bagli Android cihaz yok =="
   echo "   USB tak, ya da kablosuz icin: ./ctl setup wifi"
@@ -76,7 +77,7 @@ else
     adb -s "$D" push "$FILE" "$DEST" >/dev/null
     REMOTE="$(adb -s "$D" shell "stat -c %s '$DEST'" | tr -d '\r ')"
     if [ "$LOCAL" != "$REMOTE" ]; then
-      echo "   HATA: boyut uyusmuyor (mac=$LOCAL cihaz=$REMOTE)"; continue
+      echo "   HATA: boyut uyusmuyor (mac=$LOCAL cihaz=$REMOTE)" >&2; HATALI=1; continue
     fi
     echo "   gonderildi ve dogrulandi: $LOCAL bayt"
     # MediaStore temizligi: Samsung push edilen .mcaddon'i bazen yanlis tiple
@@ -97,3 +98,6 @@ if [ "$ICLOUD" = 1 ]; then
   echo "   iCloud Drive'a kopyalandi: iCloud Drive > SuperTNT > $NAME"
   echo "   iPhone'da: Dosyalar > iCloud Drive > SuperTNT > $NAME (dokun > Minecraft)"
 fi
+
+# Dongu ve iCloud bittikten sonra: bir cihaza ulasilamadiysa basari bildirme.
+[ "$HATALI" = 0 ] || exit 1

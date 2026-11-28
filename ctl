@@ -344,7 +344,7 @@ gonder_android() {
     fi
     hold "tablet yok. Tablet acik ve ayni wifi'da mi? Ilk kurulum: ./ctl setup wifi kur"
   fi
-  local d ad m
+  local d ad m kalan=0
   for d in $devs; do
     ad="$(seri_to_ad "$(transport_seri "$d")")"
     if transport_usb_mu "$d"; then
@@ -352,12 +352,16 @@ gonder_android() {
     else
       header "gonder: ${ad:-$d} (kablosuz)"
     fi
-    for m in $SECILI; do "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$d"; done
+    # Bir cihazdaki hata otekilerin gonderimini kesmez; sonda bildirilir.
+    for m in $SECILI; do "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$d" || kalan=$((kalan + 1)); done
   done
-  if [ "$hedef" = "all" ]; then
-    local eksik; eksik="$(eksik_tabletler "$devs")"
-    [ -z "$eksik" ] || hold "gonderilmedi: $eksik — tablet acik ve ayni wifi'da mi? Durum: ./ctl status"
+  local eksik=""
+  if [ "$hedef" = "all" ]; then eksik="$(eksik_tabletler "$devs")"; fi
+  if [ "$kalan" -gt 0 ]; then
+    [ -z "$eksik" ] || warn "gonderilmedi: $eksik"
+    err "$kalan gonderim basarisiz (yukari bak)"; exit 1
   fi
+  [ -z "$eksik" ] || hold "gonderilmedi: $eksik — tablet acik ve ayni wifi'da mi? Durum: ./ctl status"
 }
 
 # iPhone'a uygulama KURMAZ: paketi iCloud Drive'a birakir, iPhone'da Dosyalar
