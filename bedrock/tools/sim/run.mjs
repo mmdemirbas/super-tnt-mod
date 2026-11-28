@@ -1592,6 +1592,38 @@ eq(boyut(0, [65], "normal_boyut_topu"), 0, "1 blokluk boslukta (ince tavan) norm
 eq(boyut(2, [67], "buyutme_topu"), 3, "3 blokluk odada bir kademe buyunebiliyor");
 eq(boyut(2, [66], "buyutme_topu"), 2, "2 blokluk odada 3 blok boya buyunemiyor");
 
+// ---- 38. duvarin yanina isinlanmak cocugu bloklarin icine sokmaz
+const icinde = (p) => {
+  const l = p.location;
+  return [0, 1].some((dy) => bl(Math.floor(l.x), Math.floor(l.y) + dy, Math.floor(l.z)) !== "minecraft:air");
+};
+const BLOK_N = Number(Object.keys(constOf("BLOCK_MORPH_BY_N"))[0]);
+const ENDER_N = Number(Object.keys(MORPH_ABIL).find((k) => MORPH_ABIL[k].act === "teleport"));
+for (const [ad, yap] of [
+  ["inci", (p) => kullan(p, "end_pearl")],
+  ["nether incisi", (p) => kullan(p, "nether_pearl")],
+  ["blok kiligi", (p) => { p.props.set("st:morph", BLOK_N); kullan(p, "blok_kiligi"); }],
+  ["enderman", (p) => { p.props.set("st:morph", ENDER_N); p.isSneaking = true; }],
+]) {
+  // (1) duvarin yan yuzu: vurulan yuzun onune
+  settle();
+  let p = fresh();
+  for (let y = 64; y <= 70; y++) __sim.setBlock(OW, 0, y, 8, "minecraft:stone");
+  bak(p, 0, 65, 8, "North");
+  yap(p); __sim.tick(8);
+  ok(p.location.z === 7.5 && !icinde(p), `${ad}: duvarin onune iniyor`, JSON.stringify(p.location));
+  // (2) hicbir yer yoksa isinlanma yok, soylenir
+  settle();
+  p = fresh();
+  __sim.state.log.actionBars.length = 0;
+  bak(p, 0, 60, 8, "Up");
+  yap(p); __sim.tick(8);
+  ok(p.location.z === 0, `${ad}: yer yoksa isinlanmiyor`, JSON.stringify(p.location));
+  ok(bars().some((m) => m.includes("açık bir yer")), `${ad}: neden isinlanmadigi soyleniyor`,
+     bars().join(" | ").slice(0, 100));
+  p.isSneaking = false;
+}
+
 report();
 
 function report() {
