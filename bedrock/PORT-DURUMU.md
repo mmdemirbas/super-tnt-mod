@@ -1,7 +1,54 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.56.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.57.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.57.0 — İnceleme turu: kaybolan eşyalar, sonsuza kalan işler, ipuçları
+
+Her bulgu önce sim ya da `check_pack` testiyle yeniden üretildi, sonra
+düzeltildi.
+
+**Geçici su ve buz.** Geri alma küredeki o türden her bloğu siliyordu (havuz,
+göl). Artık konan her hücre dünyaya bit izi olarak yazılır (`stnt:tm:<kayıt>`)
+ve yalnız onlar geri alınır. Yüklü olmayan parçadaki hücre izde kalır; tek geri
+alma yolu 20 tick'lik süpürgedir. 1.56'dan kalan izsiz kayıt eskisi gibi
+işlenir. Mob Dondurucu artık yalnız boşluğu doldurur (eskiden evi ve zemini
+buza, sonra havaya çeviriyordu).
+
+**Dünyaya yazılan bekleyen işler.** Yarıda kalınca kaybolan üç iş artık
+kayıtlı: sahip kapısı (`stnt:kapilar`), End inişi (oyuncuda `stnt:end_inis`;
+zemin gerçekten durana kadar havada tutulur, yavaş düşüş verilir), fitilli TNT
+(sahipsiz `*_primed` varlık 2 sn fitille sahiplenilir; yüklü olmayan yerde
+patlatılmaz, iki kez patlamaz).
+
+**Portal.** Patlayan/lazerle silinen portal kayıtta kalıyordu. Tarama kayıtları
+dünyayla eşitler; yok olan portalın eşi (aynı renkten en yakını, yani
+ışınlanmanın gittiği) de kaldırılır. Hiç görülmemiş eski kayıt yalnız kendisini
+sildirir. Portal Silahı yalnız havaya koyar.
+
+**Yer denetimi.** Büyüme bir hücre kayıktı. İnci, enderman gücü ve blok kılığı
+ortak `isinlanmaYeri`'ni kullanır: iki boş hücre, yoksa vurulan yüzün önü,
+yoksa ışınlanma yok. Bitki ve meşale engel sayılmaz (`gecilebilir`).
+
+**Mega Gübre** gövde yolunda blok varsa büyümez (y≥1, ~3500 hücre, tek tick) ve
+yalnız havaya, yaprağa, bitkiye yazar. Zemin dolu olduğu için kökler artık
+konmaz; yamaçta gövde tabanında basamak görünebilir.
+
+**Diğer:** Şifreli Sandık boş şifreyi reddeder; Tükenmez eşya sol ele/zırha
+taşınınca kopyalanmaz; Takım Asası dokunmada da çalışır (before-olayında
+`addTag` yutuluyordu); Odun TNT tahta kapıyı bırakır; Craft Baltası kabul
+ettiği kutunun tamamını doldurur.
+
+**İpuçları** kalıcı yıkımı, sandık kaybını, eşya düşmemesini, sahiplik
+bloklarının gerçekte ne yaptığını, yakındakine gelen zararı ve yaratıcı mod
+gerektiren tarifleri söyler; `check_pack` bunu kural olarak denetler.
+
+**Bilinen, bu turda dokunulmayan:** aynı anda ateşlenen çok sayıda TNT sınırsız
+iş açar; Küp TNT merkezinin üstünü de siler; yapı TNT'leri sandıkları atlamaz
+(ipucu artık söylüyor). Şifreli Sandık kırılıp yeniden konunca yine 5 elmas
+verir.
+
+**Oyunda görülmedi:** hiçbiri emülatörde ya da tablette denenmedi.
 
 ## v1.56.0 — Lav Küpü TNT
 

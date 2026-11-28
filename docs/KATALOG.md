@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.57.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -19,7 +19,7 @@ Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Bebek TNT | Patladığında etrafa 'Bebek' isimli yavru köylüler saçar. | bed |
 | Bulut TNT | 1 dakika yağmur başlatır ve gökyüzünü bulutlandırır. | white wool |
 | Ay TNT | Gündüzse güneşi aya dönüştürür — gece olur. | glowstone dust |
-| Kalp TNT | Yakındaki oyunculara can yenileme + kalkan verir, efektleri ve boyutu sıfırlar. | red wool |
+| Kalp TNT | Yakındaki oyunculara can yenileme + kalkan verir, efektleri ve boyutu sıfırlar. Can Artırıcı'nın verdiği can da biter. | red wool |
 | Buz TNT | 14 blok yarıçapı buzla kaplar. O alandaki herkesi (patlatan hariç) 30 sn dondurur. 30 sn yağış başlar (soğuk biyomda kar). | packed ice |
 | Küçültme TNT | Yakındaki oyuncuları minicik yapar! Kalp TNT ile eski boyutuna dönersin. | amethyst shard |
 | Büyütme TNT | Yakındaki oyuncuları dev yapar! Kalp TNT ile eski boyutuna dönersin. | pumpkin |
@@ -49,21 +49,21 @@ Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Şimşek Yağmuru TNT | Yakına 30 yıldırım yağdırır ve 1 dakika fırtına başlatır. Yıldırım yakar ve canlıyı öldürebilir — uzakta dur! | trident |
 | Güneş TNT | Geceyse ayı güneşe dönüştürür — gündüz olur. | glowstone |
 | Virüs TNT | Bir sürü virüs saçar... ama hepsi yok olur. Aslında hiçbir şey olmaz. | fermented spider eye |
-| Kaya Katmanı TNT | 25 blok yarıçapında HER ŞEYİ yok eder - bedrock dahil! | bedrock |
+| Kaya Katmanı TNT | 25 blok yarıçapında HER ŞEYİ yok eder - bedrock dahil! Bedrock yalnız yaratıcı modda bulunur. | bedrock |
 | Cam TNT | Patlayınca 30 blok yarıçapındaki tüm cam bloklarını kırar! | glass |
 | Kıyamet TNT | Her şeyi yok eder ve tüm oyuncuları öldürür — sen de öldün. | wither skeleton skull |
-| Dondurucu TNT | 9 blok yarıçapını buzla kaplar. | ice |
+| Dondurucu TNT | 9 blok yarıçapını buzla kaplar. Kalıcıdır: sandıklar içindekilerle yok olur. | ice |
 | Su TNT | Ateşleri söndürür ve geçici su birikintileri bırakır (10 sn). | water bucket |
 | Ölümcül Su TNT | 15 blok yarıçapını suyla doldurur (30 sn sonra kurur). | pufferfish |
-| Mob Dondurucu TNT | 14 blok yarıçapını geçici buza çevirir. | blue ice |
-| Nether TNT | Patlayınca büyük netherrack adası yaratır! | netherrack |
-| End TNT | Patlayınca end stone adası yaratır! | end stone |
-| Gökkuşağı Yün TNT | Blokları renkli yüne dönüştürür (20 blok yarıçap). | light blue wool |
-| Makarna TNT | Blokları yiyecek görünümlü bloklara dönüştürür - afiyet olsun! | wheat |
-| Şeker TNT | Çikolata ve şeker dünyası yaratır + hız ve zıplama! (İnerken dikkat.) | sugar |
-| Gülen Yüz TNT | Çıngırak sesiyle dünyayı sarıya boyar! 12 blok yarıçap. | yellow dye |
-| Karışık Kuruşuk TNT | Dünyayı ezik büzük yapar — siyah/kahverengi/gri beton. | gravel |
-| Elmas Diyarı TNT | 18 blok yarıçapındaki dünyayı elmas blokuna çevirir. | diamond block |
+| Mob Dondurucu TNT | 14 blok yarıçapındaki boş yerleri buzla doldurur. 30 sn sonra buz gider. Blokların kalır. | blue ice |
+| Nether TNT | Etraftaki blokları netherrack yapar! Kalıcıdır: sandıklar içindekilerle yok olur. | netherrack |
+| End TNT | Etraftaki blokları end stone yapar! Kalıcıdır: sandıklar içindekilerle yok olur. | end stone |
+| Gökkuşağı Yün TNT | Blokları renkli yüne dönüştürür (20 blok yarıçap). Kalıcıdır: sandıklar içindekilerle yok olur. | light blue wool |
+| Makarna TNT | Blokları yiyecek görünümlü bloklara dönüştürür - afiyet olsun! Kalıcıdır: sandıklar içindekilerle yok olur. | wheat |
+| Şeker TNT | Çikolata ve şeker dünyası yaratır + hız ve zıplama! (İnerken dikkat.) Kalıcıdır: sandıklar içindekilerle yok olur. | sugar |
+| Gülen Yüz TNT | Çıngırak sesiyle dünyayı sarıya boyar! 12 blok yarıçap. Kalıcıdır: sandıklar içindekilerle yok olur. | yellow dye |
+| Karışık Kuruşuk TNT | Dünyayı ezik büzük yapar — siyah/kahverengi/gri beton. Kalıcıdır: sandıklar içindekilerle yok olur. | gravel |
+| Elmas Diyarı TNT | 18 blok yarıçapındaki dünyayı elmas blokuna çevirir. Kalıcıdır: sandıklar içindekilerle yok olur. | diamond block |
 | Mıknatıs TNT | 3 saniye boyunca yakındaki her şeyi çeker, sonra BOOM! | iron block |
 | Takas TNT | Yakındaki tüm canlıların konumlarını rastgele karıştırır! | ender pearl |
 | Güneş Kristal TNT | 15 End kristali yaratır. DİKKAT: kristale vurursan büyük patlar! | end crystal |
@@ -72,10 +72,10 @@ Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Mağara TNT | Yer altında mağara oyar ve korkunç yaratıklar doğurur! | stone |
 | Küp TNT | Yerin içine doğru büyük bir küp şeklinde kazı yapar! | cobblestone |
 | Lav Küpü TNT | Altına doğru 25×25×25'lik bir küp kazar ve içini LAVLA doldurur! Kalıcıdır, ana kaya kalır. Evler, sandıklar ve içindekiler gider, yakındaki ağaçlar tutuşabilir. Yakınındaysan lava düşersin: hemen kaç! | magma |
-| Lego TNT | Blokları renkli Lego tuğlalarına dönüştürür! | brick |
-| Odun TNT | Yakındaki ağaçları yok eder (gövde ve yapraklar). | oak log |
+| Lego TNT | Blokları renkli Lego tuğlalarına dönüştürür! Kalıcıdır: sandıklar içindekilerle yok olur. | brick |
+| Odun TNT | Yakındaki ağaçları yok eder (gövde ve yapraklar). Kütükten ev duvarları da gider. | oak log |
 | Yerçekimi TNT | Yakındaki canlıları 10 sn havaya kaldırır — inerken dikkat! | feather |
-| Komut TNT | 20 blok yarıçapındaki her şeyi yok eder. | command block |
+| Komut TNT | 20 blok yarıçapındaki her şeyi yok eder. Komut bloğu yalnız yaratıcı modda bulunur. | command block |
 | Dağ TNT | Etrafa taştan bir tepe yükseltir! | deepslate |
 | Elmas Zırh TNT | 40 blok yarıçapındaki TÜM canlıları yok eder — dev patlama! | diamond chestplate |
 | Üreyen TNT | Güçlü bir patlamayla dünyayı sarsar! | tnt |
@@ -94,11 +94,11 @@ Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Zehir Toprağı | Zehirli toprak — üstüne basan zehirlenir ve zarar görür! |
 | ? Bloğu | Kır — içinden rastgele bir şey çıkar! |
 | Herobrine Çağırıcı | Yerleştir — korkunç yaratıklar çağırır! |
-| End Kapısı | Üstüne çık — End boyutuna ışınlanırsın! |
-| Sahip Kapısı | Sadece koyan kişi açabilir — başkası geçemez! |
-| Kilitli Sandık | Sadece koyan kişi açabilir — başkası açamaz! |
-| Şifreli Sandık | Şifre koy — doğru şifreyi giren açar! (Şifre ekranda görünür.) |
-| Sahte TNT | TROL: pasta gibi görünür — kırınca ya da 'yiyince' sadece SENİ patlatır! Blok hasarı yok. |
+| End Kapısı | Üstüne çık — End'e ışınlanırsın! Tek yön: bu kapı geri getirmez. Ejderhayı yenince ya da ölünce dönersin. |
+| Sahip Kapısı | Yalnız koyan dokununca 4 sn açılır. Ama herkes kırabilir. |
+| Kilitli Sandık | Oyuncak kilit: eşya saklamaz, dokununca yalnız mesaj verir. Herkes kırabilir. |
+| Şifreli Sandık | Eşya saklamaz. Koyan şifre belirler; ilk doğru giren 5 elmas alır. (Şifre ekranda görünür.) |
+| Sahte TNT | TROL: pasta gibi görünür — kırınca ya da 'yiyince' patlar! En çok SENİ yaralar, yakındakiler de yara alabilir. Blok hasarı yok. |
 | Yakınlık Mayını | Yaklaşan olursa patlar! Kurulunca 2 saniye içinde kaç. Blokları da yıkar. |
 | Patlayıcı Kum | TUZAK: normal kum gibi görünür — kazan TNT gibi patlar! Blokları yıkar; yakındaki TNT'leri ve patlayıcı kumları da zincirleme patlatır. |
 | Tükenmezlik Örsü | Elinde bir eşyayla dokun — o eşya TÜKENMEZ olur: yığın hep dolu kalır, alet ve zırh yıpranmaz, totem bitmez. Ok, blok, yiyecek... her eşyada çalışır. |
@@ -112,22 +112,22 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Süper TNT Rehberi | Sağ tık — paketteki her şeyin listesi açılır: ne yaptığı ve nasıl yapıldığı yazar. TNT'ler, eşyalar, bloklar ayrı ayrı. |
 | Acılı Cips | Ye ve 20 sn Hız III kazan! |
 | Sağlık İksiri | İç — canın 200 olur ve tamamen dolar! 10 dakika sürer, sonra normale döner. |
-| Can Artırıcı | İç — canın 1044 olur ve SÜREKLİ dolu kalır. Süresi yok, hiç bitmez; çıkıp girsen de durur. Vazgeçersen Temizleyici TNT ile normale dönersin. |
+| Can Artırıcı | İç — canın 1044 olur ve SÜREKLİ dolu kalır. Süresi yok, hiç bitmez; çıkıp girsen de durur. Vazgeçersen Temizleyici TNT ya da Kalp TNT ile normale dönersin. |
 | Blok Kılığı | Bu elindeyken bir blok KIR — o bloğa dönüşürsün. Blokken bir yere basılı tut, oraya blok gibi yerleşirsin. Gökyüzüne bakıp basılı tut, insana dönersin. Saklambaç için birebir! |
 | İsim Değiştirme | Basılı tut — çıkan kutuya yeni ismini yaz, rengini seç. Diğer oyuncular tepende o ismi görür. En fazla 20 harf. Kutuyu boş bırakıp onaylarsan gerçek ismine dönersin. Dönüşmüşken isim zaten gizlidir; insana dönünce yeni ismin görünür. |
-| Mega Gübre | Bir fidana sağ tıkla — gövdesi 100 blok, yapraklarıyla 113 blok yüksekliğinde DEV bir ağaç büyür! Tepesi 45 blok geniş. Gözünün önünde, aşağıdan yukarı büyür. Toprağa tıklarsan meşe olur; üstünde 113 blok boş yer yoksa büyümez. |
+| Mega Gübre | Bir fidana sağ tıkla — gövdesi 100 blok, yapraklarıyla 113 blok yüksekliğinde DEV bir ağaç büyür! Tepesi 45 blok geniş. Gözünün önünde, aşağıdan yukarı büyür. Toprağa tıklarsan meşe olur. Gövdenin yolunda blok varsa büyümez. Yaprak ve bitki dışında bloğunu ezmez. |
 | Ses Saldırısı | Sağ tıkla — Warden gibi ses dalgası fırlatır! 24 blok gider, duvarlardan geçer, önüne çıkan herkesi vurup savurur. |
 | Ejderha Nefesi | Sağ tıkla — baktığın yere ejderhanın mor nefesini saçar! 5 blok yarıçapında bir bulut olur, 12 saniye kalır ve içindeki herkesin saniyede 1 kalbini götürür. Kendine de zarar verir — bulutun içine girme! |
 | Yıldırım Büyüsü | Sağ tıkla — baktığın yere GERÇEK yıldırım çakar! Yakar ve öldürür. |
 | Kara Delik | Sağ tıkla — yakındaki her şeyi çeker, kör eder ve hasar verir. |
 | Enerji Kristali | Sağ tıkla — baktığın bedrock'u (kaya katmanını) kırar! |
-| Lazer Kılıcı | Sağ tıkla — önündeki bloklarda 9 bloklık lazer açar! Lazerin içinde kalan canlıyı da yakar (15 kalp). |
+| Lazer Kılıcı | Sağ tıkla — önündeki bloklarda 9 bloklık lazer açar! Lazerin içinde kalan canlıyı da yakar (15 kalp). Kırılan blok eşya düşmez, sandıklar içindekilerle yok olur. |
 | Kanca | Sağ tıkla — baktığın yere doğru fırlarsın! |
 | Dondurucu | Sağ tıkla — baktığın canlıyı dondurur! |
 | Koku Bombası | Sağ tıkla — etrafa zehirli koku saçar! |
 | Among Us Rapor | Sağ tıkla — baktığın canlıyı anında öldürür! Tek kullanımlık. |
 | Hız Eşyası | Kullan ve 60 sn süper hız kazan! |
-| Delici Aleti | TROL: sağ tıkla — önündeki her şeyi deler! Eşya düşmez. |
+| Delici Aleti | TROL: sağ tıkla — önündeki her şeyi deler! Eşya düşmez. Sandıklar içindekilerle yok olur. |
 | Lav Kristali | Elde tutarken ateş ve lav sana zarar vermez. |
 | Kanlı Kılıç | Vurduğun canlıdan kırmızı damlalar sıçrar! |
 | Kalp Baltası | Tek vuruşta mob öldürür; oyunculara ağır hasar! Hiç eskimez — hayatta kalma modunda bile kırılmaz. |
@@ -138,23 +138,23 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Yeşil Lego Parçası | Toplanacak yeşil Lego parçası. Konulabilen tuğla ayrı bir bloktur. |
 | End İncisi | Sağ tıkla — baktığın yere ışınlanırsın! |
 | Nether İncisi | Sağ tıkla — baktığın yere ışınlanır, Ateş Çubuğu alırsın! |
-| TNT Frizbi | Sağ tıkla — baktığın yerde artı şeklinde yıkım! |
+| TNT Frizbi | Sağ tıkla — baktığın yerde artı şeklinde yıkım! Eşya düşmez, sandıklar içindekilerle yok olur. |
 | Craft Baltası | Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun. |
-| Takım Asası | Bir mob'a dokun — takımına katılır. Aynı takımdakiler birbirine saldırmaz! |
-| Dönüşüm Asası | Bir mob'a dokun — o mob olursun! Boşluğa sağ tık — tüm yaratıkların listesi açılır (insana dönmek de orada). Bazılarının özel gücü var: ÇÖMEL (sneak) dene. |
+| Takım Asası | Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). |
+| Dönüşüm Asası | Bir mob'a dokun — o mob olursun! Boşluğa sağ tık — tüm yaratıkların listesi açılır (insana dönmek de orada). Bazılarının özel gücü var: ÇÖMEL (sneak) dene. Dikkat: creeper gücü blok kırar, ghast ve blaze ateş çıkarır. |
 | Küçültme Topu | Sağ tıkla — bir kademe küçülürsün! En küçükte minicik olursun. |
 | Büyütme Topu | Sağ tıkla — bir kademe büyürsün! En büyükte dev olursun. |
 | Normal Boyut Topu | Sağ tıkla — normal boyutuna dönersin. |
 | Eşya Çalmaca | TROL: sağ tıkla — en yakın oyuncunun bir eşyasını çalar! |
 | Kontrol Kumandası | Sağ tıkla — yerleştirdiğin tüm TNT'leri uzaktan ateşler! |
 | Portal Silahı | Sağ tıkla — bir portal koy, tekrar tıkla ikincisini koy. Aralarında ışınlan! |
-| TNT Kask | Giy — sana vurana TNT patlamasıyla karşılık verir! |
-| TNT Göğüslük | Giy — sana vurana TNT patlamasıyla karşılık verir! |
-| TNT Pantolon | Giy — sana vurana TNT patlamasıyla karşılık verir! |
-| TNT Bot | Giy — sana vurana TNT patlamasıyla karşılık verir! |
+| TNT Kask | Giy — sana vurana TNT patlamasıyla karşılık verir! Saldıran yakınsa sen de yara alabilirsin. |
+| TNT Göğüslük | Giy — sana vurana TNT patlamasıyla karşılık verir! Saldıran yakınsa sen de yara alabilirsin. |
+| TNT Pantolon | Giy — sana vurana TNT patlamasıyla karşılık verir! Saldıran yakınsa sen de yara alabilirsin. |
+| TNT Bot | Giy — sana vurana TNT patlamasıyla karşılık verir! Saldıran yakınsa sen de yara alabilirsin. |
 | Ender Send Yumurtası | Sağ tıkla — DEV bir Ender Send çağırır! 300 can, çok güçlü. |
 | Dev Zombi Yumurtası | Sağ tıkla — DEV bir zombi çağırır! 250 can, ağır yumruk. |
-| Dev Creeper Yumurtası | Sağ tıkla — DEV bir creeper çağırır! Yaklaşınca kocaman patlar! |
+| Dev Creeper Yumurtası | Sağ tıkla — DEV bir creeper çağırır! Yaklaşınca kocaman patlar! Patlaması blokları yıkar. |
 | Mutant Warden Yumurtası | Sağ tıkla — DEV bir Mutant Warden çağırır! 500 can, çok tehlikeli! |
 | Sahte Elmas Kılıç | TROL: Gerçek elmas kılıç gibi görünür ve öyle çalışır — ama bir canlıya vurduğun ya da bir blok kırdığın anda Tahta Kılıç'a dönüşür! |
 | Sahte Elmas Kazma | TROL: Gerçek elmas kazma gibi görünür ve öyle çalışır — ama bir canlıya vurduğun ya da bir blok kırdığın anda Tahta Kazma'ya dönüşür! |
