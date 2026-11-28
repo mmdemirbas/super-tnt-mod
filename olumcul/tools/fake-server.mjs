@@ -24,6 +24,9 @@ class Dimension {
   yuklenmemis = new Set();
   moblar = [];
   yazilan = 0;                     // setType kac kez cagrildi
+  icerik = new Map();              // "x,y,z" -> [esya | undefined] (envanterli blogun ici)
+  dusenler = [];                   // spawnItem ile yere dusenler
+  yitenEsya = 0;                   // setType'in icindekilerle birlikte sildigi esya
   biyom = () => "minecraft:plains";
   getBlock({ x, y, z }) {
     if (y < this.heightRange.min || y >= this.heightRange.max) throw new Error("LocationOutOfWorldBoundariesError");
@@ -32,14 +35,28 @@ class Dimension {
     const typeId = this.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air";
     return {
       typeId, localizationKey: "tile." + typeId.split(":")[1] + ".name", location: { x, y, z },
+      getComponent(bilesen) {
+        if (bilesen !== "minecraft:inventory") return undefined;
+        const ic = dim.icerik.get(anahtar(x, y, z));
+        if (!ic) return undefined;
+        return { container: { size: ic.length, getItem: (i) => ic[i], setItem: (i, esya) => { ic[i] = esya; } } };
+      },
       setType(yeni) {
         if (typeof yeni !== "string" || !yeni.startsWith("minecraft:")) throw new Error("gecersiz blok: " + yeni);
+        dim.yitenEsya += dim.icerik.get(anahtar(x, y, z))?.filter(Boolean).length ?? 0;
+        dim.icerik.delete(anahtar(x, y, z));
         dim.bloklar.set(anahtar(x, y, z), yeni);
         dim.yazilan++;
       },
     };
   }
   getBiome(yer) { return { id: this.biyom(yer) }; }
+  spawnItem(esya, yer) {
+    if (typeof esya?.typeId !== "string") throw new Error("spawnItem bir ItemStack ister");
+    for (const k of "xyz") if (typeof yer?.[k] !== "number") throw new Error("gecersiz yer");
+    this.dusenler.push({ typeId: esya.typeId, amount: esya.amount, yer });
+    return {};
+  }
   getEntities(secenek = {}) {
     for (const k of Object.keys(secenek)) if (k !== "location" && k !== "maxDistance") throw new Error("taklitte olmayan sorgu secenegi: " + k);
     const { location: o, maxDistance: r } = secenek;
@@ -156,6 +173,11 @@ export const __sim = {
       } };
     dim.moblar.push(m);
     return m;
+  },
+  // Icinde esya olan blok (ocak, huni, shulker kutusu): esyalar [[kimlik, adet]].
+  kap(dim, x, y, z, typeId, esyalar) {
+    dim.bloklar.set(anahtar(x, y, z), typeId);
+    dim.icerik.set(anahtar(x, y, z), [undefined, ...esyalar.map(([ad, n]) => new ItemStack(ad, n))]);
   },
   oku(dim, x, y, z) { return dim.bloklar.get(anahtar(x, y, z)) ?? "minecraft:air"; },
   katil(p) { if (!oyuncular.includes(p)) oyuncular.push(p); },

@@ -64,6 +64,8 @@ function sahne(ek = () => {}) {
 }
 // Korumayi gecir, sonra bir saniye daha oyna.
 function korumadanSonra() { __sim.tick(KORUMA + 20); }
+// Yere dusen esyalar: "kimlik x adet", sirali.
+const dusenler = (dim) => dim.dusenler.map((d) => `${d.typeId}x${d.amount}`).sort().join(" ");
 
 // ------------------------------------------------- gri paket
 // Motor ayni; yesil icin asagidaki butun senaryolar kosar. Gri icin tablonun
@@ -146,6 +148,19 @@ if (RENK.ad === "gri") {
     __sim.mob(dim, "minecraft:sheep", 0.5, 64, 0.5).yun = yun;
     __sim.tick(2);
     ok(p.olu === olur, ad);
+  }
+  {
+    // Bolgedeki ocak, huni ve firlatici kalkar ama icindekiler kalir.
+    const dim = __sim.yeniDunya();
+    __sim.kap(dim, 1, 64, 0, "minecraft:furnace", [["minecraft:iron_ingot", 7]]);
+    __sim.kap(dim, 2, 64, 0, "minecraft:hopper", [["minecraft:diamond", 2]]);
+    __sim.kap(dim, 3, 63, 0, "minecraft:dispenser", [["minecraft:arrow", 30]]);
+    const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+    __sim.dogur(p, true);
+    __sim.tick(21);
+    ok(__sim.oku(dim, 1, 64, 0) === "minecraft:air" && __sim.oku(dim, 3, 63, 0) === T, "gri: bolgedeki ocak kalkar, zemindeki firlatici turuncuya doner");
+    ok(dim.yitenEsya === 0 && dusenler(dim) === "minecraft:arrowx30 minecraft:diamondx2 minecraft:iron_ingotx7",
+       "gri: ocagin, huninin, firlaticinin icindekiler yere dokulur", `${dim.yitenEsya} yigin yitti; ${dusenler(dim)}`);
   }
   ok(Object.keys(RENK.bloklar).length >= 100 && Object.keys(RENK.moblar).length >= 10, "gri: listeler dolu");
   ok(olmeyen.length === 0, "gri: listedeki her blok ve mob oldurur", olmeyen.join(", "));
@@ -648,6 +663,28 @@ function sahneMob(ek) {
   __sim.tick(YERLESME + 1);
   ok(uyarilar.length === 0, "zemin dosenirken yuklenmemis chunk hata atmaz", uyarilar[0]);
   ok(__sim.oku(dim, 4, 63, 0) === "minecraft:orange_concrete", "yuklenmemis sutunun otesi yine dosenir");
+}
+
+// ------------------------------------------------- 6c. bolgedeki envanterli bloklar
+{
+  // Yesil shulker kutusu (ustte) ve zemin hizasindaki sandik: ikisi de gider,
+  // icindekiler yere, turuncu zeminin USTUNE dokulur.
+  const dim = __sim.yeniDunya();
+  __sim.kap(dim, 1, 64, 0, "minecraft:green_shulker_box", [["minecraft:diamond", 3], ["minecraft:apple", 2]]);
+  __sim.kap(dim, -2, 63, 0, "minecraft:chest", [["minecraft:emerald", 4]]);
+  __sim.kap(dim, 8, 64, 0, "minecraft:green_shulker_box", [["minecraft:stick", 1]]);   // bolgenin disinda
+  const p = __sim.oyuncu(dim, 0.5, 64, 0.5);
+  __sim.dogur(p, true);
+  __sim.tick(YERLESME + 1);
+  ok(__sim.oku(dim, 1, 64, 0) === "minecraft:air" && __sim.oku(dim, -2, 63, 0) === "minecraft:orange_concrete", "bolgedeki kutu kalkar, zemindeki sandik turuncuya doner");
+  ok(dim.yitenEsya === 0 && dusenler(dim) === "minecraft:applex2 minecraft:diamondx3 minecraft:emeraldx4",
+     "bolgedeki envanterli blogun icindekiler yere dokulur", `${dim.yitenEsya} yigin yitti; ${dusenler(dim)}`);
+  ok(dim.dusenler.every((d) => d.yer.y >= 64), "dokulen esyalar zeminin ustune duser", dim.dusenler.map((d) => d.yer.y).join(","));
+  ok(__sim.oku(dim, 8, 64, 0) === "minecraft:green_shulker_box", "bolgenin disindaki kutuya dokunulmaz");
+  __sim.baskaOlum(p);
+  __sim.dogur(p);
+  __sim.tick(YERLESME + 1);
+  ok(dim.dusenler.length === 3, "yeniden doguste ayni esyalar bir daha dokulmez", dim.dusenler.length);
 }
 
 // ------------------------------------------------- 7. dunyanin kenarlari
