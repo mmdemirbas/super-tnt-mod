@@ -1742,6 +1742,18 @@ for (const [ad, typeId, yuva] of [["totem", "minecraft:totem_of_undying", "Offha
   eq(adet(), 1, `${ad}: tukenince yine geri geliyor`);
 }
 
+// ---- 44. Takim Asasi: moba DOKUNMAK da takima katar
+{
+  settle();
+  const p = fresh();
+  const inek = __sim.addMob("minecraft:cow", { x: 2, y: 64, z: 0 });
+  __sim.fire("before", "playerInteractWithEntity",
+    { player: p, target: inek, itemStack: { typeId: "stnt:takim_asasi" }, cancel: false });
+  __sim.tick(3);
+  ok(inek.hasTag(`stnt_team:${p.id}`), "Takim Asasi ile dokunulan mob takima katiliyor",
+     JSON.stringify(inek.tags || []));
+}
+
 report();
 
 function report() {
