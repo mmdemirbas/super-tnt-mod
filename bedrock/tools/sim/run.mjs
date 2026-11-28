@@ -1678,6 +1678,22 @@ const fitilli = () => __sim.state.entities.filter((e) => e.typeId.endsWith("_pri
   eq(patlama(), 1, "bosalan parcadaki TNT toplam bir kez patliyor");
 }
 
+// ---- 41. sahip kapisi acikken cikilirsa kapi kaybolmaz
+for (const [ad, bos] of [["cikis", false], ["uzaklasma", true]]) {
+  settle();
+  const p = fresh();
+  __sim.setBlock(OW, 5, 64, 5, "stnt:sahip_kapi");
+  const b = p.dimension.getBlock({ x: 5, y: 64, z: 5 });
+  __sim.fire("after", "playerPlaceBlock", { block: b, player: p, dimension: p.dimension });
+  __sim.fire("before", "playerInteractWithBlock", { block: b, player: p });
+  __sim.tick(5);
+  eq(bl(5, 64, 5), "minecraft:air", `kapi (${ad}): sahibi acabiliyor`);
+  if (bos) { __sim.state.unloaded = () => true; __sim.tick(200); __sim.state.unloaded = null; }
+  else __sim.sertReload();
+  __sim.tick(200);
+  eq(bl(5, 64, 5), "stnt:sahip_kapi", `kapi (${ad}): geri donuyor`);
+}
+
 report();
 
 function report() {
