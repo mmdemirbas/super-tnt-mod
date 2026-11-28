@@ -119,5 +119,17 @@ gonder zeynep
 bekle "tek tablet istenince kablosuz kesif yine yapilir" "SERZ" "$GIDEN"
 bekle "tek tablet istenince oteki eksik sayilmaz" "sifir" "$(sifir_mi)"
 
+sahne "SERO SERZ" ""
+BOZUK=SERO gonder
+bekle "boyutu uyusmayan gonderim cikisi sifir yapmaz" "sifir degil" "$(sifir_mi)"
+bekle "bir tablette hata olsa da oteki paketi alir" "SERO SERZ" "$GIDEN"
+# deploy.sh tek basina cagrildiginda da ayni sozlesme
+sahne "SERO SERZ" ""
+env PATH="$SAHTE_PATH" DURUM="$TMP/durum" BOZUK=SERO bash "$KOK/deploy/deploy.sh" --no-build \
+  --file "$KOK/hepsibenim/out/HepsiBenim.mcaddon" >/dev/null 2>&1
+CIKIS=$?
+bekle "deploy.sh tek basina: boyut uyusmazliginda sifir degil" "sifir degil" "$(sifir_mi)"
+bekle "deploy.sh tek basina: oteki cihaza yine gonderir" "SERO SERZ" "$(sort "$TMP/durum/gonderilen" | tr '\n' ' ' | sed 's/ $//')"
+
 printf '\n%d gecti, %d kaldi\n' "$gecti" "$kaldi"
 [ "$kaldi" -eq 0 ]
