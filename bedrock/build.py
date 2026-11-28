@@ -95,6 +95,8 @@ CHANGES = {
         "Mob Dondurucu TNT artık evini ve sandığını silmiyor, yalnız boşlukları dolduruyor.",
         "Portal Silahı artık sandığın ya da bloğun yerine portal koymuyor.",
         "Bir portal kırılır ya da patlarsa eşi de kalkıyor; kimse çukura ışınlanmıyor.",
+        "Büyüme ve normale dönme artık odanın yüksekliğini doğru ölçüyor.",
+        "İnciyle ya da ışınlanma gücüyle artık duvarın içine sıkışmıyorsun.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -5048,7 +5050,9 @@ function itemAction(player, a) {
       case "teleport": {
         const hit = player.getBlockFromViewDirection({ maxDistance: 48 });
         if (hit) {
-          try { player.teleport({ x: hit.block.location.x + 0.5, y: hit.block.location.y + 1, z: hit.block.location.z + 0.5 }); } catch (e) {}
+          const yer = isinlanmaYeri(dim, hit);
+          if (!yer) { try { player.onScreenDisplay.setActionBar(YER_YOK); } catch (e) {} break; }
+          try { player.teleport(yer); } catch (e) {}
         }
         if (a.give) { try { player.runCommand(`give @s ${a.give} 1`); } catch (e) {} }
         break;
@@ -5362,11 +5366,12 @@ function blockMorphUse(pl) {
     morphTo(pl, "st:morph_human", "İnsana geri döndün");
     return;
   }
-  // Bakilan blogun USTUNE, kare ortasina otur: blok izgarasiyla hizalaninca
-  // gercekten konmus bir blok gibi gorunur.
-  const b = hit.block.location;
+  // Bakilan blogun USTUNE (doluysa yuzunun onune), kare ortasina otur: blok
+  // izgarasiyla hizalaninca gercekten konmus bir blok gibi gorunur.
+  const yer = isinlanmaYeri(pl.dimension, hit);
+  if (!yer) { try { pl.onScreenDisplay.setActionBar(YER_YOK); } catch (e) {} return; }
   try {
-    pl.teleport({ x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 1, z: Math.floor(b.z) + 0.5 });
+    pl.teleport(yer);
     pl.onScreenDisplay.setActionBar("§aYerleştin! §7Gökyüzüne bakıp basılı tut → insan");
     spray(pl.dimension, pl.location, "minecraft:basic_smoke_particle", 12, 0.4);
   } catch (e) {}
@@ -5539,7 +5544,9 @@ function morphAct(p, act, pw) {
       try { p.onScreenDisplay.setActionBar("§7Işınlanmak için bir yere bak"); } catch (e) {}
       return 10;
     }
-    p.teleport({ x: hit.block.location.x + 0.5, y: hit.block.location.y + 1, z: hit.block.location.z + 0.5 });
+    const yer = isinlanmaYeri(dim, hit);
+    if (!yer) { try { p.onScreenDisplay.setActionBar(YER_YOK); } catch (e) {} return 10; }
+    p.teleport(yer);
     spray(dim, p.location, "minecraft:mob_portal", 20, 1);
     return pw.cd || 30;
   }
@@ -6774,18 +6781,48 @@ function releaseCamera(p) {      // kamerayi birak: normal ilk-sahis geri gelir
 // disi ekrani siyah yapar). Tablonun nasil hesaplandigi build.py SIZE_CAM_FWD.
 const SIZE_CAM_FWD = __SIZE_CAM_FWD__;
 const SIZE_H = __SIZE_H__;            // st:size -> carpisma yuksekligi (blok)
-// Oyuncunun BASININ ustunde hedef yukseklige kadar yer var mi? Yalnizca kendi
+// Oyuncunun hedef boyunun kaplayacagi hucreler bos mu? Yalnizca kendi
 // sutununa bakilir: tuzak durumu alcak TAVAN. Yanlara bakmiyoruz, cimen/cicek
 // yuzunden bosuna reddetmeyelim; genislik zaten Minecraft tarafindan disari
 // iterek cozuluyor, asil sikisma dikeyde oluyor.
 const GECIRGEN = new Set(["minecraft:air", "minecraft:water", "minecraft:flowing_water"]);
+const BITKILER = new Set(["minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern",
+  "minecraft:large_fern", "minecraft:deadbush", "minecraft:vine", "minecraft:snow_layer",
+  "minecraft:brown_mushroom", "minecraft:red_mushroom", "minecraft:dandelion", "minecraft:poppy",
+  "minecraft:blue_orchid", "minecraft:allium", "minecraft:azure_bluet", "minecraft:oxeye_daisy",
+  "minecraft:cornflower", "minecraft:lily_of_the_valley", "minecraft:wither_rose",
+  "minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony"]);
+function bitkiMi(t) { return BITKILER.has(t) || t.endsWith("_sapling") || t.endsWith("_tulip"); }
+// Icinde durulabilen hucre: hava, su, bitki, mesale. Lav DEGIL.
+function gecilebilir(t) { return GECIRGEN.has(t) || bitkiMi(t) || t.endsWith("torch"); }
+// Bakilan bloga isinlanma hedefi; ayak ve bas hucresi gecilebilir olmali. Once
+// blogun ustu; doluysa (duvarin yan yuzu) vurulan yuzun onu. Yoksa null —
+// eskiden duvarin icine isinlanip bogulunuyordu.
+const YUZ_ONU = { Up: [0, 1, 0], Down: [0, -2, 0], North: [0, 0, -1], South: [0, 0, 1],
+                  East: [1, 0, 0], West: [-1, 0, 0] };
+const YER_YOK = "§cOraya sığmazsın — açık bir yer seç";
+function isinlanmaYeri(dim, hit) {
+  const l = hit.block.location;
+  const x = Math.floor(l.x), y = Math.floor(l.y), z = Math.floor(l.z);
+  for (const [dx, dy, dz] of [[0, 1, 0], YUZ_ONU[hit.face] || [0, 1, 0]]) {
+    try {
+      const ayak = dim.getBlock({ x: x + dx, y: y + dy, z: z + dz });
+      const bas = dim.getBlock({ x: x + dx, y: y + dy + 1, z: z + dz });
+      if (ayak && bas && gecilebilir(ayak.typeId) && gecilebilir(bas.typeId))
+        return { x: x + dx + 0.5, y: y + dy, z: z + dz + 0.5 };
+    } catch (e) {}
+  }
+  return null;
+}
 function tavanVarMi(pl, hedefY) {
   const l = pl.location, dim = pl.dimension;
   const x = Math.floor(l.x), z = Math.floor(l.z), y0 = Math.floor(l.y);
-  for (let dy = 2; dy <= Math.ceil(hedefY); dy++) {
+  // Ayak hucresi (dy=0) haric: orada zaten duruyor (yarim blok da olabilir).
+  const ust = Math.floor(l.y + hedefY - 0.001) - y0;
+  for (let dy = 1; dy <= ust; dy++) {
     try {
       const b = dim.getBlock({ x, y: y0 + dy, z });
-      if (b && !GECIRGEN.has(b.typeId)) return false;
+      if (b && !gecilebilir(b.typeId)) return false;
     } catch (e) {}
   }
   return true;

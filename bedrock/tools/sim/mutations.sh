@@ -138,8 +138,8 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '    pl.teleport({ x: Math.floor(b.x) + 0.5, y: Math.floor(b.y) + 1, z: Math.floor(b.z) + 0.5 });'
-new = '    pl.teleport({ x: b.x, y: b.y + 1, z: b.z });'
+old = '        return { x: x + dx + 0.5, y: y + dy, z: z + dz + 0.5 };'
+new = '        return { x: x + dx, y: y + dy, z: z + dz };'
 assert s.count(old) == 1
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYX
