@@ -1523,6 +1523,60 @@ const portallar = () => JSON.parse(mc.world.getDynamicProperty("stnt:portals") |
   mc.world.setDynamicProperty("stnt:portals", "[]");
 }
 
+// ---- 36. yok olan portal: iki kayit da silinir, esi de kalkar
+const portalKoy = (p, x, z, c) => {
+  __sim.setBlock(OW, x, 64, z, `stnt:portal_${c}`);
+  __sim.fire("after", "playerPlaceBlock", { block: p.dimension.getBlock({ x, y: 64, z }), player: p, dimension: p.dimension });
+};
+const portalKir = (p, x, z, c) => {
+  __sim.setBlock(OW, x, 64, z, "minecraft:air");
+  __sim.fire("after", "playerBreakBlock", { block: p.dimension.getBlock({ x, y: 64, z }), player: p,
+    dimension: p.dimension, brokenBlockPermutation: { type: { id: `stnt:portal_${c}` } } });
+};
+{
+  settle();
+  const p = fresh();
+  p.location = { x: 50, y: 64, z: 50 };
+  mc.world.setDynamicProperty("stnt:portals", "[]");
+  portalKoy(p, 10, 10, 5); portalKoy(p, 200, 200, 5);
+  __sim.tick(20);
+  __sim.setBlock(OW, 200, 64, 200, "minecraft:air");         // TNT patlatti: kirma olayi yok
+  __sim.tick(20);
+  eq(bl(10, 64, 10), "minecraft:air", "patlayan portalin esi de kalkiyor");
+  eq(portallar().length, 0, "patlayan portal ciftinin iki kaydi da siliniyor");
+  p.location = { x: 10.5, y: 65, z: 10.5 };
+  __sim.tick(20);
+  eq(p.location.x, 10.5, "yok olan portala kimse isinlanmiyor");
+
+  p.location = { x: 50, y: 64, z: 50 };
+  portalKoy(p, 300, 300, 6); portalKoy(p, 400, 400, 6);
+  __sim.tick(20);
+  portalKir(p, 300, 300, 6);
+  __sim.tick(20);
+  eq(bl(400, 64, 400), "minecraft:air", "elle kirilan portalin esi de gidiyor");
+
+  portalKoy(p, 500, 500, 7); portalKoy(p, 600, 600, 7);
+  __sim.tick(20);
+  __sim.state.unloaded = (d, l) => l.x >= 590;
+  portalKir(p, 500, 500, 7);
+  __sim.tick(20);
+  __sim.state.unloaded = null;
+  __sim.tick(20);
+  eq(bl(600, 64, 600), "minecraft:air", "uzaktaki es, parcasi yuklenince kalkiyor");
+  eq(portallar().length, 0, "uzaktaki esin kaydi da siliniyor");
+
+  // 1.56'dan kalma bayat kayit (blogu coktan yok) saglam cifti goturmesin.
+  mc.world.setDynamicProperty("stnt:portals", JSON.stringify([
+    { c: 4, d: OW, x: 700, y: 64, z: 700 }, { c: 4, d: OW, x: 710, y: 64, z: 700 },
+    { c: 4, d: OW, x: 720, y: 64, z: 700 }]));
+  __sim.setBlock(OW, 710, 64, 700, "stnt:portal_4");
+  __sim.setBlock(OW, 720, 64, 700, "stnt:portal_4");
+  __sim.tick(20);
+  ok(bl(710, 64, 700) === "stnt:portal_4" && bl(720, 64, 700) === "stnt:portal_4" && portallar().length === 2,
+     "eski surumun bayat kaydi saglam portallari silmiyor", JSON.stringify(portallar()));
+  mc.world.setDynamicProperty("stnt:portals", "[]");
+}
+
 report();
 
 function report() {
