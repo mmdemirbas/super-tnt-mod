@@ -102,6 +102,7 @@ CHANGES = {
         "Sahip Kapısı açıkken oyundan çıksan da artık kaybolmuyor.",
         "Şifreli Sandık artık boş şifre kabul etmiyor.",
         "Tükenmez totem ve zırh, sol ele ya da üstüne takınca artık kopyalanmıyor.",
+        "Takım Asası artık moba dokununca da çalışıyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -5270,7 +5271,9 @@ function recruitToTeam(player, target) {
 world.beforeEvents.playerInteractWithEntity.subscribe((ev) => {
   try {
     if (!ev.itemStack || ev.itemStack.typeId !== "stnt:takim_asasi") return;
-    recruitToTeam(ev.player, ev.target);
+    // before-olayinda addTag salt-okunur hata firlatir (ve burada yutuluyordu).
+    const pl = ev.player, hedef = ev.target;
+    system.run(() => { try { recruitToTeam(pl, hedef); } catch (e) {} });
   } catch (e) {}
 });
 // (2) VURMA hareketi. Mobilde dusman moba dokunmak SALDIRIDIR (interact hic
