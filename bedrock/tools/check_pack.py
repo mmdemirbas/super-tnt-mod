@@ -850,7 +850,7 @@ def check_tooltip_contract(js):
         tr, en, tid = t["trtip"], t["entip"], t["id"]
 
         # (0) Kutuk yikan TNT evin kutuk duvarini da yikar; ipucu bunu soyler.
-        if set(e.get("filter") or []) & {"log", "_log"}:
+        if "_log" in (e.get("filter") or []):
             check("duvar" in tr and "walls" in en,
                   f"{tid}: kutuk yikiyor ama ipucu evlerin kutuk duvarlarini soylemiyor")
 

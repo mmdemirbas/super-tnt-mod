@@ -103,6 +103,7 @@ CHANGES = {
         "Şifreli Sandık artık boş şifre kabul etmiyor.",
         "Tükenmez totem ve zırh, sol ele ya da üstüne takınca artık kopyalanmıyor.",
         "Takım Asası artık moba dokununca da çalışıyor.",
+        "Odun TNT artık tahta kapını ve basınç plakanı yok etmiyor.",
     ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
@@ -1069,10 +1070,10 @@ TNTS = [
          effect=dict(kind="transform", radius=12, perTick=800, palette=[
              f"stnt:lego_{c}" for c in ["red", "blue", "yellow", "green", "orange", "purple", "lime", "white"]])),
     dict(id="wood_tnt", tr="Odun TNT", en="Wood TNT",
-         trtip="Yakındaki ağaçları yok eder (gövde ve yapraklar).",
-         entip="Destroys nearby trees (logs and leaves).",
+         trtip="Yakındaki ağaçları yok eder (gövde ve yapraklar). Kütükten ev duvarları da gider.",
+         entip="Destroys nearby trees (logs and leaves). Log walls of houses go too.",
          color=((110, 82, 48), (134, 100, 60), (90, 66, 40)), mat="minecraft:oak_log",
-         effect=dict(kind="break", radius=10, filter=["log", "leaves", "wood"], perTick=500, power=1)),
+         effect=dict(kind="break", radius=10, filter=["_log", "leaves", "_wood"], perTick=500, power=1)),
     dict(id="gravity_tnt", tr="Yerçekimi TNT", en="Gravity TNT",
          trtip="Yakındaki canlıları 10 sn havaya kaldırır — inerken dikkat!",
          entip="Lifts nearby creatures for 10s - mind the landing!",
