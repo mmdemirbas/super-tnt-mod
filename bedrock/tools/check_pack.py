@@ -911,6 +911,57 @@ def check_tooltip_contract(js):
             check("herkese" not in tr,
                   f"{tid}: kod yalnizca oyunculara veriyor, TR ipucu 'herkese' diyor")
 
+    # --- 2026-11-29: ipucu kodun yaptigi yikimi ve sinirlari soylemeli. Her
+    #     satir (kimler, TR'de gecmesi gerekenler, EN'de gecmesi gerekenler).
+    def soyler(rid, row, tr_words, en_words):
+        tr, en = row["trtip"].lower(), row["entip"].lower()
+        for w in tr_words:
+            check(w.lower() in tr, f"{rid}: ipucu '{w}' demiyor")
+        for w in en_words:
+            check(w.lower() in en, f"{rid}: ingilizce ipucu '{w}' demiyor")
+
+    for t in build.TNTS:
+        e = t.get("effect") or {}
+        # Blogu geri donussuz degistiren TNT: sandigi da icindekilerle siler.
+        if e.get("kind") == "transform" or (e.get("kind") == "place" and not e.get("onlyAir")):
+            soyler(t["id"], t, ("kalıcı", "sandık"), ("permanent", "chest"))
+        if e.get("kind") == "heal":
+            soyler(t["id"], t, ("Can Artırıcı",), ("Health Booster",))
+    blok_sozleri = {
+        "owner_chest": (("saklamaz", "kırabilir"), ("stores nothing", "anyone can break")),
+        "password_chest": (("saklamaz", "5 elmas", "ekranda görün"),
+                           ("stores nothing", "5 diamonds", "on screen")),
+        "owner_door": (("4 sn", "kırabilir"), ("4s", "can still break")),
+        "portal_end": (("tek yön", "ejderha"), ("one way", "dragon")),
+        "fake_tnt": (("yakındaki",), ("nearby",)),
+    }
+    for blk in build.BLOCKS:
+        if blk.get("kind") in blok_sozleri:
+            soyler(blk["id"], blk, *blok_sozleri[blk["kind"]])
+            if blk.get("kind") == "fake_tnt":
+                check("sadece" not in blk["trtip"].lower() and "only you" not in blk["entip"].lower(),
+                      f"{blk['id']}: patlama yakindakine de hasar veriyor, ipucu 'sadece sen' diyor")
+    for it in build.ITEMS:
+        tur = (it.get("action") or {}).get("type")
+        if tur in ("laser", "tunnel", "frisbee"):      # setType(air): esya dusmez
+            soyler(it["id"], it, ("düşmez", "sandık"), ("no drops", "chest"))
+        if it.get("kind") == "tnt_armor":
+            soyler(it["id"], it, ("sen de",), ("you can get hurt",))
+        if tur == "morph_reset":
+            soyler(it["id"], it, ("blok kırar", "ateş"), ("break blocks", "fire"))
+        if tur == "team_wand":
+            soyler(it["id"], it, ("öldüren",), ("killing blow",))
+        if tur == "heal_boost" and it["action"].get("forever"):
+            soyler(it["id"], it, ("Temizleyici", "Kalp TNT"), ("Cleanse", "Heart TNT"))
+        if it["id"] == "dev_creeper_yumurta":
+            soyler(it["id"], it, ("blokları yıkar",), ("breaks blocks",))
+    # Yalniz yaratici modda bulunan malzemeyle yapilan seyi ipucu soylemeli.
+    yaratici = {"minecraft:bedrock", "minecraft:command_block"}
+    for row in build.TNTS + build.ITEMS + build.BLOCKS:
+        tarif = build.recipe_of(row["id"]) or {}
+        if yaratici & set(tarif.get("key", {}).values()):
+            soyler(row["id"], row, ("yaratıcı",), ("creative",))
+
     for it in build.ITEMS:
         a = it.get("action") or {}
         tip = it["trtip"]
