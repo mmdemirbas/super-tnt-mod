@@ -21,7 +21,7 @@ söylüyorlar. Böyle böyle bir TNT modu, Zeynep TNT'den Kıyamet TNT'ye 70 pat
 değiştirmeye ve dev canavarlara büyüdü.
 
 <!-- katalog -->
-**v1.56.0 · 71 TNT · 51 blok · 55 eşya · 4 canavar · 135 kılık** — tam liste [katalogda](docs/KATALOG.md).
+**v1.56.0 · 71 TNT · 51 blok · 54 eşya · 4 canavar · 135 kılık** — tam liste [katalogda](docs/KATALOG.md).
 <!-- /katalog -->
 
 ![71 TNT, paketin kendi dokularıyla](docs/tnt-duvari.svg)

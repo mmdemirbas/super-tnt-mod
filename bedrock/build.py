@@ -92,10 +92,9 @@ CHANGES = {
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
         "Yapılışı 8 magma bloğu ve 1 TNT. Patlamadan kaç, yoksa lava düşersin!",
+        "Rüzgâr Çapası kaldırıldı.",
     ],
     "1.55.0": [
-        "Yeni: Rüzgâr Çapası. Rüzgâr Saldırısı taşırsan onları fırlatır.",
-        "Rüzgâr Saldırısı yoksa iki bloğa tıkla: arası havaya döner.",
         "Craft Baltası büyük alanları artık deliksiz dolduruyor.",
     ],
     "1.54.0": [
@@ -1500,22 +1499,6 @@ ITEMS = [
          trtip="Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun.",
          entip="Right-click a point, right-click again to fill between.",
          color=(150, 110, 66), action=dict(type="fill_axe")),
-    # Ruzgar Capasi: envanterde vanilya Ruzgar Saldirisi (minecraft:wind_charge)
-    # varsa onu firlatir; yoksa Craft Baltasi'nin tersini yapar, iki nokta
-    # arasini havaya cevirir. Hangi isi yapacagini envanter belirler.
-    # speed: blok/tick; elle atilan Ruzgar Saldirisi 1.5 (vanilya "power").
-    # cooldown: tick; vanilyada elle atis 10 tick bekler.
-    dict(id="ruzgar_capasi", tr="Rüzgâr Çapası", en="Wind Hoe", kind="raycast",
-         trtip="Envanterinde Rüzgâr Saldırısı varsa sağ tıkla: baktığın yöne fırlatır, her atış "
-               "bir tane harcar (yaratıcı modda harcamaz). Yoksa bir bloğa, sonra ikinci bloğa "
-               "tıkla: iki blok ve aradaki her şey kalıcı olarak havaya döner. Hiçbir şey düşmez, "
-               "sandığın içindekiler de gider; bedrock kalır.",
-         entip="If you carry Wind Charges, right-click: it fires one where you look, each shot "
-               "uses one (not in creative). Without them, tap a block, then a second one: both "
-               "blocks and everything between turn into air for good. Nothing drops, chest "
-               "contents are lost too; bedrock stays.",
-         color=(160, 214, 236), hand_equipped=True,
-         action=dict(type="wind_hoe", speed=2.5, cooldown=5)),
     # Takim Asasi: bir mob'a dokun/vur -> senin takimina katilir. Ayni takimdaki
     # mob'lar birbirini olduremez (afterEvents.entityHurt ile hasar geri
     # iyilestirilir). Etiket save/reload'da mob'da kalir. Tablette dusman moba
@@ -1742,7 +1725,7 @@ SYMBOL_IDS = (
     "lightning_spell",
     "sahte_elmas_kilic", "sahte_elmas_kazma", "sahte_elmas_balta",
     "sahte_elmas_kurek", "sahte_elmas_capa",
-    "rehber", "ruzgar_capasi",
+    "rehber",
 )
 # ARKAPLANI BOYALI kalan tek iki ikon. Ikisi de bir ISIK/DALGA etkisi cizer:
 # saydam zeminde dalgalar havada asili duruyor gibi duruyordu, koyu zemin
@@ -1992,22 +1975,6 @@ def symbol_texture(path, item_id):
             px(x, 5, (90, 160, 110)); px(x, 11, (90, 160, 110))
         vline(2, 5, 11, (90, 160, 110)); vline(13, 5, 11, (90, 160, 110))
         disc(5, 8, 1, (150, 180, 150)); hline(7, 9, 12, (90, 160, 110)); hline(9, 9, 12, (90, 160, 110))
-    elif iid == "ruzgar_capasi":
-        # Sahte elmas capayla ayni durus ve ayni "П" baslik; sap Ruzgar
-        # Cubugu'nun soluk morumsu mavisi, baslik ruzgar beyazi. Sagdaki iki
-        # cizginin ucu yukari kivrilir, ruzgari cizer: envanterde "capa" ile
-        # "ruzgar" ayni anda okunsun.
-        WL, WM, WD = (236, 248, 252), (160, 214, 236), (84, 140, 180)   # ruzgar
-        RL, RD = (206, 212, 246), (120, 124, 196)                        # ruzgar cubugu
-        for i in range(8):                                # sap: (2,14) -> (9,7)
-            px(2 + i, 14 - i, RD); px(3 + i, 14 - i, RL)
-        hline(3, 4, 10, WL); hline(4, 4, 10, WM)          # sola uzanan kol
-        rect(9, 5, 10, 6, WM); vline(10, 5, 6, WD)        # sapa inen boyun
-        rect(4, 5, 5, 6, WM); hline(6, 4, 5, WD)          # asagi bakan agiz
-        # Ruzgar cizgileri ORTA mavide: soluk renk envanterin gri zemininde
-        # kayboluyordu.
-        hline(9, 11, 13, WD); px(14, 8, WD); px(13, 7, WD); px(12, 8, WD)    # ust ruzgar
-        hline(12, 8, 12, WD); px(13, 11, WD); px(12, 10, WD); px(11, 11, WD) # alt ruzgar
     elif iid.startswith("sahte_elmas_"):
         # TUZAGIN TAMAMI IKONDA. Bu alet ancak envanterde gercek bir elmas
         # aleti gibi okunursa is goruyor: ayni elmas mavisi, ayni ahsap sap,
@@ -2832,7 +2799,6 @@ RECIPES = {
     "blood_sword":        dict(pattern=["R", "R", "B"], key={"R": "minecraft:redstone_block", "B": "minecraft:bone"}),
     "heart_axe":          dict(pattern=["RR", "RS", " S"], key={"R": "minecraft:redstone_block", "S": "minecraft:stick"}),
     "craft_axe":          dict(pattern=["CC", "CS", " S"], key={"C": "minecraft:crafting_table", "S": "minecraft:stick"}),
-    "ruzgar_capasi":      dict(pattern=["BB", " S", " S"], key={"B": "minecraft:breeze_rod", "S": "minecraft:stick"}),
     "grappling_hook":     dict(pattern=["  H", " S ", "S  "], key={"H": "minecraft:tripwire_hook", "S": "minecraft:iron_chain"}),
     "takim_asasi":        dict(pattern=["  E", " S ", "S  "], key={"E": "minecraft:emerald_block", "S": "minecraft:stick"}),
     "donusum_asasi":      dict(pattern=["  A", " S ", "S  "], key={"A": "minecraft:amethyst_cluster", "S": "minecraft:stick"}),
@@ -2927,7 +2893,6 @@ for _row in ITEMS + BLOCKS:
 # tarifin her malzemesinin burada karsiligi oldugunu tutar.
 VANILLA = {
     "minecraft:blue_wool":           ("mavi yün", "blue wool"),
-    "minecraft:breeze_rod":          ("rüzgâr çubuğu", "breeze rod"),
     "minecraft:brown_wool":          ("kahverengi yün", "brown wool"),
     "minecraft:chest":               ("sandık", "chest"),
     "minecraft:cyan_wool":           ("camgöbeği yün", "cyan wool"),
@@ -3840,8 +3805,6 @@ def build():
             # sag tikla varligi cagir; Super TNT grubunda gorunur
             icomps["minecraft:entity_placer"] = {"entity": it['spawn']}
             icomps["minecraft:max_stack_size"] = 16
-        if it.get('hand_equipped'):
-            icomps["minecraft:hand_equipped"] = True
         if it.get('durability'):
             icomps["minecraft:durability"] = {"max_durability": it['durability']}
         if it.get('enchant_slot'):
@@ -4748,7 +4711,7 @@ function megaTree(player, a) {
   spray(dim, base, "minecraft:crop_growth_emitter", 40, 3);
 }
 
-// ---- Iki tikli kutu: Craft Baltasi doldurur, Ruzgar Capasi bosaltir.
+// ---- Iki tikli kutu (Craft Baltasi).
 // Ilk tik noktayi oyuncuya ozel bir DUNYA ozelligine yazar (cikip girince de
 // durur) ve null doner; ikinci tik kutuyu doner. `extra` ilk noktayla
 // birlikte saklanan bilgidir (Craft Baltasi icin doldurma blogu). Boyut
@@ -4811,58 +4774,6 @@ function boxJob(dim, box, limit, visit, done) {
       try { done(changed); } catch (e) {}
     }
   }, 1);
-}
-
-// ---- Ruzgar Capasi. Envanterde vanilya Ruzgar Saldirisi (minecraft:wind_charge)
-// varsa birini harcayip bakilan yone firlatir ve true doner; yoksa false
-// doner, capa iki nokta arasini havaya cevirir.
-// Bekleme yalniz atisa uygulanir ve beklerken de true doner: hizli iki tik
-// bir atis ile bir "ilk nokta" uretmesin, cocuk secimin neden basladigini
-// anlayamaz.
-const windCd = new Map();
-function fireWindCharge(player, a) {
-  const inv = player.getComponent("minecraft:inventory");
-  const con = inv && inv.container;
-  if (!con) return false;
-  let slot = -1, total = 0;
-  for (let i = 0; i < con.size; i++) {
-    const it = con.getItem(i);
-    if (it && it.typeId === "minecraft:wind_charge") { if (slot < 0) slot = i; total += it.amount; }
-  }
-  if (slot < 0) return false;
-  const now = system.currentTick;
-  if ((windCd.get(player.id) || 0) > now) return true;
-  windCd.set(player.id, now + a.cooldown);
-  // Basin bir blok onunde dogar; oyuncunun kendi kutusunda dogan mermi ilk
-  // tick'te ona carpardi.
-  const v = player.getViewDirection(), h = player.getHeadLocation();
-  const proj = player.dimension.spawnEntity("minecraft:wind_charge_projectile",
-    { x: h.x + v.x, y: h.y + v.y, z: h.z + v.z });
-  const pc = proj.getComponent("minecraft:projectile");
-  if (!pc) {
-    // Firlatilamayan mermi havada asili kalirdi (yercekimi 0). Esya harcanmaz,
-    // hata itemAction'in yakalayicisina gider ve cocuga gosterilir.
-    try { proj.remove(); } catch (e) {}
-    throw new Error("wind_charge_projectile: projectile bileseni yok");
-  }
-  // Sahibi oyuncu olsun: ruzgar patlamasi kimin attigini bilir. Atama
-  // reddedilirse atis yine olur.
-  try { pc.owner = player; } catch (e) {}
-  pc.shoot({ x: v.x * a.speed, y: v.y * a.speed, z: v.z * a.speed });
-  let creative = false;
-  try { creative = player.getGameMode() === "creative"; } catch (e) {}
-  if (!creative) {                      // vanilyada da yaratici modda harcanmaz
-    const it = con.getItem(slot);
-    if (it.amount > 1) { it.amount -= 1; con.setItem(slot, it); }
-    else con.setItem(slot, undefined);
-    total--;
-  }
-  try {
-    player.onScreenDisplay.setActionBar(creative ? "§bRüzgâr Saldırısı fırlatıldı"
-      : total > 0 ? `§bRüzgâr Saldırısı fırlatıldı — §f${total}§b kaldı`
-      : "§bSonuncusu fırlatıldı — §7çapa şimdi iki nokta arasını siler");
-  } catch (e) {}
-  return true;
 }
 
 function itemAction(player, a) {
@@ -5155,28 +5066,6 @@ function itemAction(player, a) {
           b.setType(fill); return true;
         }, (n) => {
           try { player.onScreenDisplay.setActionBar(`§a${n} blok dolduruldu (§b${fill.replace("minecraft:", "")}§a)`); } catch (e) {}
-        });
-        break;
-      }
-      case "wind_hoe": {
-        if (fireWindCharge(player, a)) break;
-        const hit = player.getBlockFromViewDirection({ maxDistance: 30 });
-        if (!hit) {
-          try { player.onScreenDisplay.setActionBar(
-            "§7Bir bloğa bak: iki nokta arası havaya döner. Rüzgâr Saldırısı taşırsan onu fırlatır"); } catch (e) {}
-          break;
-        }
-        // Craft Baltasi'ndan ayri anahtar: birinin yarim secimi otekini bozmasin.
-        const box = pickBox(player, dim, hit.block, "stnt:hoe_" + player.id, "",
-          "§eİlk nokta tamam. İkinci noktaya tıkla — arası havaya döner");
-        if (!box) break;
-        // Bedrock kalir: dunyanin tabanini acip cocugu bosluga dusurmesin.
-        boxJob(dim, box, Infinity, (b) => {
-          const t = b.typeId;
-          if (t === "minecraft:air" || t === "minecraft:bedrock") return false;
-          b.setType("minecraft:air"); return true;
-        }, (n) => {
-          try { player.onScreenDisplay.setActionBar(`§a${n} blok havaya döndü`); } catch (e) {}
         });
         break;
       }

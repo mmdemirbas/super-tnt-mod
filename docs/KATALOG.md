@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.56.0: 71 TNT, 51 blok, 55 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.56.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -140,7 +140,6 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Nether İncisi | Sağ tıkla — baktığın yere ışınlanır, Ateş Çubuğu alırsın! |
 | TNT Frizbi | Sağ tıkla — baktığın yerde artı şeklinde yıkım! |
 | Craft Baltası | Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun. |
-| Rüzgâr Çapası | Envanterinde Rüzgâr Saldırısı varsa sağ tıkla: baktığın yöne fırlatır, her atış bir tane harcar (yaratıcı modda harcamaz). Yoksa bir bloğa, sonra ikinci bloğa tıkla: iki blok ve aradaki her şey kalıcı olarak havaya döner. Hiçbir şey düşmez, sandığın içindekiler de gider; bedrock kalır. |
 | Takım Asası | Bir mob'a dokun — takımına katılır. Aynı takımdakiler birbirine saldırmaz! |
 | Dönüşüm Asası | Bir mob'a dokun — o mob olursun! Boşluğa sağ tık — tüm yaratıkların listesi açılır (insana dönmek de orada). Bazılarının özel gücü var: ÇÖMEL (sneak) dene. |
 | Küçültme Topu | Sağ tıkla — bir kademe küçülürsün! En küçükte minicik olursun. |
