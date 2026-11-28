@@ -479,10 +479,10 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: wclock() + saniye * 20 });"
+old = "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: wclock() + saniye * 20, m: 1 });"
 assert s.count(old) == 1
 io.open("bedrock/build.py", "w", encoding="utf-8").write(
-    s.replace(old, "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: system.currentTick + saniye * 20 });", 1))
+    s.replace(old, "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: system.currentTick + saniye * 20, m: 1 });", 1))
 PYX
 run "gecici blok suresi tick sayacina bagli" "gecici blok suresi DUNYA saatine gore yaziliyor"
 cp "$BAK/build.bak" bedrock/build.py

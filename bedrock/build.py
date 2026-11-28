@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 56, 0]
+VERSION = [1, 57, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,9 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.57.0": [
+        "Su TNT artık senin havuzunu ve gölünü kurutmuyor, yalnız kendi suyunu alıyor.",
+    ],
     "1.56.0": [
         "Yeni: Lav Küpü TNT. Altındaki yeri küp şeklinde kazıp lavla doldurur.",
         "Yapılışı 8 magma bloğu ve 1 TNT. Patlamadan kaç, yoksa lava düşersin!",
@@ -5853,48 +5856,87 @@ function rnd(n) { return (Math.random() - 0.5) * n; }
 // Bu seansta yaratilan kayitlarla runTimeout zaten ilgileniyor, o yuzden
 // bellekteki kume onlari supurgeden ayirir. Onceki seanstan kalan kayitlar
 // bellekte olmadigi icin, cevre yuklenir yuklenmez suprulur.
+//
+// YALNIZ TNT'NIN KOYDUGU yer geri alinir. Eskiden kure icindeki o turden her
+// blok siliniyordu: havuz, gol, evdeki buz TNT'nin suyu/buzuyla birlikte gidiyordu.
+// Her kayit, konan hucreleri ayri bir ozellikte bit izi olarak tutar
+// (6 bit = 1 karakter; r=15 icin ~5 KB).
 const TEMP_PROP = "stnt:temp";
-const TEMP_MAX = 24;                     // bkz. TRACK_MAX: kalici ozelligin bayt butcesi var
+const IZ_PREFIX = "stnt:tm:";
+const TEMP_MAX = 64;                     // bkz. TRACK_MAX: kalici ozelligin bayt butcesi var
 const tempSupuruluyor = new Set();       // ayni kaydi iki kez supurmemek icin (yalniz bellek)
+let tempSayac = 0;
+// Hucre sirasi: kup icinde (ux, uy, uz) -> tek sayi.
+function izSira(r, ux, uy, uz) { const n = 2 * r + 1; return ((ux + r) * n + (uy + r)) * n + (uz + r); }
+function izYaz(id, hucreler) {
+  if (!hucreler.length) { try { world.setDynamicProperty(IZ_PREFIX + id, undefined); } catch (e) {} return; }
+  const v = [];
+  for (const i of hucreler) {
+    const k = Math.floor(i / 6);
+    while (v.length <= k) v.push(0);
+    v[k] |= 1 << (i % 6);
+  }
+  try { world.setDynamicProperty(IZ_PREFIX + id, String.fromCharCode(...v.map((x) => 48 + x))); }
+  catch (e) { console.warn(`[SuperTNT] gecici blok izi yazilamadi: ${e}`); }
+}
+function izOku(id) {
+  let s = "";
+  try { const v = world.getDynamicProperty(IZ_PREFIX + id); if (typeof v === "string") s = v; } catch (e) {}
+  const out = [];
+  for (let k = 0; k < s.length; k++) {
+    const x = s.charCodeAt(k) - 48;
+    for (let j = 0; j < 6; j++) if (x & (1 << j)) out.push(k * 6 + j);
+  }
+  return out;
+}
 function tempOku() {
   try { const r = world.getDynamicProperty(TEMP_PROP); return typeof r === "string" ? JSON.parse(r) : []; }
   catch (e) { return []; }
 }
 function tempYaz(a) {
+  for (const t of a.slice(0, -TEMP_MAX)) izYaz(t.i, []);
   try { world.setDynamicProperty(TEMP_PROP, JSON.stringify(a.slice(-TEMP_MAX))); }
   catch (e) { console.warn(`[SuperTNT] gecici blok kaydi yazilamadi: ${e}`); }
 }
 // Sure DUNYA SAATIYLE tutulur (bkz. wclock ve mayinlar): system.currentTick
 // yeniden yuklemede sifirlanir, dunya saati sifirlanmaz.
+// Kimlik her atista ayridir: ayni yere ikinci TNT ilkinin izini ezmesin.
 function tempEkle(dimId, x, y, z, r, blok, saniye) {
-  const id = `${dimId}|${x},${y},${z}|${blok}`;
-  const a = tempOku().filter((t) => t.i !== id);
-  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: wclock() + saniye * 20 });
+  const id = `${dimId}|${x},${y},${z}|${blok}|${wclock()}|${tempSayac++}`;
+  const a = tempOku();
+  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: wclock() + saniye * 20, m: 1 });
   tempYaz(a);
   return id;
 }
 function tempBitti(id) {
   tempSupuruluyor.delete(id);
+  izYaz(id, []);
   tempYaz(tempOku().filter((t) => t.i !== id));
 }
 // Dilim dilim geri alma. Hem runTimeout hem de supurge ayni yolu kullanir;
 // is BAKILAN konumu sayar (bkz. transform).
-function geciciTemizle(dim, cx, cy, cz, r, blok, per, bitince) {
-  let ux = -r;
-  const job = system.runInterval(() => {
-    let d = 0;
-    while (ux <= r && d < per) {
-      for (let uy = -r; uy <= r; uy++) for (let uz = -r; uz <= r; uz++) {
-        if (ux * ux + uy * uy + uz * uz > r * r) continue;
-        d++;
-        try {
-          const b = dim.getBlock({ x: cx + ux, y: cy + uy, z: cz + uz });
-          if (b && b.typeId === blok) b.setType("minecraft:air");
-        } catch (e) {}
-      }
-      ux++;
+function geciciTemizle(dim, t, per, bitince) {
+  const r = t.r, n = 2 * r + 1;
+  let hucreler = [];
+  if (t.m) hucreler = izOku(t.i);
+  else {                                 // 1.56 ve oncesinin kaydi: iz yok
+    for (let ux = -r; ux <= r; ux++) for (let uy = -r; uy <= r; uy++) for (let uz = -r; uz <= r; uz++) {
+      if (ux * ux + uy * uy + uz * uz <= r * r) hucreler.push(izSira(r, ux, uy, uz));
     }
-    if (ux > r) { system.clearRun(job); if (bitince) bitince(); }
+  }
+  // Buz isik yaninda eriyip su olur; o su da TNT'nindir.
+  const silinir = t.b === "minecraft:ice" ? [t.b, "minecraft:water"] : [t.b];
+  let k = 0;
+  const job = system.runInterval(() => {
+    for (let d = 0; k < hucreler.length && d < per; k++, d++) {
+      const i = hucreler[k];
+      try {
+        const b = dim.getBlock({ x: t.x + Math.floor(i / (n * n)) - r,
+                                 y: t.y + Math.floor(i / n) % n - r, z: t.z + (i % n) - r });
+        if (b && silinir.includes(b.typeId)) b.setType("minecraft:air");
+      } catch (e) {}
+    }
+    if (k >= hucreler.length) { system.clearRun(job); if (bitince) bitince(); }
   }, 1);
 }
 // Suresi dolmus kayitlar. Normalde runTimeout onlari zaten temizledi ve
@@ -5912,7 +5954,7 @@ system.runInterval(() => {
     try { yuklu = !!dim.getBlock({ x: t.x, y: t.y, z: t.z }); } catch (e) {}
     if (!yuklu) continue;
     tempSupuruluyor.add(t.i);
-    geciciTemizle(dim, t.x, t.y, t.z, t.r, t.b, 700, () => tempBitti(t.i));
+    geciciTemizle(dim, t, 700, () => tempBitti(t.i));
   }
 }, 100);
 
@@ -6214,6 +6256,14 @@ function detonate(dim, c, short, igniterId) {
         const r = s.radius, per = s.perTick || 700;
         const cx = Math.floor(c.x), cy = Math.floor(c.y), cz = Math.floor(c.z);
         let px = -r;
+        // Gecici is: kayit dunyaya yazilir, cocuk sure dolmadan oyundan cikarsa
+        // su/buz sonsuza kadar kalmasin. Konan her hucre izine eklenir.
+        let iz = null;
+        const konan = [];
+        if (s.tempSeconds) {
+          const tid = tempEkle(dim.id, cx, cy, cz, r, s.block, s.tempSeconds);
+          iz = { i: tid, d: dim.id, x: cx, y: cy, z: cz, r, b: s.block, m: 1 };
+        }
         const job = system.runInterval(() => {
           let d = 0;
           const skip = new Set();
@@ -6239,20 +6289,23 @@ function detonate(dim, c, short, igniterId) {
                     && !(s.douses && t === "minecraft:fire")) continue;
                 if (!s.onlyAir && t === "minecraft:air") continue;
                 if (t === "minecraft:bedrock") continue;
+                if (t === s.block) continue;         // zaten vardi: TNT koymadi
                 b.setType(s.block);
+                if (iz) konan.push(izSira(r, px, py, pz));
               } catch (e) {}
             }
             px++;
           }
-          if (px > r) system.clearRun(job);
+          if (iz) izYaz(iz.i, konan);
+          if (px > r) {
+            system.clearRun(job);
+            if (iz && !konan.length) tempBitti(iz.i);
+          }
         }, 1);
         if (s.tempSeconds) {
-          // Kayit dunyaya yazilir: cocuk sure dolmadan oyundan cikarsa su/buz
-          // sonsuza kadar kalmasin. Bu seansin kaydiyla asagidaki runTimeout
-          // ilgilenir, supurge ona dokunmaz.
-          const tid = tempEkle(dim.id, cx, cy, cz, r, s.block, s.tempSeconds);
+          // Bu seansin kaydiyla asagidaki runTimeout ilgilenir.
           system.runTimeout(() => {
-            geciciTemizle(dim, cx, cy, cz, r, s.block, per, () => tempBitti(tid));
+            geciciTemizle(dim, iz, per, () => tempBitti(iz.i));
           }, s.tempSeconds * 20);
         }
         spray(dim, c, s.particle || "minecraft:crop_growth_emitter", 40, 4);
