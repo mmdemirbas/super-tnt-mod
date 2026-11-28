@@ -1721,6 +1721,27 @@ const isle = () => new Promise((r) => setImmediate(r));
   ok(kardes.includes("5 elmas"), "kardes dogru sifreyle aciyor", kardes);
 }
 
+// ---- 43. tukenmez tek esya sol ele / zirha tasininca kopyalanmaz
+for (const [ad, typeId, yuva] of [["totem", "minecraft:totem_of_undying", "Offhand"],
+                                   ["kask", "minecraft:diamond_helmet", "Head"]]) {
+  settle();
+  const p = fresh();
+  const it = new mc.ItemStack(typeId, 1);
+  it.setLore(["§d✦ Tükenmez"]);
+  const inv = p.getComponent("minecraft:inventory").container;
+  const eq_ = p.getComponent("minecraft:equippable");
+  const adet = () => p.inv.filter((s) => s && s.typeId === typeId).length +
+    [...(p.equip || new Map()).values()].filter((s) => s.typeId === typeId).length;
+  const tasi = (sonuc) => { __sim.tick(40); eq(adet(), 1, `${ad}: ${sonuc}`); };
+  inv.setItem(0, it); __sim.tick(40);
+  inv.setItem(0, undefined); eq_.setEquipment(yuva, it); tasi("envanterden yuvaya tasininca kopya yok");
+  eq_.setEquipment(yuva, undefined); inv.setItem(5, it); tasi("yuvadan envantere tasininca kopya yok");
+  inv.setItem(5, undefined); eq_.setEquipment("Offhand", it); __sim.tick(40);
+  eq_.setEquipment("Offhand", undefined); eq_.setEquipment("Chest", it); tasi("yuvadan yuvaya tasininca kopya yok");
+  eq_.setEquipment("Chest", undefined); __sim.tick(40);
+  eq(adet(), 1, `${ad}: tukenince yine geri geliyor`);
+}
+
 report();
 
 function report() {
