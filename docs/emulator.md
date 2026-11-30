@@ -23,7 +23,7 @@ içinde önemli olanlar:
 | `disk.dataPartition.size` | 8G | Minecraft ~1 GB, Play güncellemeleri üstüne; daha azı denenmedi. |
 | `hw.camera.front/back` | `webcam0` | Google hesabı girişi bir adımda selfie istiyor; atlanabiliyor, ama kamera eşliyse o adım da geçilebilir. |
 
-`./ctl deploy tnt android-emu` bu AVD'yi varsayılan alır (`AVD=<ad>` ile değişir),
+`./ctl deploy tnt android-emu` bu AVD'yi varsayılan alır (`--avd <ad>` ile değişir),
 `-no-boot-anim -gpu swiftshader_indirect` ile başlatır, açılışı ve paylaşılan
 depolamanın hazır olmasını bekler.
 

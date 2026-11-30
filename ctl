@@ -7,7 +7,8 @@
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
 # Gonderimde mod adi SARTTIR ve fiilden hemen sonra gelir:
-#     ./ctl deploy <tnt|yesil|gri|hepsibenim|all> <android|android-emu|icloud|ios-sim> [tablet]
+#     ./ctl deploy <tnt|yesil|gri|hepsibenim|all> <android|android-emu|icloud|ios-sim> [...]
+#     android [tablet], android-emu [--avd <ad>], ios-sim [--sim <ad>]; icloud arguman almaz.
 # Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
 # (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
 #
@@ -17,8 +18,8 @@
 #   ./ctl deploy gri android            # Olumcul Gri, iki tablete
 #   ./ctl deploy hepsibenim android     # Hepsi Benim, iki tablete
 #   ./ctl deploy all android            # butun modlar, iki tablete
-#   ./ctl deploy tnt android-emu        # emulatore (AVD=bb_tablet ile baska AVD)
-#   IOS_SIM='iPhone 17 Pro' ./ctl deploy tnt ios-sim
+#   ./ctl deploy tnt android-emu        # emulatore (--avd bb_tablet ile baska AVD)
+#   ./ctl deploy tnt ios-sim --sim 'iPhone 17 Pro'
 #   ./ctl build yesil                   # yalniz derle (all: hepsi)
 #   ./ctl verify                        # butun modlarin test kapisi (ya da: verify tnt)
 #   ./ctl setup wifi kur                # ILK kurulum (bir kereligine kablo)
@@ -52,7 +53,7 @@ MODLAR='tnt|Super TNT|bedrock/build.py|bedrock/out/SuperTNT.mcaddon|bedrock/tool
 yesil|Olumcul Yesil|olumcul/build.py yesil|olumcul/out/OlumculYesil.mcaddon|olumcul/tools/test.sh yesil
 gri|Olumcul Gri|olumcul/build.py gri|olumcul/out/OlumculGri.mcaddon|olumcul/tools/test.sh gri
 hepsibenim|Hepsi Benim|hepsibenim/build.py|hepsibenim/out/HepsiBenim.mcaddon|hepsibenim/tools/test.sh'
-ADB="${ADB:-adb}"
+ADB="adb"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"
 MC_PKG="com.mojang.minecraftpe"          # Minecraft paket adi (Android)
@@ -89,7 +90,7 @@ need()   { command -v "$1" >/dev/null 2>&1 || { err "$1 bulunamadi"; exit 1; }; 
 #   3) IP de DHCP ile degisebilir. Tabletler kendi ".local" adlarini yayinliyor
 #      ve o ad sabit; baglanti IP ile degil o adla kuruluyor.
 MDNS_SERVICE="_adb-tls-connect._tcp"
-TARAMA_SN="${TARAMA_SN:-4}"
+TARAMA_SN=4
 
 # Cocuklarin kod adlari. Ad DONANIM seri numarasina (ro.serialno) bagli: o
 # numara kabloda da kablosuzda da ayni ve oturumlar arasi degismez, yani
@@ -97,7 +98,7 @@ TARAMA_SN="${TARAMA_SN:-4}"
 # Dosya REPO DISINDA: seri numarasi kisisel donanim bilgisi. Ayni dosyayi
 # bilgebaykus projesi de okur, boylece adlar iki projede ayrisamaz.
 # Bicim:  <kod-adi> <seri-no> <model>
-ADLAR="${TABLET_ADLARI:-$HOME/.config/tablet-adlari}"
+ADLAR="$HOME/.config/tablet-adlari"
 
 ad_to_seri() {   # eslesme yoksa girdiyi AYNEN dondurur (seri no da yazilabilsin)
   if [ -f "$ADLAR" ]; then
@@ -245,12 +246,12 @@ emulator_of_avd() {
   return 1
 }
 
-# Calisan bir emulatorun seri numarasini stdout'a yazar; yoksa baslatir.
+# ensure_emulator [avd]: calisan bir emulatorun seri numarasini stdout'a yazar; yoksa baslatir.
 # Tum ilerleme mesajlari stderr'e gider ki $(ensure_emulator) sadece seriyi alsin.
 ensure_emulator() {
   [ -x "$EMU_BIN" ] || { err "emulator bulunamadi: $EMU_BIN — ANDROID_HOME dogru mu?"; exit 1; }
   # Varsayilan mc_tablet: Play Store'lu imaj, Minecraft ordan kurulu (docs/emulator.md).
-  local serial avd="${AVD:-}"
+  local serial avd="${1:-}"
   [ -n "$avd" ] || avd="$("$EMU_BIN" -list-avds 2>/dev/null | awk '/^mc_tablet$/{f=1} END{print f?"mc_tablet":""}')"
   [ -n "$avd" ] || avd="$("$EMU_BIN" -list-avds 2>/dev/null | head -1)"
   [ -n "$avd" ] || { err "hic AVD yok. Android Studio > Device Manager ile bir tane olustur."; exit 1; }
@@ -263,7 +264,7 @@ ensure_emulator() {
   # komut satirindan baslatmada uygulanmiyor, emulator ana makine GPU'suna
   # duser ve Minecraft paketin sikistirilmis dokularini reddedip SIYAH ekran
   # verir (2026-09-23'te yasandi; docs/emulator.md).
-  "$EMU_BIN" -avd "$avd" -no-boot-anim -gpu "${EMU_GPU:-swiftshader_indirect}" >/dev/null 2>&1 &
+  "$EMU_BIN" -avd "$avd" -no-boot-anim -gpu swiftshader_indirect >/dev/null 2>&1 &
   local i=0
   until serial="$(emulator_of_avd "$avd")"; do
     i=$((i + 1)); [ "$i" -gt 120 ] && { err "emulator adb'de gorunmedi (120s)"; exit 1; }
@@ -393,11 +394,19 @@ gonder_icloud() {
 EOF
 }
 
+# gonder_android_emu [--avd <ad>]   — AVD verilmezse mc_tablet (docs/emulator.md)
 gonder_android_emu() {
-  fazla_yok "$@"
+  local avd=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --avd) [ -n "${2:-}" ] || { err "--avd bir AVD adi alir: ./ctl deploy $SECILI_AD android-emu --avd <ad>  (adlar: ./ctl status)"; exit 64; }
+             avd="$2"; shift 2 ;;
+      *) err "bilinmeyen: $1  (android-emu yalniz --avd <ad> alir)"; exit 64 ;;
+    esac
+  done
   need "$ADB"
   secilenleri_derle
-  local serial m; serial="$(ensure_emulator)"
+  local serial m; serial="$(ensure_emulator "$avd")"
   header "emulatore gonder ($serial)"
   for m in $SECILI; do   # yalnizca bu emulator hedeflenir
     "$DEPLOY" --no-build --file "$(mod_paket "$m")" "$serial"
@@ -405,12 +414,19 @@ gonder_android_emu() {
   android_launch_mc "$serial"
 }
 
+# gonder_ios_sim [--sim <ad>]   — simulator verilmezse "iPhone 17"
 gonder_ios_sim() {
-  fazla_yok "$@"
+  local dev="iPhone 17"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --sim) [ -n "${2:-}" ] || { err "--sim bir simulator adi alir: ./ctl deploy $SECILI_AD ios-sim --sim 'iPhone 17 Pro'  (adlar: ./ctl status)"; exit 64; }
+             dev="$2"; shift 2 ;;
+      *) err "bilinmeyen: $1  (ios-sim yalniz --sim <ad> alir)"; exit 64 ;;
+    esac
+  done
   need xcrun
   secilenleri_derle
   header "iPhone simulator"
-  local dev="${IOS_SIM:-iPhone 17}"
   xcrun simctl boot "$dev" 2>/dev/null || true      # zaten aciksa hata verir -> yut
   open -a Simulator >/dev/null 2>&1 || true
   xcrun simctl bootstatus "$dev" 2>/dev/null || true
@@ -486,10 +502,10 @@ op_status() {
   done
   [ "$var" = 1 ] || warn "cihaz yok. Kablosuz icin: ./ctl setup wifi"
   [ -f "$ADLAR" ] || warn "kod adi dosyasi yok: $ADLAR"
-  header "AVD'ler  (AVD=<ad> ./ctl deploy <mod> android-emu)"
+  header "AVD'ler  (./ctl deploy <mod> android-emu --avd <ad>)"
   if [ -x "$EMU_BIN" ]; then "$EMU_BIN" -list-avds 2>/dev/null || true
   else warn "emulator bulunamadi: $EMU_BIN"; fi
-  header "iOS simulatorleri  (IOS_SIM=<ad> ./ctl deploy <mod> ios-sim)"
+  header "iOS simulatorleri  (./ctl deploy <mod> ios-sim --sim <ad>)"
   if command -v xcrun >/dev/null 2>&1; then
     xcrun simctl list devices available 2>/dev/null | grep -E '^\s+iPhone|^\s+iPad' | sed 's/ *(.*//' | sed 's/^ */  /' || true
   else warn "xcrun yok"; fi

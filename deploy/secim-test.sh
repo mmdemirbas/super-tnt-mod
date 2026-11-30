@@ -79,9 +79,10 @@ grep -q 'tablet_sec()' "$TMP/bolum.sh" || {
   echo "ctl'den tablet bolumu ayiklanamadi — bolum basligi degismis olabilir" >&2; exit 1; }
 
 ADB="$TMP/adb"; export ADB
-TABLET_ADLARI="$TMP/adlar"; export TABLET_ADLARI
 # shellcheck source=/dev/null
 . "$TMP/bolum.sh"
+# bolum ADLAR'i $HOME/.config/tablet-adlari'na kurar; test sabit tabloyu kullanir.
+ADLAR="$TMP/adlar"
 
 gecti=0; kaldi=0
 bekle() {

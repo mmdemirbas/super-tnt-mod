@@ -67,7 +67,10 @@ exec sleep 30
 STUB
 chmod +x "$TMP/bin/adb" "$TMP/bin/dns-sd"
 
-cat > "$TMP/adlar" <<'EOF'
+# ctl kod adlarini $HOME/.config/tablet-adlari'ndan okur: test kendi HOME'unu
+# verir, makinedeki gercek dosyaya dokunmaz.
+mkdir -p "$TMP/ev/.config"
+cat > "$TMP/ev/.config/tablet-adlari" <<'EOF'
 # kod-adi seri-no model
 omer SERO SM-X520
 zeynep SERZ SM-X520
@@ -91,8 +94,8 @@ sahne() {
 }
 # gonder [tablet]  -> CIKIS (cikis kodu), CIKTI, GIDEN (paket ulasan seri no'lar)
 gonder() {
-  CIKTI="$(env PATH="$SAHTE_PATH" ADB="$TMP/bin/adb" DURUM="$TMP/durum" TABLET_ADLARI="$TMP/adlar" \
-    TARAMA_SN=1 BOZUK="${BOZUK:-}" bash "$KOK/ctl" deploy hepsibenim android "$@" 2>&1)"
+  CIKTI="$(env PATH="$SAHTE_PATH" HOME="$TMP/ev" DURUM="$TMP/durum" \
+    BOZUK="${BOZUK:-}" bash "$KOK/ctl" deploy hepsibenim android "$@" 2>&1)"
   CIKIS=$?
   GIDEN="$(sort "$TMP/durum/gonderilen" | tr '\n' ' ')"
   GIDEN="${GIDEN% }"
