@@ -10,8 +10,9 @@ kalır, depoya girmez.
 
 Web sitesi (`site/index.html` ve `site/kareler.html`) ile README bu klasörden
 besleniyor; yeni bir sahne çekince buraya `shots.sh keep` ile al, aşağıdaki
-tabloya satırını ekle, sonra açılış sayfasını yeniden üret
-(`atolye/bin/web/landing/build.py specs/super-tnt-mod.json .`).
+tabloya satırını ekle, sonra açılış sayfasını `~/dev/mmdemirbas/tools-mdemirbas-com`
+içinde yeniden üret
+(`python3 build.py specs/super-tnt-mod.json ~/dev/mmdemirbas/super-tnt-mod`).
 
 Aynı kareler kişisel sitede de kullanılır: `~/dev/mmdemirbas/mdemirbas-com`,
 `src/content/projects.yaml` içindeki `super-tnt-mod` kartı
