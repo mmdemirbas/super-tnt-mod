@@ -1088,27 +1088,30 @@ def check_tooltip_contract(js):
             comps = jload(os.path.join(BP, "blocks", f"{blk['id']}.json"))["minecraft:block"]["components"]
             check(comps.get("minecraft:geometry") == "geometry.stnt_lego",
                   f"blok {blk['id']}: Lego cikintisiz (geometry.stnt_lego bagli degil)")
-    # Portal kemerleri: duz kup degil, 3B kemer + saydam donen girdap + yon donusu.
+    # Portal kemerleri: 2 blok yuksekliginde (alt + ust) 3B kemer + saydam donen girdap + yon donusu.
     portals = [b for b in build.BLOCKS if b.get("kind") == "portal_block"]
     if portals:
-        pgeo_path = os.path.join(RP, "models", "blocks", "stnt_portal.geo.json")
-        if check(os.path.exists(pgeo_path), "stnt_portal.geo.json yok"):
-            pgeo = jload(pgeo_path)["minecraft:geometry"][0]
-            pcubes = [c for bone in pgeo["bones"] for c in bone["cubes"]]
-            xs = [c["origin"][0] for c in pcubes] + [c["origin"][0] + c["size"][0] for c in pcubes]
-            ys = [c["origin"][1] for c in pcubes] + [c["origin"][1] + c["size"][1] for c in pcubes]
-            zs = [c["origin"][2] for c in pcubes] + [c["origin"][2] + c["size"][2] for c in pcubes]
-            check(max(xs) - min(xs) <= 30 and max(ys) - min(ys) <= 30 and max(zs) - min(zs) <= 30,
-                  f"portal geometrisi 30x30x30 blok sinirini asiyor")
-            mats = {f.get("material_instance") for c in pcubes if isinstance(c.get("uv"), dict)
-                    for f in c["uv"].values() if isinstance(f, dict)}
-            check({"frame", "vortex"} <= mats, f"portal geometrisi frame/vortex slotlari eksik: {mats}")
+        for suffix in ("lower", "upper"):
+            pgeo_path = os.path.join(RP, "models", "blocks", f"stnt_portal_{suffix}.geo.json")
+            if check(os.path.exists(pgeo_path), f"stnt_portal_{suffix}.geo.json yok"):
+                pgeo = jload(pgeo_path)["minecraft:geometry"][0]
+                pcubes = [c for bone in pgeo["bones"] for c in bone["cubes"]]
+                xs = [c["origin"][0] for c in pcubes] + [c["origin"][0] + c["size"][0] for c in pcubes]
+                ys = [c["origin"][1] for c in pcubes] + [c["origin"][1] + c["size"][1] for c in pcubes]
+                zs = [c["origin"][2] for c in pcubes] + [c["origin"][2] + c["size"][2] for c in pcubes]
+                check(max(xs) - min(xs) <= 30 and max(ys) - min(ys) <= 16 and max(zs) - min(zs) <= 30,
+                      f"portal_{suffix} geometrisi blok sinirini asiyor")
+                mats = {f.get("material_instance") for c in pcubes if isinstance(c.get("uv"), dict)
+                        for f in c["uv"].values() if isinstance(f, dict)}
+                check({"frame", "vortex"} <= mats, f"portal_{suffix} geometrisi frame/vortex slotlari eksik: {mats}")
         terrain = jload(os.path.join(RP, "textures", "terrain_texture.json"))["texture_data"]
         for blk in portals:
             bdef = jload(os.path.join(BP, "blocks", f"{blk['id']}.json"))["minecraft:block"]
             comps = bdef["components"]
-            check(comps.get("minecraft:geometry") == "geometry.stnt_portal",
+            check(comps.get("minecraft:geometry") == "geometry.stnt_portal_lower",
                   f"portal {blk['id']}: 3B portal geometrisi bagli degil")
+            check("stnt:upper" in bdef["description"].get("states", {}),
+                  f"portal {blk['id']}: 2 blokluk stnt:upper durumu yok")
             mi = comps.get("minecraft:material_instances", {})
             check(mi.get("vortex", {}).get("render_method") == "blend",
                   f"portal {blk['id']}: girdap saydam (blend) degil")
@@ -1118,8 +1121,10 @@ def check_tooltip_contract(js):
                   f"portal {blk['id']}: icinden gecilemiyor")
             check(comps.get("minecraft:light_dampening") == 0,
                   f"portal {blk['id']}: isigi kesiyor")
-            check(len(bdef.get("permutations", [])) == 4,
-                  f"portal {blk['id']}: 4 yon permutasyonu yok")
+            perms = bdef.get("permutations", [])
+            check(len(perms) == 5, f"portal {blk['id']}: 4 yon + 1 ust yari permutasyonu (5) yok")
+            check(any(p.get("components", {}).get("minecraft:geometry") == "geometry.stnt_portal_upper" for p in perms),
+                  f"portal {blk['id']}: ust yari geometrisi permutasyonda yok")
 
 
 # ---------------------------------------------------------------- 5. mega agac

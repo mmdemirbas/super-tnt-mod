@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 59, 0]
+VERSION = [1, 60, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.60.0": [
+        "Portallar artık gerçek 2 blok yüksekliğinde (alt + üst blok) açılıyor; içinden rahatça yürüyüp geçebilirsin.",
+        "Üst ya da alt yarısını kırınca tüm portal ve eşi birlikte kalkıyor; tavanı alçak yere sığmıyor.",
+    ],
     "1.59.0": [
         "Portal Silahı portalları artık düz renkli küp değil: ışıklı 3B kemer kapı ve dönen saydam girdap!",
         "Portallar sana dönük açılıyor, çevresinde kıvılcımlar süzülüyor ve ışınlanırken portal sesi çalıyor.",
@@ -3917,9 +3921,9 @@ def build():
         elif blk['kind'] == "glow":
             comps["minecraft:light_emission"] = 15
         elif blk['kind'] == "portal_block":
-            # 3B isikli kemer kapi + icinde donen saydam enerji girdabi.
-            # Icinden gecilir, isik kesmez, oyuncuya donuk yerlesir.
-            comps["minecraft:geometry"] = "geometry.stnt_portal"
+            # 2 blok yuksekliginde (alt + ust) 3B isikli kemer kapi + donen saydam
+            # enerji girdabi. Icinden gecilir, isik kesmez, oyuncuya donuk yerlesir.
+            comps["minecraft:geometry"] = "geometry.stnt_portal_lower"
             comps["minecraft:material_instances"] = {
                 "*": {"texture": f"stnt_{blk['id']}_frame", "render_method": "opaque",
                       "face_dimming": True, "ambient_occlusion": True},
@@ -3974,6 +3978,7 @@ def build():
                 "menu_category": menu}
         block_def = {"description": desc, "components": comps}
         if blk['kind'] == "portal_block":
+            desc["states"] = {"stnt:upper": [False, True]}
             desc["traits"] = {
                 "minecraft:placement_direction": {
                     "enabled_states": ["minecraft:cardinal_direction"]
@@ -3983,6 +3988,12 @@ def build():
                 {"condition": f"query.block_state('minecraft:cardinal_direction') == '{d}'",
                  "components": {"minecraft:transformation": {"rotation": [0, rot, 0]}}}
                 for d, rot in (("north", 0), ("south", 180), ("west", 90), ("east", -90))
+            ] + [
+                {"condition": "query.block_state('stnt:upper') == true",
+                 "components": {
+                     "minecraft:geometry": "geometry.stnt_portal_upper",
+                     "minecraft:loot": "loot_tables/empty.json",
+                 }}
             ]
         w(os.path.join(BP, f"blocks/{blk['id']}.json"), {
             "format_version": "1.20.20",
@@ -4113,49 +4124,58 @@ def build():
             }],
         })
 
-    # ---------- Portal kemeri geometrisi: 18x28x6 (oyuncu boyunda 3B oval kapi).
-    # Koyu metalik cerceve ("frame") + ortada 2 piksel araliki cift yuzlu
-    # saydam donen enerji girdabi ("vortex"). Tum koordinatlar 30x30x30 blok
-    # sinirinin icinde (x -9..9, y 0..28, z -3..3) ve taban hucreye oturur.
+    # ---------- Portal kemeri geometrileri: GERCEK 2 BLOK YUKSEKLIGINDE (32 px).
+    # Alt blok (stnt_portal_lower, y 0..16) ve ust blok (stnt_portal_upper, y 0..16)
+    # y=16 ek yerinden sifir boslukla birlesir; ikisi ayni 32x32 flipbook dokusunun
+    # alt ve ust yarisini orneklayarak eszamanli donen tek bir 18x32x6 kemer olusturur.
     if any(b['kind'] == "portal_block" for b in BLOCKS):
         f_vert = {f: {"uv": [0, 0], "uv_size": [8, 16], "material_instance": "frame"}
                   for f in ("north", "south", "east", "west", "up", "down")}
         f_horiz = {f: {"uv": [8, 0], "uv_size": [8, 16], "material_instance": "frame"}
                    for f in ("north", "south", "east", "west", "up", "down")}
-        portal_cubes = [
+        lower_cubes = [
             # Taban kaidesi (yerle birlesen isikli enerji tabani)
             {"origin": [-6, 0, -3], "size": [12, 2, 6], "uv": f_horiz},
-            # Alt egimli koseler (oval halkayi sarar)
+            # Alt egimli koseler
             {"origin": [-7, 1, -2], "size": [2, 3, 4], "uv": f_vert},
             {"origin": [5, 1, -2], "size": [2, 3, 4], "uv": f_vert},
-            {"origin": [-8, 3, -2], "size": [2, 4, 4], "uv": f_vert},
-            {"origin": [6, 3, -2], "size": [2, 4, 4], "uv": f_vert},
-            # Ana yan sutunlar (ovalin en genis orta kismi)
-            {"origin": [-9, 7, -2], "size": [2, 13, 4], "uv": f_vert},
-            {"origin": [7, 7, -2], "size": [2, 13, 4], "uv": f_vert},
-            # Ust egimli omuzlar
-            {"origin": [-8, 20, -2], "size": [2, 4, 4], "uv": f_vert},
-            {"origin": [6, 20, -2], "size": [2, 4, 4], "uv": f_vert},
-            {"origin": [-7, 23, -2], "size": [2, 3, 4], "uv": f_vert},
-            {"origin": [5, 23, -2], "size": [2, 3, 4], "uv": f_vert},
-            # Ust kilit tasi kemeri
-            {"origin": [-5, 25, -2], "size": [10, 3, 4], "uv": f_horiz},
-            # Ortadaki donen saydam enerji perdesi (yalniz on ve arka yuz;
-            # kenarlari 2 piksel kalin cercevenin icine oturur -> bosluk yok)
-            {"origin": [-7.5, 1.5, -1], "size": [15, 24.5, 2],
-             "uv": {"north": {"uv": [0, 0], "uv_size": [16, 16], "material_instance": "vortex"},
-                    "south": {"uv": [16, 0], "uv_size": [-16, 16], "material_instance": "vortex"}}},
+            {"origin": [-8, 4, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [6, 4, -2], "size": [2, 4, 4], "uv": f_vert},
+            # Ana yan sutunlar (alt yari: y=8..16, ust yariyla tam birlesir)
+            {"origin": [-9, 8, -2], "size": [2, 8, 4], "uv": f_vert},
+            {"origin": [7, 8, -2], "size": [2, 8, 4], "uv": f_vert},
+            # Girdap alt yarisi (uv y 8..16 -> dokunun alt yarisi)
+            {"origin": [-7.5, 1.5, -1], "size": [15, 14.5, 2],
+             "uv": {"north": {"uv": [0, 8], "uv_size": [16, 8], "material_instance": "vortex"},
+                    "south": {"uv": [16, 8], "uv_size": [-16, 8], "material_instance": "vortex"}}},
         ]
-        w(os.path.join(RP, "models/blocks/stnt_portal.geo.json"), {
-            "format_version": "1.16.0",
-            "minecraft:geometry": [{
-                "description": {"identifier": "geometry.stnt_portal",
-                                "texture_width": 16, "texture_height": 16,
-                                "visible_bounds_width": 2, "visible_bounds_height": 2.5,
-                                "visible_bounds_offset": [0, 1.0, 0]},
-                "bones": [{"name": "portal", "pivot": [0, 0, 0], "cubes": portal_cubes}],
-            }],
-        })
+        upper_cubes = [
+            # Ana yan sutunlar (ust yari: y=0..8, alt yariyla tam birlesir)
+            {"origin": [-9, 0, -2], "size": [2, 8, 4], "uv": f_vert},
+            {"origin": [7, 0, -2], "size": [2, 8, 4], "uv": f_vert},
+            # Ust egimli omuzlar
+            {"origin": [-8, 8, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [6, 8, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [-7, 12, -2], "size": [2, 3, 4], "uv": f_vert},
+            {"origin": [5, 12, -2], "size": [2, 3, 4], "uv": f_vert},
+            # Ust kilit tasi kemeri (y=13..16 -> toplam 32 px = tam 2 blok)
+            {"origin": [-5, 13, -2], "size": [10, 3, 4], "uv": f_horiz},
+            # Girdap ust yarisi (uv y 0..8 -> dokunun ust yarisi)
+            {"origin": [-7.5, 0, -1], "size": [15, 14.5, 2],
+             "uv": {"north": {"uv": [0, 0], "uv_size": [16, 8], "material_instance": "vortex"},
+                    "south": {"uv": [16, 0], "uv_size": [-16, 8], "material_instance": "vortex"}}},
+        ]
+        for suffix, cubes in (("lower", lower_cubes), ("upper", upper_cubes)):
+            w(os.path.join(RP, f"models/blocks/stnt_portal_{suffix}.geo.json"), {
+                "format_version": "1.16.0",
+                "minecraft:geometry": [{
+                    "description": {"identifier": f"geometry.stnt_portal_{suffix}",
+                                    "texture_width": 16, "texture_height": 16,
+                                    "visible_bounds_width": 2, "visible_bounds_height": 2,
+                                    "visible_bounds_offset": [0, 0.5, 0]},
+                    "bones": [{"name": "portal", "pivot": [0, 0, 0], "cubes": cubes}],
+                }],
+            })
 
     # ---------- ates alan TNT varligi (F1)
     # 16x16x16 tek kup. MC kutu-UV duzeni: 64x32 doku.
@@ -5191,44 +5211,44 @@ function itemAction(player, a) {
         break;
       }
       case "portal_gun": {
-        // Bakilan yuzeyin ustune RENKLI portal blogu koy + kaydet. Her iki tik
-        // ayni rengi kullanir -> bir cift. AYNI RENKTEN iki portal birbirine
-        // isinlar (global kayit + en yakin es). Elle envanterden konan portal
-        // bloklari da ayni sekilde calisir (playerPlaceBlock handler'i).
+        // Bakilan yuzeyin ustune 2 blok yuksekliginde RENKLI portal kapisi koy
+        // (alt + ust blok) + kaydet. Her iki tik ayni rengi kullanir -> bir cift.
+        // AYNI RENKTEN iki portal birbirine isinlar (global kayit + en yakin es).
+        // Elle envanterden konan portal bloklari da ayni sekilde 2 blok acilir.
         const hit = player.getBlockFromViewDirection({ maxDistance: a.range || 48 });
         if (!hit) { try { player.onScreenDisplay.setActionBar("§7Portal için bir yüzeye bak"); } catch (e) {} break; }
         const above = { x: Math.floor(hit.block.location.x), y: Math.floor(hit.block.location.y) + 1, z: Math.floor(hit.block.location.z) };
+        const top = { x: above.x, y: above.y + 1, z: above.z };
         const PORTAL_N = __PORTAL_N__;   // build.py PORTAL_COLORS ile senkron
         const PC = __PORTAL_NAMES__;
         const gc = portalGunCount.get(player.id) || 0;
         const c = Math.floor(gc / 2) % PORTAL_N;   // 1.-2. tik renk0, 3.-4. renk1 ...
-        // Yalniz HAVAYA konur: eskiden ustteki sandik icindekilerle siliniyordu.
+        // Iki blokluk bosluk (alt + ust) kontrol edilir: dolu blok ya da sandik ezilmez.
         // Kapi oyuncuya donuk yerlesir (minecraft:cardinal_direction).
         const dx = player.location.x - (above.x + 0.5), dz = player.location.z - (above.z + 0.5);
         const dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? "east" : "west") : (dz > 0 ? "south" : "north");
         let kondu = false;
         try {
-          const b = dim.getBlock(above);
-          if (b && b.typeId === "minecraft:air") {
+          const b0 = dim.getBlock(above), b1 = dim.getBlock(top);
+          if (b0 && b0.typeId === "minecraft:air" && b1 && b1.typeId === "minecraft:air") {
             const pid = "stnt:portal_" + c;
-            let perm = null;
-            try { perm = BlockPermutation.resolve(pid, { "minecraft:cardinal_direction": dir }); } catch (e) {}
-            if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);
+            portalYariKoy(b0, pid, dir, false);
+            portalYariKoy(b1, pid, dir, true);
             kondu = true;
           }
         } catch (e) {}
         if (!kondu) {
-          try { player.onScreenDisplay.setActionBar("§cPortal sığmadı — üstünde boş yer olan bir yüzeye bak"); } catch (e) {}
+          try { player.onScreenDisplay.setActionBar("§cPortal sığmadı — üstünde 2 blok boş yer olan bir yüzeye bak"); } catch (e) {}
           break;
         }
         portalGunCount.set(player.id, gc + 1);     // renk sirasi yalniz konunca ilerler
-        addPortal(player.dimension.id, above.x, above.y, above.z, c);
+        addPortal(player.dimension.id, above.x, above.y, above.z, c, 2);
         const total = getPortals().filter((q) => q.c === c && !q.k).length;
         try { player.onScreenDisplay.setActionBar(total >= 2
-          ? `§a${PC[c]} portal bağlandı! Üstüne bas, eşine ışınlan.`
+          ? `§a${PC[c]} portal bağlandı! İçinden geç, eşine ışınlan.`
           : `§b${PC[c]} portal kondu — ikinci ${PC[c]} kapı için tekrar tıkla`); } catch (e) {}
         try { dim.playSound("mob.endermen.portal", above, { volume: 0.9, pitch: 1.25 }); } catch (e) {}
-        spray(dim, { x: above.x + 0.5, y: above.y + 0.9, z: above.z + 0.5 }, "minecraft:mob_portal", 28, 1.2);
+        spray(dim, { x: above.x + 0.5, y: above.y + 1.0, z: above.z + 0.5 }, "minecraft:mob_portal", 28, 1.3);
         break;
       }
       case "ender_fire": { lightFire(player, dim, a, false); break; }
@@ -7297,11 +7317,17 @@ function getPortals() {
 }
 function setPortals(a) { try { world.setDynamicProperty("stnt:portals", JSON.stringify(a.slice(-64))); } catch (e) {} }
 // ok: blogu yerinde GORULDU (konunca ya da taramada). k: esi yok oldu, blogu
-// parcasi yuklenince kaldirilacak; bu kayit isinlanmada sayilmaz.
+// parcasi yuklenince kaldirilacak; bu kayit isinlanmada sayilmaz. h: 2 = iki
+// blokluk kapi (y alt + y+1 ust); eski 1.56-1.59 kayitlarinda h yoktur.
 const ayniYer = (q, d, x, y, z) => q.d === d && q.x === x && q.y === y && q.z === z;
-function addPortal(d, x, y, z, c) {
+function portalYariKoy(b, pid, dir, upper) {
+  let perm = null;
+  try { perm = BlockPermutation.resolve(pid, { "minecraft:cardinal_direction": dir, "stnt:upper": !!upper }); } catch (e) {}
+  if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);
+}
+function addPortal(d, x, y, z, c, h = 2) {
   const a = getPortals().filter((q) => !ayniYer(q, d, x, y, z));
-  a.push({ c, d, x, y, z, ok: 1 });
+  a.push({ c, d, x, y, z, ok: 1, h });
   setPortals(a);
 }
 // Ayni renkten en yakin portal: isinlanmanin da "es" dedigi.
@@ -7320,8 +7346,8 @@ function portalYok(a, q) {
   if (es) es.k = 1;
   a.splice(a.indexOf(q), 1);
 }
-function portalBlogu(q) {                 // yuklu degilse undefined
-  try { return world.getDimension(q.d).getBlock({ x: q.x, y: q.y, z: q.z }); } catch (e) { return undefined; }
+function portalBlok(d, x, y, z) {                 // yuklu degilse undefined
+  try { return world.getDimension(d).getBlock({ x, y, z }); } catch (e) { return undefined; }
 }
 // Patlama, lazer, matkap kirma olayi uretmez: kayitlari dunyayla esitle.
 // Donen dizi: isinlanmada kullanilabilecek portallar.
@@ -7330,12 +7356,18 @@ function portalSupur() {
   let degisti = false;
   for (const q of [...a]) {
     if (q.k || !a.includes(q)) continue;
-    const b = portalBlogu(q);
-    if (!b) continue;
-    if (b.typeId === `stnt:portal_${q.c}`) {
+    const pid = `stnt:portal_${q.c}`;
+    const b0 = portalBlok(q.d, q.x, q.y, q.z);
+    if (!b0) continue;
+    const b1 = q.h === 2 ? portalBlok(q.d, q.x, q.y + 1, q.z) : null;
+    if (q.h === 2 && !b1) continue;
+    if (b0.typeId === pid && (q.h !== 2 || b1.typeId === pid)) {
       if (!q.ok) { q.ok = 1; degisti = true; }
       continue;
     }
+    // Iki yaridan biri kirildiysa kalan yariyi da temizle.
+    try { if (b0.typeId === pid) b0.setType("minecraft:air"); } catch (e) {}
+    try { if (b1 && b1.typeId === pid) b1.setType("minecraft:air"); } catch (e) {}
     // Hic gorulmemis kayit 1.56'dan kalma bayattir: yalniz kendisi silinir,
     // yoksa yanindaki saglam cifti goturur.
     if (q.ok) portalYok(a, q); else a.splice(a.indexOf(q), 1);
@@ -7343,10 +7375,14 @@ function portalSupur() {
   }
   for (const q of [...a]) {
     if (!q.k) continue;
-    const b = portalBlogu(q);
-    if (!b) continue;
+    const pid = `stnt:portal_${q.c}`;
+    const b0 = portalBlok(q.d, q.x, q.y, q.z);
+    if (!b0) continue;
+    const b1 = portalBlok(q.d, q.x, q.y + 1, q.z);
+    if (q.h === 2 && !b1) continue;
     try {
-      if (b.typeId === `stnt:portal_${q.c}`) b.setType("minecraft:air");
+      if (b0.typeId === pid) b0.setType("minecraft:air");
+      if (b1 && b1.typeId === pid) b1.setType("minecraft:air");
       a.splice(a.indexOf(q), 1);
       degisti = true;
     } catch (e) {}
@@ -7354,18 +7390,29 @@ function portalSupur() {
   if (degisti) setPortals(a);
   return a.filter((q) => !q.k);
 }
-// Portal blogu ELLE konunca da kaydet (Portal Silahi'yla ayni sistem).
+// Portal blogu ELLE konunca da 2 blok (alt + ust) ac ve kaydet.
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
   try {
     const id = ev.block && ev.block.typeId;
     if (!id || !id.startsWith("stnt:portal_")) return;
     const c = parseInt(id.slice("stnt:portal_".length), 10);
     if (Number.isNaN(c)) return;
-    const bl = ev.block.location;
-    addPortal(ev.block.dimension.id, Math.floor(bl.x), Math.floor(bl.y), Math.floor(bl.z), c);
+    const dim = ev.block.dimension, bl = ev.block.location;
+    const x = Math.floor(bl.x), y = Math.floor(bl.y), z = Math.floor(bl.z);
+    const dir = (ev.block.permutation && ev.block.permutation.getState &&
+                 ev.block.permutation.getState("minecraft:cardinal_direction")) || "north";
+    const b1 = dim.getBlock({ x, y: y + 1, z });
+    if (!b1 || b1.typeId !== "minecraft:air") {
+      try { ev.block.setType("minecraft:air"); } catch (e) {}
+      try { ev.player.onScreenDisplay.setActionBar("§cPortal sığmadı — üstünde 2 blok boş yer gerekir"); } catch (e) {}
+      return;
+    }
+    portalYariKoy(ev.block, id, dir, false);
+    portalYariKoy(b1, id, dir, true);
+    addPortal(dim.id, x, y, z, c, 2);
     const n = getPortals().filter((q) => q.c === c && !q.k).length;
     try { ev.player.onScreenDisplay.setActionBar(n >= 2
-      ? "§aPortal bağlandı! Üstüne bas, eşine ışınlan."
+      ? "§aPortal bağlandı! İçinden geç, eşine ışınlan."
       : "§bPortal kondu — aynı renkten bir tane daha koy."); } catch (e) {}
   } catch (e) {}
 });
@@ -7377,12 +7424,12 @@ system.runInterval(() => {
     if ((portalCd.get(p.id) || 0) > now) continue;
     try {
     const l = p.location, d = p.dimension.id;
-    let on = null;                                   // uzerinde durdugun portal
+    let on = null;                                   // icinden gectigin portal (2 blok boyunda)
     for (const P of all) {
-      if (P.d === d && Math.abs(l.x - (P.x + 0.5)) < 1 && Math.abs(l.y - P.y) < 1.6 && Math.abs(l.z - (P.z + 0.5)) < 1) { on = P; break; }
+      if (P.d === d && Math.abs(l.x - (P.x + 0.5)) < 1 && l.y >= P.y - 0.5 && l.y <= P.y + 2.0 && Math.abs(l.z - (P.z + 0.5)) < 1) { on = P; break; }
     }
     if (!on) { portalArrival.delete(p.id); continue; }
-    // Az once BU portala kondu: uzerinden cekilene kadar tekrar isinlama.
+    // Az once BU portala kondu: icinden cikana kadar tekrar isinlama.
     const arr = portalArrival.get(p.id);
     if (arr && arr.d === on.d && arr.x === on.x && arr.y === on.y && arr.z === on.z) continue;
     portalArrival.delete(p.id);
@@ -7390,10 +7437,10 @@ system.runInterval(() => {
     if (!best) continue;
     try {
       const destDim = world.getDimension(best.d);
-      const dest = { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 };
+      const dest = { x: best.x + 0.5, y: best.y, z: best.z + 0.5 };
       p.teleport(dest, { dimension: destDim });
       try { destDim.playSound("mob.endermen.portal", dest, { volume: 1.0, pitch: 1.05 }); } catch (e) {}
-      spray(destDim, dest, "minecraft:mob_portal", 24, 1);
+      spray(destDim, { x: dest.x, y: dest.y + 1.0, z: dest.z }, "minecraft:mob_portal", 24, 1.2);
     } catch (e) {}
     portalArrival.set(p.id, best);
     portalCd.set(p.id, now + 40);                     // 2 sn - ileri-geri titremeyi onler
@@ -7417,7 +7464,7 @@ system.runInterval(() => {
         for (let k = 0; k < 2; k++) {
           d.spawnParticle("minecraft:mob_portal", {
             x: P.x + 0.5 + (Math.random() - 0.5) * 0.9,
-            y: P.y + 0.25 + Math.random() * 1.45,
+            y: P.y + 0.25 + Math.random() * 1.65,
             z: P.z + 0.5 + (Math.random() - 0.5) * 0.9,
           });
         }
@@ -7426,13 +7473,21 @@ system.runInterval(() => {
   }
 }, 8);
 
-// ---- Portal blogu elle kirilinca: kaydi sil, esini de kaldir
+// ---- Portal blogu (alt ya da ust yari) elle kirilinca: iki yariyi, kaydi ve esini kaldir
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
   try {
-    if (!ev.brokenBlockPermutation.type.id.startsWith("stnt:portal_")) return;
+    const pid = ev.brokenBlockPermutation.type.id;
+    if (!pid.startsWith("stnt:portal_")) return;
     const bl = ev.block.location;
+    const x = Math.floor(bl.x), y = Math.floor(bl.y), z = Math.floor(bl.z);
     const a = getPortals();
-    const q = a.find((p) => ayniYer(p, ev.dimension.id, Math.floor(bl.x), Math.floor(bl.y), Math.floor(bl.z)));
+    const q = a.find((p) => ayniYer(p, ev.dimension.id, x, y, z) || ayniYer(p, ev.dimension.id, x, y - 1, z));
+    // Kirilan alt yariysa ustu, ust yariysa alti da temizle.
+    const esY = q ? (q.y === y ? y + 1 : q.y) : y + 1;
+    try {
+      const sb = ev.dimension.getBlock({ x, y: esY, z });
+      if (sb && sb.typeId === pid) sb.setType("minecraft:air");
+    } catch (e) {}
     if (!q) return;
     if (q.k) a.splice(a.indexOf(q), 1); else portalYok(a, q);
     setPortals(a);

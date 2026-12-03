@@ -681,7 +681,7 @@ python3 - <<'PYX'
 import io
 p = "bedrock/build.py"
 s = io.open(p, encoding="utf-8").read()
-old = '            comps["minecraft:geometry"] = "geometry.stnt_portal"'
+old = '            comps["minecraft:geometry"] = "geometry.stnt_portal_lower"'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, '            # geometry kaldirildi', 1))
 PYX

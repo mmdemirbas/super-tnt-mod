@@ -1544,14 +1544,28 @@ const portallar = () => JSON.parse(mc.world.getDynamicProperty("stnt:portals") |
   eq(portallar().length, 0, "Portal Silahi dolu yere portal kaydetmiyor");
   ok(bars().some((m) => m.includes("boş yer")), "Portal Silahi neden koymadigini soyluyor",
      bars().join(" | ").slice(0, 100));
+  // Ust blok (y+1) doluysa 2 blokluk portal sigmaz ve hicbir sey ezilmez
+  __sim.setBlock(OW, 2, 63, 8, "minecraft:stone");
+  __sim.setBlock(OW, 2, 64, 8, "minecraft:air");
+  __sim.setBlock(OW, 2, 65, 8, "minecraft:chest");
+  bak(p, 2, 63, 8);
+  kullan(p, "portal_silahi");
+  __sim.tick(2);
+  eq(bl(2, 64, 8), "minecraft:air", "Portal Silahi tavan alcaksa alt yariyi yarim birakmiyor");
+  eq(bl(2, 65, 8), "minecraft:chest", "Portal Silahi ustteki sandigi ezmiyor");
+  eq(portallar().length, 0, "Portal Silahi 2 blok sigmayan yere kaydetmiyor");
   bak(p, 4, 63, 8);
   const snd0 = __sim.state.log.sounds.length;
   kullan(p, "portal_silahi");
   __sim.tick(2);
-  ok(bl(4, 64, 8).startsWith("stnt:portal_") && portallar().length === 1,
-     "Portal Silahi bos hucreye koyuyor", `${bl(4, 64, 8)} / ${portallar().length}`);
-  const pdir = p.dimension.getBlock({ x: 4, y: 64, z: 8 }).permutation.getState("minecraft:cardinal_direction");
-  eq(pdir, "north", "Portal Silahi kapiyi oyuncuya donuk yerlestiriyor");
+  ok(bl(4, 64, 8).startsWith("stnt:portal_") && bl(4, 65, 8) === bl(4, 64, 8) && portallar().length === 1,
+     "Portal Silahi 2 blok yuksekliginde (alt + ust) koyuyor", `${bl(4, 64, 8)} / ${bl(4, 65, 8)} / ${portallar().length}`);
+  const bAlt = p.dimension.getBlock({ x: 4, y: 64, z: 8 }).permutation;
+  const bUst = p.dimension.getBlock({ x: 4, y: 65, z: 8 }).permutation;
+  eq(bAlt.getState("stnt:upper"), false, "Portal alt blogu stnt:upper=false");
+  eq(bUst.getState("stnt:upper"), true, "Portal ust blogu stnt:upper=true");
+  eq(bAlt.getState("minecraft:cardinal_direction"), "north", "Portal Silahi kapiyi oyuncuya donuk yerlestiriyor");
+  eq(bUst.getState("minecraft:cardinal_direction"), "north", "Portal ust yarisi da ayni yone bakiyor");
   ok(__sim.state.log.sounds.slice(snd0).includes("mob.endermen.portal"),
      "Portal Silahi yerlestirirken portal sesi caliyor");
   const pt0 = __sim.state.log.particles.length;
@@ -1561,14 +1575,14 @@ const portallar = () => JSON.parse(mc.world.getDynamicProperty("stnt:portals") |
   mc.world.setDynamicProperty("stnt:portals", "[]");
 }
 
-// ---- 36. yok olan portal: iki kayit da silinir, esi de kalkar
+// ---- 36. yok olan portal: iki kayit da silinir, esi de (alt+ust) kalkar
 const portalKoy = (p, x, z, c) => {
   __sim.setBlock(OW, x, 64, z, `stnt:portal_${c}`);
   __sim.fire("after", "playerPlaceBlock", { block: p.dimension.getBlock({ x, y: 64, z }), player: p, dimension: p.dimension });
 };
-const portalKir = (p, x, z, c) => {
-  __sim.setBlock(OW, x, 64, z, "minecraft:air");
-  __sim.fire("after", "playerBreakBlock", { block: p.dimension.getBlock({ x, y: 64, z }), player: p,
+const portalKir = (p, x, z, c, y = 64) => {
+  __sim.setBlock(OW, x, y, z, "minecraft:air");
+  __sim.fire("after", "playerBreakBlock", { block: p.dimension.getBlock({ x, y, z }), player: p,
     dimension: p.dimension, brokenBlockPermutation: { type: { id: `stnt:portal_${c}` } } });
 };
 {
@@ -1577,21 +1591,24 @@ const portalKir = (p, x, z, c) => {
   p.location = { x: 50, y: 64, z: 50 };
   mc.world.setDynamicProperty("stnt:portals", "[]");
   portalKoy(p, 10, 10, 5); portalKoy(p, 200, 200, 5);
+  eq(bl(10, 65, 10), "stnt:portal_5", "elle konan portal da 2 blok aciliyor");
   __sim.tick(20);
-  __sim.setBlock(OW, 200, 64, 200, "minecraft:air");         // TNT patlatti: kirma olayi yok
+  __sim.setBlock(OW, 200, 65, 200, "minecraft:air");         // ust yariyi TNT patlatti
   __sim.tick(20);
-  eq(bl(10, 64, 10), "minecraft:air", "patlayan portalin esi de kalkiyor");
+  ok(bl(200, 64, 200) === "minecraft:air" && bl(10, 64, 10) === "minecraft:air" && bl(10, 65, 10) === "minecraft:air",
+     "patlayan portalin iki yarisi ve esinin iki yarisi da kalkiyor");
   eq(portallar().length, 0, "patlayan portal ciftinin iki kaydi da siliniyor");
-  p.location = { x: 10.5, y: 65, z: 10.5 };
+  p.location = { x: 10.5, y: 64, z: 10.5 };
   __sim.tick(20);
   eq(p.location.x, 10.5, "yok olan portala kimse isinlanmiyor");
 
   p.location = { x: 50, y: 64, z: 50 };
   portalKoy(p, 300, 300, 6); portalKoy(p, 400, 400, 6);
   __sim.tick(20);
-  portalKir(p, 300, 300, 6);
+  portalKir(p, 300, 300, 6, 65);                             // UST yari elle kirildi
   __sim.tick(20);
-  eq(bl(400, 64, 400), "minecraft:air", "elle kirilan portalin esi de gidiyor");
+  ok(bl(300, 64, 300) === "minecraft:air" && bl(400, 64, 400) === "minecraft:air" && bl(400, 65, 400) === "minecraft:air",
+     "ust yarisi kirilan portalin alt yarisi ve esinin iki yarisi da gidiyor");
 
   portalKoy(p, 500, 500, 7); portalKoy(p, 600, 600, 7);
   __sim.tick(20);
@@ -1600,7 +1617,8 @@ const portalKir = (p, x, z, c) => {
   __sim.tick(20);
   __sim.state.unloaded = null;
   __sim.tick(20);
-  eq(bl(600, 64, 600), "minecraft:air", "uzaktaki es, parcasi yuklenince kalkiyor");
+  ok(bl(600, 64, 600) === "minecraft:air" && bl(600, 65, 600) === "minecraft:air",
+     "uzaktaki esin iki yarisi da parcasi yuklenince kalkiyor");
   eq(portallar().length, 0, "uzaktaki esin kaydi da siliniyor");
 
   // 1.56'dan kalma bayat kayit (blogu coktan yok) saglam cifti goturmesin.

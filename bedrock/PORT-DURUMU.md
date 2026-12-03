@@ -1,7 +1,29 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.59.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.60.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.60.0 — Portallar gerçek 2 blok yüksekliğinde (alt + üst blok)
+
+Portallar (`stnt:portal_0..7`) tek blok hilesi yerine gerçek **2 blok
+yüksekliğinde (32 piksel)** alt ve üst blok çifti olarak açılır:
+
+- **İki yarı geometri (`stnt_portal_lower` + `stnt_portal_upper`):** `stnt:upper`
+  blok durumu (`false`/`true`) ile alt blok (`y: 0..16`) ve üst blok (`y: 0..16`)
+  ek yerinde sıfır boşlukla birleşip 18×32×6'lık kemer kapı oluşturur. İkisi
+  aynı 32×32'lik 16 karelik flipbook girdabının alt ve üst yarısını eşzamanlı
+  çizer; üst yarı kırılsa da ikinci blok düşürmez (`loot_tables/empty.json`).
+- **2 blokluk yerleşim ve yıkım:** Hem Portal Silahı hem elle koyma hem `y`
+  hem `y+1`'in hava olmasını ister (alçak tavanı ya da üstteki sandığı ezmez).
+  Alt ya da üst yarı kırılınca/patlayınca öteki yarı ve eş portalın iki yarısı
+  da temizlenir. Işınlanma oyuncuyu hedef kapının tam zeminine (`best.y`)
+  bırakır. Eski sürümden kalan tek blokluk kayıtlar (`h` alanı olmayan) bozulmaz.
+
+**Denetim:** `check_pack` iki yarının da geometrisini ve `stnt:upper` durumunu
+doğrular; sim 2 blokluk yerleşimi, alçak tavan reddini, üst yarı kırılınca/patlayınca
+tüm çiftin temizlenmesini kanıtlar; tek blok koyma mutasyonu eklendi.
+
+**Oyunda görülmedi:** emülatörde ya da tablette henüz açılmadı.
 
 ## v1.59.0 — Portal Silahı: 3B ışıklı kemer kapı ve dönen girdap
 

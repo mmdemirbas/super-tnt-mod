@@ -650,11 +650,22 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '            if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);'
+old = '  if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '            b.setType(pid);', 1))
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  b.setType(pid);', 1))
 PYX
 run "Portal Silahi kapiyi oyuncuya cevirmiyor" "oyuncuya donuk yerlestiriyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Portal Silahi yalniz 1 blok koysun -> 2 blok yuksekliginde kapi olusmaz
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '            portalYariKoy(b1, pid, dir, true);'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '            ;', 1))
+PYX
+run "Portal Silahi 2 yerine 1 blok koyuyor" "2 blok yuksekliginde"
 cp "$BAK/build.bak" bedrock/build.py
 
 echo "yakalanan $pass / kacirilan $fail"
