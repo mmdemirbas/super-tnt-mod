@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.57.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.58.0: 72 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -72,6 +72,7 @@ Sürüm 1.57.0: 71 TNT, 51 blok, 54 eşya, 4 canavar, 135 kılık. Tarifte `M` m
 | Mağara TNT | Yer altında mağara oyar ve korkunç yaratıklar doğurur! | stone |
 | Küp TNT | Yerin içine doğru büyük bir küp şeklinde kazı yapar! | cobblestone |
 | Lav Küpü TNT | Altına doğru 25×25×25'lik bir küp kazar ve içini LAVLA doldurur! Kalıcıdır, ana kaya kalır. Evler, sandıklar ve içindekiler gider, yakındaki ağaçlar tutuşabilir. Yakınındaysan lava düşersin: hemen kaç! | magma |
+| Buz Küpü TNT | Altına doğru 25×25×25'lik bir küp kazar ve içini KAR TOZUYLA doldurur! Kalıcıdır, ana kaya kalır. Evler, sandıklar ve içindekiler gider. Yakınındaysan kar tozuna batıp donarsın: hemen kaç! | snow |
 | Lego TNT | Blokları renkli Lego tuğlalarına dönüştürür! Kalıcıdır: sandıklar içindekilerle yok olur. | brick |
 | Odun TNT | Yakındaki ağaçları yok eder (gövde ve yapraklar). Kütükten ev duvarları da gider. | oak log |
 | Yerçekimi TNT | Yakındaki canlıları 10 sn havaya kaldırır — inerken dikkat! | feather |

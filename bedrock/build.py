@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 57, 0]
+VERSION = [1, 58, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.58.0": [
+        "Yeni: Buz Küpü TNT. Altındaki yeri küp şeklinde kazıp kar tozuyla doldurur.",
+        "Yapılışı 8 kar bloğu ve 1 TNT. Patlamadan kaç, yoksa kar tozuna batıp donarsın!",
+    ],
     "1.57.0": [
         "Su TNT artık senin havuzunu ve gölünü kurutmuyor, yalnız kendi suyunu alıyor.",
         "Uzağa gitsen de su ve buz artık geri alınıyor, sonsuza kadar kalmıyor.",
@@ -1066,6 +1070,18 @@ TNTS = [
          color=((206, 84, 18), (240, 128, 28), (150, 48, 10)), mat="minecraft:magma",
          effect=dict(kind="break", radius=12, skipBedrock=True, perTick=600, cube=True, down=True,
                      block="minecraft:lava")),
+    # Lav Kupu TNT ile ayni kazma dongusu; lav yerine kar tozu doldurur.
+    # perTick 600: tick basina bir x-dilimi (625 konum), 25 tick'te biter.
+    dict(id="buz_kup_tnt", tr="Buz Küpü TNT", en="Ice Cube TNT",
+         trtip="Altına doğru 25×25×25'lik bir küp kazar ve içini KAR TOZUYLA doldurur! Kalıcıdır, "
+               "ana kaya kalır. Evler, sandıklar ve içindekiler gider. Yakınındaysan kar tozuna "
+               "batıp donarsın: hemen kaç!",
+         entip="Digs a 25×25×25 cube straight down and fills it with POWDER SNOW! Permanent; "
+               "bedrock stays. Houses, chests and their contents are lost. Stand close and you "
+               "sink and freeze: run!",
+         color=((104, 186, 228), (222, 244, 255), (68, 134, 184)), mat="minecraft:snow",
+         effect=dict(kind="break", radius=12, skipBedrock=True, perTick=600, cube=True, down=True,
+                     block="minecraft:powder_snow")),
     dict(id="lego_tnt", tr="Lego TNT", en="Lego TNT",
          trtip="Blokları renkli Lego tuğlalarına dönüştürür! Kalıcıdır: sandıklar içindekilerle yok olur.",
          entip="Turns blocks into colored Lego bricks! Permanent: chests and everything in them are lost.",
@@ -2604,6 +2620,14 @@ GLYPHS = {
                 "########",
                 "########",
                 ".######."),
+    "buz_kup": (".######.",
+                "#..#...#",
+                "#....#.#",
+                "#.#....#",
+                "#.##.#.#",
+                "##.#####",
+                "########",
+                ".######."),
     "kup": (".######.",
            "##....##",
            "#......#",
@@ -2744,6 +2768,7 @@ TNT_GLYPH = {
     "kucultme_tnt": "kucul",
     "kup_tnt": "kup",
     "lav_kup_tnt": "lav_kup",
+    "buz_kup_tnt": "buz_kup",
     "kurus_tnt": "para",
     "lego_tnt": "lego",
     "lightning_tnt": "simsek",
@@ -3024,6 +3049,7 @@ VANILLA = {
     "minecraft:rotten_flesh":      ("çürük et", "rotten flesh"),
     "minecraft:sand":              ("kum", "sand"),
     "minecraft:slime_ball":        ("balçık topu", "slime ball"),
+    "minecraft:snow":              ("kar bloğu", "snow block"),
     "minecraft:snowball":          ("kartopu", "snowball"),
     "minecraft:spider_eye":        ("örümcek gözü", "spider eye"),
     "minecraft:stick":             ("çubuk", "stick"),

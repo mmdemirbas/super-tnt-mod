@@ -947,6 +947,35 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
   ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, "Lav Kupu tick'e bolunerek doluyor",
      `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
 }
+{
+  // Buz Kupu TNT yalniz ALTINA kazar ve kazdigi yeri kar tozuyla doldurur.
+  settle();
+  const p = fresh();
+  const r = SPEC["buz_kup_tnt"].radius, n = 2 * r + 1, y = 100, dim = "minecraft:overworld";
+  const oku = (x, yy, z) => __sim.state.blocks.get(`${dim}|${x},${yy},${z}`);
+  __sim.setBlock(dim, 0, y - 3, 0, "minecraft:air");            // kupun icinde bir magara
+  __sim.setBlock(dim, 2, y - 5, 2, "minecraft:bedrock");
+  __sim.setBlock(dim, 0, y, 3, "minecraft:oak_planks");         // TNT hizasinda bir duvar
+  __sim.setBlock(dim, 0, y + 4, 0, "minecraft:oak_planks");     // ustunde bir tavan
+  __sim.setBlock(dim, r + 1, y - 1, 0, "minecraft:stone");      // kupun bir disi
+  __sim.setBlock(dim, 0, y - n - 1, 0, "minecraft:stone");      // tabanin bir alti
+  __sim.state.counters.maxGetBlockPerTick = 0;
+  detonateTnt("buz_kup_tnt", p, { x: 0, y, z: 0 });
+  __sim.tick(200);
+  let kar = 0;
+  for (let x = -r; x <= r; x++) for (let yy = y - n; yy < y; yy++) for (let z = -r; z <= r; z++) {
+    if (oku(x, yy, z) === "minecraft:powder_snow") kar++;
+  }
+  eq(kar, n * n * n - 1, "Buz Kupu altindaki kupun tamamini kar tozuyla dolduruyor (bedrock haric)");
+  eq(oku(0, y - 3, 0), "minecraft:powder_snow", "Buz Kupu kupun icindeki boslugu da kar tozuyla dolduruyor");
+  eq(oku(2, y - 5, 2), "minecraft:bedrock", "Buz Kupu bedrock'u birakiyor");
+  ok(oku(0, y, 3) === "minecraft:oak_planks" && oku(0, y + 4, 0) === "minecraft:oak_planks",
+     "Buz Kupu TNT hizasina ve ustune hic dokunmuyor", `${oku(0, y, 3)} / ${oku(0, y + 4, 0)}`);
+  ok(oku(r + 1, y - 1, 0) === "minecraft:stone" && oku(0, y - n - 1, 0) === "minecraft:stone",
+     "Buz Kupu kupun disina tasmiyor");
+  ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, "Buz Kupu tick'e bolunerek doluyor",
+     `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
+}
 
 // ---- 23. ipucu sozlesmesinin DAVRANIS tarafi (2026-08-26 denetimi)
 {

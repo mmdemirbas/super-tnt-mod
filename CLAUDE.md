@@ -77,7 +77,7 @@ better, under a new file name (the old one is edge-cached for a week).
 
 ## The Add-On: `bedrock/build.py`
 
-`bedrock/build.py` generates the Minecraft Bedrock Add-On: 71 TNTs, blocks,
+`bedrock/build.py` generates the Minecraft Bedrock Add-On: 72 TNTs, blocks,
 items, morphs and a ~2500-line script (`SCRIPT_TEMPLATE`). It started as a port
 of the Java mod and has since outgrown it; new features are Bedrock-only.
 Everything under `bedrock/super_tnt_BP/` and `bedrock/super_tnt_RP/` is

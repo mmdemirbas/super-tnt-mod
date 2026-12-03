@@ -635,5 +635,16 @@ PYX
 run "Lav Kupu boslugu doldurmuyor" "boslugu da lavla dolduruyor"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Buz Kupu kar tozu yerine normal kar blogu koysun -> icine batilmaz, ozelligi bozulur
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = 'block="minecraft:powder_snow"'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, 'block="minecraft:snow"', 1))
+PYX
+run "Buz Kupu kar tozu yerine duz kar koyuyor" "kar tozuyla dolduruyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

@@ -1,7 +1,23 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.57.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.58.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.58.0 — Buz Küpü TNT
+
+**Buz Küpü TNT** (`buz_kup_tnt`, tarif: 8 kar bloğu + 1 TNT). Lav Küpü TNT ile
+aynı aşağı doğru kazma döngüsünü kullanır (`down`, `cube`, 25×25×25, üst yüzü
+TNT'nin bastığı zemin), tek farkla: kazılan yer (içindeki mağara ve boşluklar
+dahil) lav yerine **kar tozuyla** (`minecraft:powder_snow`) dolar. Ana kaya
+kalır, TNT hizasına ve yukarısına dokunmaz, sondaki patlama yoktur. Tick başına
+bir x-dilimi (625 konum) işlenir.
+
+**Denetim:** sim küpün tamamının kar tozuyla dolduğunu, boşluğun da dolduğunu,
+bedrock'un kaldığını, yukarıya ve dışarıya dokunulmadığını ve tick bütçesini
+sayıyor; mutasyon `powder_snow` yerine `snow` koyarak sim'in yakaladığını
+doğruluyor.
+
+**Oyunda görülmedi:** emülatörde ya da tablette denenmedi.
 
 ## v1.57.0 — İnceleme turu: kaybolan eşyalar, sonsuza kalan işler, ipuçları
 
