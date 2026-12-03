@@ -646,5 +646,16 @@ PYX
 run "Buz Kupu kar tozu yerine duz kar koyuyor" "kar tozuyla dolduruyor"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Portal Silahi kapiyi oyuncuya cevirmesin -> hep ayni yone (kuzeye) bakar
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '            if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '            b.setType(pid);', 1))
+PYX
+run "Portal Silahi kapiyi oyuncuya cevirmiyor" "oyuncuya donuk yerlestiriyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

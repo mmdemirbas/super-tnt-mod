@@ -246,48 +246,49 @@ def check_side_distance():
 
 
 def check_flipbook():
-    """Ates bloklari GERCEKTEN animasyonlu mu.
+    """Animasyonlu bloklar (ates + portal) GERCEKTEN animasyonlu mu.
 
     Animasyonun uc ayagi var ve biri eksikse Minecraft hata vermez, sadece
-    ilk kareyi sabit gosterir: doku uzun olacak (16 x 16*N), flipbook girdisi
+    ilk kareyi sabit gosterir: doku uzun olacak (W x W*N), flipbook girdisi
     olacak, ve girdideki atlas_tile terrain_texture.json'daki anahtarla
-    birebir tutacak. Ayrica ates capraz geometride cizildigi icin dokunun
-    SAYDAM pikseli olmali; opak kare iki kati levha gibi durur.
+    birebir tutacak. Ayrica dokunun SAYDAM pikseli olmali; opak kare duz
+    levha gibi durur.
     """
     fb_path = os.path.join(RP, "textures", "flipbook_textures.json")
-    atesler = [b for b in build.BLOCKS if b["kind"] == "fire"]
+    animliler = [b for b in build.BLOCKS if b["kind"] in ("fire", "portal_block")]
     if not check(os.path.exists(fb_path), "flipbook_textures.json yok"):
         return
     fb = {e["atlas_tile"]: e for e in jload(fb_path)}
     terrain = jload(os.path.join(RP, "textures", "terrain_texture.json"))["texture_data"]
-    for blk in atesler:
+    for blk in animliler:
         tile = f"stnt_{blk['id']}"
-        if not check(tile in fb, f"ates {blk['id']}: flipbook girdisi yok"):
+        beklenen_w = 32 if blk["kind"] == "portal_block" else 16
+        if not check(tile in fb, f"animasyonlu blok {blk['id']}: flipbook girdisi yok"):
             continue
         check(tile in terrain,
-              f"ates {blk['id']}: atlas_tile '{tile}' terrain_texture.json'da yok")
+              f"animasyonlu blok {blk['id']}: atlas_tile '{tile}' terrain_texture.json'da yok")
         check(fb[tile].get("ticks_per_frame", 0) >= 1,
-              f"ates {blk['id']}: ticks_per_frame yok")
+              f"animasyonlu blok {blk['id']}: ticks_per_frame yok")
         png = os.path.join(RP, "textures", "blocks", f"{tile}.png")
-        if not check(os.path.exists(png), f"ates {blk['id']}: doku dosyasi yok"):
+        if not check(os.path.exists(png), f"animasyonlu blok {blk['id']}: doku dosyasi yok"):
             continue
         w, h, px = build.read_png(png)
-        check(w == 16, f"ates {blk['id']}: doku genisligi {w}, 16 olmali")
-        check(h >= 32 and h % 16 == 0,
-              f"ates {blk['id']}: doku yuksekligi {h} — tek kare, animasyon yok")
+        check(w == beklenen_w, f"animasyonlu blok {blk['id']}: doku genisligi {w}, {beklenen_w} olmali")
+        check(h >= beklenen_w * 2 and h % beklenen_w == 0,
+              f"animasyonlu blok {blk['id']}: doku yuksekligi {h} — tek kare, animasyon yok")
         saydam = sum(1 for row in px for c in row if c[3] == 0)
         check(saydam > 0,
-              f"ates {blk['id']}: dokuda hic saydam piksel yok, capraz "
-              f"geometride kati levha gibi gorunur")
+              f"animasyonlu blok {blk['id']}: dokuda hic saydam piksel yok, "
+              f"kati levha gibi gorunur")
         # Kareler birbirinin AYNISI olmamali: kayma sifirlanirsa doku uzun
-        # kalir, denetimler gecer ve ates yine kipirdamaz.
-        kare = h // 16
-        ilk = [px[y] for y in range(16)]
-        farkli = any([px[f * 16 + y] for y in range(16)] != ilk for f in range(1, kare))
-        check(farkli, f"ates {blk['id']}: butun kareler ayni, ates kipirdamaz")
+        # kalir, denetimler gecer ve animasyon yine kipirdamaz.
+        kare = h // beklenen_w
+        ilk = [px[y] for y in range(beklenen_w)]
+        farkli = any([px[f * beklenen_w + y] for y in range(beklenen_w)] != ilk for f in range(1, kare))
+        check(farkli, f"animasyonlu blok {blk['id']}: butun kareler ayni, kipirdamaz")
     for tile in fb:
-        check(any(f"stnt_{b['id']}" == tile for b in atesler),
-              f"flipbook girdisi '{tile}' hicbir ates blogunu gostermiyor")
+        check(any(f"stnt_{b['id']}" == tile for b in animliler),
+              f"flipbook girdisi '{tile}' hicbir animasyonlu blogu gostermiyor")
 
 
 def check_changes(js):
@@ -1087,6 +1088,38 @@ def check_tooltip_contract(js):
             comps = jload(os.path.join(BP, "blocks", f"{blk['id']}.json"))["minecraft:block"]["components"]
             check(comps.get("minecraft:geometry") == "geometry.stnt_lego",
                   f"blok {blk['id']}: Lego cikintisiz (geometry.stnt_lego bagli degil)")
+    # Portal kemerleri: duz kup degil, 3B kemer + saydam donen girdap + yon donusu.
+    portals = [b for b in build.BLOCKS if b.get("kind") == "portal_block"]
+    if portals:
+        pgeo_path = os.path.join(RP, "models", "blocks", "stnt_portal.geo.json")
+        if check(os.path.exists(pgeo_path), "stnt_portal.geo.json yok"):
+            pgeo = jload(pgeo_path)["minecraft:geometry"][0]
+            pcubes = [c for bone in pgeo["bones"] for c in bone["cubes"]]
+            xs = [c["origin"][0] for c in pcubes] + [c["origin"][0] + c["size"][0] for c in pcubes]
+            ys = [c["origin"][1] for c in pcubes] + [c["origin"][1] + c["size"][1] for c in pcubes]
+            zs = [c["origin"][2] for c in pcubes] + [c["origin"][2] + c["size"][2] for c in pcubes]
+            check(max(xs) - min(xs) <= 30 and max(ys) - min(ys) <= 30 and max(zs) - min(zs) <= 30,
+                  f"portal geometrisi 30x30x30 blok sinirini asiyor")
+            mats = {f.get("material_instance") for c in pcubes if isinstance(c.get("uv"), dict)
+                    for f in c["uv"].values() if isinstance(f, dict)}
+            check({"frame", "vortex"} <= mats, f"portal geometrisi frame/vortex slotlari eksik: {mats}")
+        terrain = jload(os.path.join(RP, "textures", "terrain_texture.json"))["texture_data"]
+        for blk in portals:
+            bdef = jload(os.path.join(BP, "blocks", f"{blk['id']}.json"))["minecraft:block"]
+            comps = bdef["components"]
+            check(comps.get("minecraft:geometry") == "geometry.stnt_portal",
+                  f"portal {blk['id']}: 3B portal geometrisi bagli degil")
+            mi = comps.get("minecraft:material_instances", {})
+            check(mi.get("vortex", {}).get("render_method") == "blend",
+                  f"portal {blk['id']}: girdap saydam (blend) degil")
+            check(mi.get("frame", {}).get("texture") in terrain,
+                  f"portal {blk['id']}: cerceve dokusu terrain_texture.json'da yok")
+            check(comps.get("minecraft:collision_box") is False,
+                  f"portal {blk['id']}: icinden gecilemiyor")
+            check(comps.get("minecraft:light_dampening") == 0,
+                  f"portal {blk['id']}: isigi kesiyor")
+            check(len(bdef.get("permutations", [])) == 4,
+                  f"portal {blk['id']}: 4 yon permutasyonu yok")
 
 
 # ---------------------------------------------------------------- 5. mega agac

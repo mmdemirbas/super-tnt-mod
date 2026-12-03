@@ -1,7 +1,37 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.58.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.59.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.59.0 — Portal Silahı: 3B ışıklı kemer kapı ve dönen girdap
+
+Portal Silahı'nın yerleştirdiği portallar (`stnt:portal_0..7`) düz opak küp
+olmaktan çıkarıldı:
+
+- **3B kemer geometrisi (`geometry.stnt_portal`):** 18×28×6 piksel (oyuncu
+  boyunda oval kapı + taban kaidesi). Koyu obsidyen-titanyum çerçeve üzerinde
+  portal renginde parlak enerji hatları (`stnt_portal_<c>_frame`, opak).
+- **Animasyonlu saydam enerji girdabı:** 32×32 boyutunda 16 karelik flipbook
+  (`blend_frames: true`, `render_method: "blend"`, `face_dimming: false`).
+  Oval dışında tam saydam, kenarda parlak neon halka, içinde üç kollu dönen
+  girdap ve merkeze süzülen kıvılcımlar; çift yüzlü 2 piksel aralıklı enerji
+  perdesiyle derinlik verir.
+- **Oyuncuya dönük yerleşme:** `minecraft:placement_direction` + 4 yönlü
+  `minecraft:transformation` permütasyonu; Portal Silahı da kapıyı
+  `BlockPermutation` ile ateş eden oyuncuya döndürerek koyar. Işık kesmez
+  (`light_dampening: 0`), çevreyi aydınlatır (`light_emission: 14`).
+- **Ses ve canlı parçacıklar:** Yerleştirmede ve ışınlanmada `mob.endermen.portal`
+  sesi; yakındaki aktif portalların çevresinde her 16 tick'te hafif `mob_portal`
+  kıvılcımları (en çok 8 portal, 24 blok menzil).
+
+**Denetim:** `check_pack` tüm portalların 3B geometriye, `blend` girdaba, 4 yön
+permütasyonuna ve 16 karelik animasyona sahip olduğunu doğrular; iki yeni statik
+mutasyon ve bir simülasyon mutasyonu eklendi.
+
+**Oyunda görülmedi:** v1.59.0 BP+RP `mc_tablet` emülatörüne hatasız içe aktarıldı
+ve yeni dünya ekranında etkinleştirildi; ancak Ore UI dokunma takılması nedeniyle
+yeni dünya açılarak oyun içi 3B çizimi canlı görülmedi. Tablete göndermeden önce
+oyun içinde bir kez bakılmalı.
 
 ## v1.58.0 — Buz Küpü TNT
 

@@ -675,6 +675,36 @@ run "eylem cubugu esya/blok ayrimi yok" "ITEM_IDS kullanilmiyor"
 cp "$BAK/b55.bak" bedrock/build.py
 python3 bedrock/build.py > /dev/null 2>&1
 
+# 56) portal bloklari duz kup olarak kalsin -> 3B kemer yerine duz renkli kup gorunur
+cp bedrock/build.py "$BAK/b56.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '            comps["minecraft:geometry"] = "geometry.stnt_portal"'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '            # geometry kaldirildi', 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "portal bloklari geometrisiz (duz kup)" "3B portal geometrisi bagli degil"
+cp "$BAK/b56.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
+# 57) portal girdabi tek kare kalsin -> flipbook durur, portal donmez
+cp bedrock/build.py "$BAK/b57.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "PORTAL_FRAMES = 16"
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "PORTAL_FRAMES = 1", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "portal girdabi tek kare" "animasyon yok"
+cp "$BAK/b57.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
 echo
 python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
 echo "yakalanan $pass / kacirilan $fail"

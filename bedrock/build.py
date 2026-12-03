@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 58, 0]
+VERSION = [1, 59, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.59.0": [
+        "Portal Silahı portalları artık düz renkli küp değil: ışıklı 3B kemer kapı ve dönen saydam girdap!",
+        "Portallar sana dönük açılıyor, çevresinde kıvılcımlar süzülüyor ve ışınlanırken portal sesi çalıyor.",
+    ],
     "1.58.0": [
         "Yeni: Buz Küpü TNT. Altındaki yeri küp şeklinde kazıp kar tozuyla doldurur.",
         "Yapılışı 8 kar bloğu ve 1 TNT. Patlamadan kaç, yoksa kar tozuna batıp donarsın!",
@@ -2133,6 +2137,149 @@ def fire_texture(path, base, src=None):
     png_rgba(path, rows, 16, 16 * FIRE_FRAMES)
 
 
+PORTAL_FRAMES = 16            # portal girdap kare sayisi (32x32)
+PORTAL_TICKS_PER_FRAME = 2    # kare basina tick (blend_frames ile akici donus)
+
+
+_PORTAL_GRID_CACHE = {}
+
+
+def _portal_vortex_grid(frames):
+    """8 portal rengi ayni girdap geometrisini paylasir; trigonometri bir kez hesaplanir."""
+    if frames in _PORTAL_GRID_CACHE:
+        return _PORTAL_GRID_CACHE[frames]
+    W = 32
+    sparks = [(i * math.tau / 6.0, (i % 3) / 3.0) for i in range(6)]
+    grid = []
+    for f in range(frames):
+        faz = math.tau * f / frames
+        spark_pts = []
+        for ang0, r0 in sparks:
+            t = (r0 + f / frames) % 1.0
+            sr = 0.82 * (1.0 - t) + 0.08
+            sa = ang0 + t * 3.0 - faz
+            spark_pts.append((15.5 + sr * 14.5 * math.cos(sa),
+                              15.5 + sr * 14.8 * math.sin(sa)))
+        for y in range(W):
+            row = []
+            ny = (y - 15.5) / 15.6
+            for x in range(W):
+                nx = (x - 15.5) / 15.4
+                r = math.hypot(nx, ny)
+                theta = math.atan2(ny, nx)
+                edge = 1.0 + 0.025 * math.sin(theta * 5.0 - faz * 2.0)
+                if r > edge:
+                    row.append(None)
+                    continue
+                rn = r / edge
+                spiral = 0.5 + 0.5 * math.sin(3.0 * theta - 8.5 * rn + faz)
+                ripple = 0.5 + 0.5 * math.sin(2.0 * theta + 9.0 * rn - faz * 2.0)
+                wave = (0.68 * spiral + 0.32 * ripple) ** 1.25
+                radial = 0.28 + 0.72 * (rn ** 0.75)
+                rim = math.exp(-((rn - 0.88) / 0.11) ** 2) * (0.88 + 0.12 * math.sin(theta * 4.0 + faz))
+                eye = math.exp(-((rn) / 0.13) ** 2) * (0.55 + 0.25 * math.sin(faz * 2.0))
+                body_t = min(1.0, wave * radial * 1.15)
+                hi = min(1.0, rim * 0.95 + eye * 0.75)
+                a = int(170 + 70 * body_t + 65 * rim + 40 * eye)
+                if rn > 0.93:
+                    a = int(a * max(0.0, (1.0 - rn) / 0.07))
+                sp = 0.0
+                for sx, sy in spark_pts:
+                    d2 = (x - sx) ** 2 + (y - sy) ** 2
+                    if d2 < 2.0:
+                        sp = max(sp, 1.0 - d2 / 2.0)
+                row.append((body_t, hi, sp, a))
+            grid.append(row)
+    _PORTAL_GRID_CACHE[frames] = grid
+    return grid
+
+
+def portal_vortex_texture(path, base):
+    """Portal Silahi kapilari icin 32x32xN animasyonlu saydam girdap dokusu.
+
+    Oval disi tam saydam; kenarda canli neon plazma halkasi, icinde kesintisiz
+    uc kollu donen enerji girdabi ve merkeze cekilen pariltili kivilcimlar.
+    """
+    W = 32
+    deep = tuple(int(c * 0.16) for c in base)
+    rich = tuple(min(255, int(c * 1.15)) for c in base)
+    vivid = tuple(min(255, int(c * 0.62 + 255 * 0.38)) for c in base)
+    hot = tuple(min(255, int(c * 0.20 + 255 * 0.80)) for c in base)
+    d0, d1, d2 = deep
+    r0, r1, r2 = rich
+    v0, v1, v2 = vivid
+    h0, h1, h2 = hot
+    bos = (0, 0, 0, 0)
+    rows = []
+    for grow in _portal_vortex_grid(PORTAL_FRAMES):
+        row = []
+        for cell in grow:
+            if cell is None:
+                row.append(bos)
+                continue
+            body_t, hi, sp, a = cell
+            k1 = 1.0 if body_t * 1.35 > 1.0 else body_t * 1.35
+            k2 = (body_t - 0.45) * 1.4 if body_t > 0.45 else 0.0
+            c0 = d0 + (r0 - d0) * k1 + (v0 - r0) * k2
+            c1 = d1 + (r1 - d1) * k1 + (v1 - r1) * k2
+            c2 = d2 + (r2 - d2) * k1 + (v2 - r2) * k2
+            c0 = min(255, int(c0 + (h0 - c0) * hi))
+            c1 = min(255, int(c1 + (h1 - c1) * hi))
+            c2 = min(255, int(c2 + (h2 - c2) * hi))
+            if sp > 0.0:
+                sp9 = sp * 0.92
+                c0 = min(255, int(c0 + (255 - c0) * sp9))
+                c1 = min(255, int(c1 + (255 - c1) * sp9))
+                c2 = min(255, int(c2 + (255 - c2) * sp9))
+                a = min(255, int(a + (255 - a) * sp))
+            row.append((c0, c1, c2, 0 if a < 0 else (255 if a > 255 else a)))
+        rows.append(row)
+    png_rgba(path, rows, W, W * PORTAL_FRAMES)
+
+
+def portal_frame_texture(path, base):
+    """Portal kemeri cercevesi (16x16 opak): koyu obsidyen-titanyum govde,
+    ortada portal renginde parlak enerji hatti.
+
+    Sol yari (x 0..7): dikey sutunlar (dikey enerji kanali).
+    Sag yari (x 8..15): taban ve ust kemer (yatay enerji bandi + parlak cekirdek).
+    """
+    dark = (20, 22, 32)
+    slate = (38, 42, 58)
+    bevel = (66, 74, 98)
+    neon = tuple(min(255, int(c * 0.45 + 255 * 0.55)) for c in base)
+    glow = tuple(min(255, int(c * 0.95 + 255 * 0.05)) for c in base)
+    dim_glow = shade(base, 0.45)
+    rows = []
+    for y in range(16):
+        row = []
+        for x in range(16):
+            if x < 8:
+                if x in (0, 7):
+                    c = dark
+                elif x in (1, 6):
+                    c = bevel if y % 4 != 0 else slate
+                elif x in (2, 5):
+                    c = dim_glow if y % 4 in (1, 2) else slate
+                else:
+                    c = neon if (y % 4 in (1, 2)) else glow
+            else:
+                lx = x - 8
+                if y in (0, 15) or lx in (0, 7):
+                    c = dark
+                elif y in (1, 14) or lx in (1, 6):
+                    c = bevel if (lx + y) % 2 == 0 else slate
+                elif y in (5, 10):
+                    c = dim_glow
+                elif 6 <= y <= 9:
+                    c = neon if (2 <= lx <= 5 and y in (7, 8)) else glow
+                else:
+                    c = shade(slate, 0.92 if (lx + y) % 2 else 1.06)
+            row.append(c)
+        rows.append(row)
+    png(path, rows)
+
+
 def decor_texture(path, base, kind):
     """TNT-olmayan blok dokusu. glow=parlak, plate=cizgili, anvil=ors.
     Lego duz govdedir: cikintilar dokuda degil geometride (geometry.stnt_lego)."""
@@ -3657,6 +3804,15 @@ def build():
             # Elle cizilmis alev kaynak olarak kullanilir, kopyalanmaz:
             # kopyalanan doku SABIT kalirdi.
             fire_texture(dst, blk['color'], jsrc)
+        elif blk['kind'] == "portal_block":
+            # Iki doku: animasyonlu saydam girdap (stnt_portal_X) + koyu metalik
+            # parlak cerceve (stnt_portal_X_frame).
+            portal_vortex_texture(dst, blk['color'])
+            fkey = f"{key}_frame"
+            frel = f"textures/blocks/{fkey}"
+            portal_frame_texture(os.path.join(RP, frel + ".png"), blk['color'])
+            terrain[fkey] = {"textures": frel}
+            generated += 1
         elif jsrc and os.path.exists(jsrc):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(jsrc, dst)
@@ -3671,11 +3827,19 @@ def build():
     # ---------- flipbook (animasyonlu dokular)
     # atlas_tile, terrain_texture.json'daki ANAHTARLA ayni olmali; tutmazsa
     # Minecraft animasyonu sessizce yok sayar ve ilk kareyi sabit gosterir.
-    w(os.path.join(RP, "textures/flipbook_textures.json"),
-      [{"flipbook_texture": f"textures/blocks/stnt_{blk['id']}",
-        "atlas_tile": f"stnt_{blk['id']}",
-        "ticks_per_frame": FIRE_TICKS_PER_FRAME}
-       for blk in BLOCKS if blk['kind'] == "fire"])
+    flipbooks = [
+        {"flipbook_texture": f"textures/blocks/stnt_{blk['id']}",
+         "atlas_tile": f"stnt_{blk['id']}",
+         "ticks_per_frame": FIRE_TICKS_PER_FRAME}
+        for blk in BLOCKS if blk['kind'] == "fire"
+    ] + [
+        {"flipbook_texture": f"textures/blocks/stnt_{blk['id']}",
+         "atlas_tile": f"stnt_{blk['id']}",
+         "ticks_per_frame": PORTAL_TICKS_PER_FRAME,
+         "blend_frames": True}
+        for blk in BLOCKS if blk['kind'] == "portal_block"
+    ]
+    w(os.path.join(RP, "textures/flipbook_textures.json"), flipbooks)
 
     # ---------- item ikonlari
     item_tex = {}
@@ -3753,9 +3917,21 @@ def build():
         elif blk['kind'] == "glow":
             comps["minecraft:light_emission"] = 15
         elif blk['kind'] == "portal_block":
-            # gorunur ama icinden gecilir + parlak (portal hissi)
+            # 3B isikli kemer kapi + icinde donen saydam enerji girdabi.
+            # Icinden gecilir, isik kesmez, oyuncuya donuk yerlesir.
+            comps["minecraft:geometry"] = "geometry.stnt_portal"
+            comps["minecraft:material_instances"] = {
+                "*": {"texture": f"stnt_{blk['id']}_frame", "render_method": "opaque",
+                      "face_dimming": True, "ambient_occlusion": True},
+                "frame": {"texture": f"stnt_{blk['id']}_frame", "render_method": "opaque",
+                          "face_dimming": True, "ambient_occlusion": True},
+                "vortex": {"texture": f"stnt_{blk['id']}", "render_method": "blend",
+                           "face_dimming": False, "ambient_occlusion": False},
+            }
             comps["minecraft:collision_box"] = False
-            comps["minecraft:light_emission"] = 12
+            comps["minecraft:selection_box"] = {"origin": [-8, 0, -3], "size": [16, 16, 6]}
+            comps["minecraft:light_emission"] = 14
+            comps["minecraft:light_dampening"] = 0
         elif blk['kind'] == "fire":
             # Ates: carpismasiz, capraz iki duzlem (kendi geometrimiz; yerlesik
             # "minecraft:geometry.cross" bu surumde dogrulanmadi), isik sacar,
@@ -3793,14 +3969,24 @@ def build():
         # hidden: yaratici menude gorunmez (cakmakla yakilan atesler).
         menu = ({"category": "none"} if blk.get('hidden')
                 else {"category": "construction", "group": "itemGroup.name.super_tnt"})
+        desc = {"identifier": f"stnt:{blk['id']}",
+                "is_experimental": False,
+                "menu_category": menu}
+        block_def = {"description": desc, "components": comps}
+        if blk['kind'] == "portal_block":
+            desc["traits"] = {
+                "minecraft:placement_direction": {
+                    "enabled_states": ["minecraft:cardinal_direction"]
+                }
+            }
+            block_def["permutations"] = [
+                {"condition": f"query.block_state('minecraft:cardinal_direction') == '{d}'",
+                 "components": {"minecraft:transformation": {"rotation": [0, rot, 0]}}}
+                for d, rot in (("north", 0), ("south", 180), ("west", 90), ("east", -90))
+            ]
         w(os.path.join(BP, f"blocks/{blk['id']}.json"), {
             "format_version": "1.20.20",
-            "minecraft:block": {
-                "description": {"identifier": f"stnt:{blk['id']}",
-                                "is_experimental": False,
-                                "menu_category": menu},
-                "components": comps,
-            },
+            "minecraft:block": block_def,
         })
 
     # ---------- item'lar (yiyecek, buyu, arac)
@@ -3924,6 +4110,50 @@ def build():
                                 "texture_width": 16, "texture_height": 16},
                 "bones": [{"name": "mini", "pivot": [0, 0, 0],
                            "cubes": [{"origin": [-4, 0, -4], "size": [8, 8, 8], "uv": [0, 0]}]}],
+            }],
+        })
+
+    # ---------- Portal kemeri geometrisi: 18x28x6 (oyuncu boyunda 3B oval kapi).
+    # Koyu metalik cerceve ("frame") + ortada 2 piksel araliki cift yuzlu
+    # saydam donen enerji girdabi ("vortex"). Tum koordinatlar 30x30x30 blok
+    # sinirinin icinde (x -9..9, y 0..28, z -3..3) ve taban hucreye oturur.
+    if any(b['kind'] == "portal_block" for b in BLOCKS):
+        f_vert = {f: {"uv": [0, 0], "uv_size": [8, 16], "material_instance": "frame"}
+                  for f in ("north", "south", "east", "west", "up", "down")}
+        f_horiz = {f: {"uv": [8, 0], "uv_size": [8, 16], "material_instance": "frame"}
+                   for f in ("north", "south", "east", "west", "up", "down")}
+        portal_cubes = [
+            # Taban kaidesi (yerle birlesen isikli enerji tabani)
+            {"origin": [-6, 0, -3], "size": [12, 2, 6], "uv": f_horiz},
+            # Alt egimli koseler (oval halkayi sarar)
+            {"origin": [-7, 1, -2], "size": [2, 3, 4], "uv": f_vert},
+            {"origin": [5, 1, -2], "size": [2, 3, 4], "uv": f_vert},
+            {"origin": [-8, 3, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [6, 3, -2], "size": [2, 4, 4], "uv": f_vert},
+            # Ana yan sutunlar (ovalin en genis orta kismi)
+            {"origin": [-9, 7, -2], "size": [2, 13, 4], "uv": f_vert},
+            {"origin": [7, 7, -2], "size": [2, 13, 4], "uv": f_vert},
+            # Ust egimli omuzlar
+            {"origin": [-8, 20, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [6, 20, -2], "size": [2, 4, 4], "uv": f_vert},
+            {"origin": [-7, 23, -2], "size": [2, 3, 4], "uv": f_vert},
+            {"origin": [5, 23, -2], "size": [2, 3, 4], "uv": f_vert},
+            # Ust kilit tasi kemeri
+            {"origin": [-5, 25, -2], "size": [10, 3, 4], "uv": f_horiz},
+            # Ortadaki donen saydam enerji perdesi (yalniz on ve arka yuz;
+            # kenarlari 2 piksel kalin cercevenin icine oturur -> bosluk yok)
+            {"origin": [-7.5, 1.5, -1], "size": [15, 24.5, 2],
+             "uv": {"north": {"uv": [0, 0], "uv_size": [16, 16], "material_instance": "vortex"},
+                    "south": {"uv": [16, 0], "uv_size": [-16, 16], "material_instance": "vortex"}}},
+        ]
+        w(os.path.join(RP, "models/blocks/stnt_portal.geo.json"), {
+            "format_version": "1.16.0",
+            "minecraft:geometry": [{
+                "description": {"identifier": "geometry.stnt_portal",
+                                "texture_width": 16, "texture_height": 16,
+                                "visible_bounds_width": 2, "visible_bounds_height": 2.5,
+                                "visible_bounds_offset": [0, 1.0, 0]},
+                "bones": [{"name": "portal", "pivot": [0, 0, 0], "cubes": portal_cubes}],
             }],
         })
 
@@ -4973,10 +5203,19 @@ function itemAction(player, a) {
         const gc = portalGunCount.get(player.id) || 0;
         const c = Math.floor(gc / 2) % PORTAL_N;   // 1.-2. tik renk0, 3.-4. renk1 ...
         // Yalniz HAVAYA konur: eskiden ustteki sandik icindekilerle siliniyordu.
+        // Kapi oyuncuya donuk yerlesir (minecraft:cardinal_direction).
+        const dx = player.location.x - (above.x + 0.5), dz = player.location.z - (above.z + 0.5);
+        const dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? "east" : "west") : (dz > 0 ? "south" : "north");
         let kondu = false;
         try {
           const b = dim.getBlock(above);
-          if (b && b.typeId === "minecraft:air") { b.setType("stnt:portal_" + c); kondu = true; }
+          if (b && b.typeId === "minecraft:air") {
+            const pid = "stnt:portal_" + c;
+            let perm = null;
+            try { perm = BlockPermutation.resolve(pid, { "minecraft:cardinal_direction": dir }); } catch (e) {}
+            if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);
+            kondu = true;
+          }
         } catch (e) {}
         if (!kondu) {
           try { player.onScreenDisplay.setActionBar("§cPortal sığmadı — üstünde boş yer olan bir yüzeye bak"); } catch (e) {}
@@ -4988,7 +5227,8 @@ function itemAction(player, a) {
         try { player.onScreenDisplay.setActionBar(total >= 2
           ? `§a${PC[c]} portal bağlandı! Üstüne bas, eşine ışınlan.`
           : `§b${PC[c]} portal kondu — ikinci ${PC[c]} kapı için tekrar tıkla`); } catch (e) {}
-        spray(dim, above, "minecraft:mob_portal", 30, 1.5);
+        try { dim.playSound("mob.endermen.portal", above, { volume: 0.9, pitch: 1.25 }); } catch (e) {}
+        spray(dim, { x: above.x + 0.5, y: above.y + 0.9, z: above.z + 0.5 }, "minecraft:mob_portal", 28, 1.2);
         break;
       }
       case "ender_fire": { lightFire(player, dim, a, false); break; }
@@ -7149,12 +7389,40 @@ system.runInterval(() => {
     const best = enYakinEs(all, on);
     if (!best) continue;
     try {
-      p.teleport({ x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, { dimension: world.getDimension(best.d) });
-      spray(p.dimension, { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 }, "minecraft:mob_portal", 20, 1);
+      const destDim = world.getDimension(best.d);
+      const dest = { x: best.x + 0.5, y: best.y + 1, z: best.z + 0.5 };
+      p.teleport(dest, { dimension: destDim });
+      try { destDim.playSound("mob.endermen.portal", dest, { volume: 1.0, pitch: 1.05 }); } catch (e) {}
+      spray(destDim, dest, "minecraft:mob_portal", 24, 1);
     } catch (e) {}
     portalArrival.set(p.id, best);
     portalCd.set(p.id, now + 40);                     // 2 sn - ileri-geri titremeyi onler
     } catch (e) { continue; }                         // bir oyuncu portallari komple oldurmesin
+  }
+  // Yakin portallarin cevresinde hafif enerji kivilcimlari (her 16 tick, en cok 8 portal).
+  if (Math.floor(now / 8) % 2 === 0) {
+    const pls = world.getPlayers();
+    let emit = 0;
+    for (const P of all) {
+      if (emit >= 8) break;
+      const yakin = pls.some((p) => {
+        try {
+          return p.dimension.id === P.d && Math.hypot(p.location.x - P.x, p.location.y - P.y, p.location.z - P.z) <= 24;
+        } catch (e) { return false; }
+      });
+      if (!yakin) continue;
+      emit++;
+      try {
+        const d = world.getDimension(P.d);
+        for (let k = 0; k < 2; k++) {
+          d.spawnParticle("minecraft:mob_portal", {
+            x: P.x + 0.5 + (Math.random() - 0.5) * 0.9,
+            y: P.y + 0.25 + Math.random() * 1.45,
+            z: P.z + 0.5 + (Math.random() - 0.5) * 0.9,
+          });
+        }
+      } catch (e) {}
+    }
   }
 }, 8);
 

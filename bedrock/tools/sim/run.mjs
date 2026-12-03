@@ -1545,10 +1545,19 @@ const portallar = () => JSON.parse(mc.world.getDynamicProperty("stnt:portals") |
   ok(bars().some((m) => m.includes("boş yer")), "Portal Silahi neden koymadigini soyluyor",
      bars().join(" | ").slice(0, 100));
   bak(p, 4, 63, 8);
+  const snd0 = __sim.state.log.sounds.length;
   kullan(p, "portal_silahi");
   __sim.tick(2);
   ok(bl(4, 64, 8).startsWith("stnt:portal_") && portallar().length === 1,
      "Portal Silahi bos hucreye koyuyor", `${bl(4, 64, 8)} / ${portallar().length}`);
+  const pdir = p.dimension.getBlock({ x: 4, y: 64, z: 8 }).permutation.getState("minecraft:cardinal_direction");
+  eq(pdir, "north", "Portal Silahi kapiyi oyuncuya donuk yerlestiriyor");
+  ok(__sim.state.log.sounds.slice(snd0).includes("mob.endermen.portal"),
+     "Portal Silahi yerlestirirken portal sesi caliyor");
+  const pt0 = __sim.state.log.particles.length;
+  __sim.tick(20);
+  ok(__sim.state.log.particles.slice(pt0).includes("minecraft:mob_portal"),
+     "Aktif portal yakinindayken cevre kivilcimi yayiyor");
   mc.world.setDynamicProperty("stnt:portals", "[]");
 }
 
