@@ -1,7 +1,21 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.63.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.64.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.64.0 — Murat 131: 8 renk seçeneği
+
+- **8 renkli Murat 131 filosu (`CARS`):** `sari_araba` (Sarı), `kirmizi_araba`
+  (Kırmızı), `mavi_araba` (Mavi), `beyaz_araba` (Beyaz), `siyah_araba` (Siyah),
+  `yesil_araba` (Yeşil), `pembe_araba` (Pembe), `mor_araba` (Mor). Hepsi ortak
+  142 parçalı 3B modeli ve tekerlek animasyonunu paylaşır; her rengin kendi
+  1024×1024 pürüzsüz metalik dokusu ve 64×64 simgesi `bedrock/custom/araba/`
+  altında üretilir.
+- **Tarif, binme ve toplama:** Her renk kendi boyasıyla yapılır
+  (`boya + 2 demir + 1 cam + 2 kömür bloğu`). Tüm renkler `riding_y_offset`
+  listesinde ve çömelip vurarak toplama (`CAR_IDS`) betiğinde kayıtlıdır.
+
+**Denetim:** `./ctl verify` tam kapı geçti (`14.251` statik denetim, `345` simülasyon testi, `61/61` statik ve `54/54` simülasyon mutasyonu; `check_pack` 8 rengin tamamı için varlık, binme/oturma hizası, hız, ganimet ve 1024×1024 doku denetimlerini koşar, simülatör hem sarı hem kırmızı arabanın kendi eşyasını düşürerek toplandığını doğrular). Emülatörde (`mc_tablet`) `SuperTNT-1.64.0.mcaddon` paketi içe aktarıldı, dünyaya hatasız yüklendi ve v1.64.0 yenilikler penceresi oyun içinde açıldı; ancak QEMU `swiftshader_indirect` altında ardı ardına `SIGSEGV (139)` ile çöktüğü için 8 rengin oyun içi görüntüsü ve karaktere oturma hizası canlı çekilemedi (4 açılı 3B önizleme ve 8 simge yaprağı görsel olarak incelendi).
 
 ## v1.63.0 — Sarı Araba cam eğimleri ve oturma hizası düzeltmesi
 

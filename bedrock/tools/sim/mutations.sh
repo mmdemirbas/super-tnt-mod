@@ -694,7 +694,7 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '    if (!car || car.typeId !== "stnt:sari_araba") return;'
+old = '    if (!car || !CAR_IDS.has(car.typeId)) return;'
 assert s.count(old) == 1, s.count(old)
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
 PYX

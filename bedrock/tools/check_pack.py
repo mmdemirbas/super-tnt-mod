@@ -56,7 +56,7 @@ BLOCK_TEXS = set(VAN["block_textures"])
 
 # Paketin KENDI varliklari ve modelleri: morph tablosunda bunlar da gecebilir,
 # vanilla listelerinde aranmamali.
-OWN_ENTITIES = {f"stnt:{m['id']}" for m in build.MONSTERS} | {"stnt:sari_araba"}
+OWN_ENTITIES = {f"stnt:{m['id']}" for m in build.MONSTERS} | {f"stnt:{c['id']}" for c in build.CARS}
 OWN_BLOCKS = {"stnt:" + os.path.basename(p)[:-5]
               for p in glob.glob(os.path.join(BP, "blocks", "*.json"))}
 # Ad kalibi degil, DOSYA: RP'de gercekten duran geometry kimlikleri ve doku
@@ -1350,39 +1350,48 @@ def check_morph_pose():
 
 # ------------------------------------------------ 8c. oyuncu hizi ve Sari Araba
 def check_vehicle_and_player():
-    """Oyuncu normal vanilla hizinda (0.1) yurumeli; Sari Araba binilebilir ve hizli olmali."""
+    """Oyuncu normal vanilla hizinda (0.1) yurumeli; tum Murat 131 renkleri binilebilir ve hizli olmali."""
     pl = jload(os.path.join(BP, "entities", "player.json"))["minecraft:entity"]["components"]
     mv = (pl.get("minecraft:movement") or {}).get("value")
     check(mv == 0.1, f"player.json: minecraft:movement 0.1 degil ({mv}) — oyuncu cok hizli yurur")
     fam = (pl.get("minecraft:type_family") or {}).get("family") or []
     check("player" in fam, "player.json: type_family icinde 'player' yok — binekler kabul etmez")
 
-    car_p = os.path.join(BP, "entities", "sari_araba.json")
-    if not check(os.path.exists(car_p), "BP/entities/sari_araba.json yok"):
-        return
-    cc = jload(car_p)["minecraft:entity"]["components"]
-    ride = cc.get("minecraft:rideable") or {}
-    check(ride.get("seat_count", 0) >= 1 and "player" in (ride.get("family_types") or []),
-          "sari_araba: minecraft:rideable koltuk/oyuncu tanimi eksik")
-    seats = ride.get("seats") or []
-    check(bool(seats) and all(-0.25 <= s["position"][1] <= 0.15 for s in seats),
-          f"sari_araba: koltuk y yuksekligi oturma araligi disinda ({[s['position'][1] for s in seats]})")
     rp_pl = jload(os.path.join(RP, "entity", "player.json"))["minecraft:client_entity"]["description"]
     pre_a = " ".join(rp_pl.get("scripts", {}).get("pre_animation", []))
-    check("'stnt:sari_araba'" in pre_a and "riding_y_offset" in pre_a,
-          "player.json: riding_y_offset icinde stnt:sari_araba yok — maden arabasi gibi oturmaz")
-    check("minecraft:input_ground_controlled" in cc,
-          "sari_araba: minecraft:input_ground_controlled yok — surulemez")
-    check("minecraft:is_saddled" in cc and "minecraft:is_tamed" in cc
-          and "minecraft:behavior.player_ride_tamed" in cc,
-          "sari_araba: is_saddled/is_tamed/player_ride_tamed eksik")
-    cmv = (cc.get("minecraft:movement") or {}).get("value", 0)
-    check(cmv > 0.25, f"sari_araba: araba hizi yurumeden hizli degil ({cmv})")
-    step = (cc.get("minecraft:variable_max_auto_step") or {}).get("controlled_value", 0)
-    check(step >= 1.0, f"sari_araba: auto_step 1 bloktan kucuk ({step}) — basamakta takilir")
-    lt = (cc.get("minecraft:loot") or {}).get("table", "")
-    check(bool(lt) and os.path.exists(os.path.join(BP, lt)),
-          f"sari_araba: ganimet tablosu yok ({lt})")
+
+    for car in build.CARS:
+        cid = car["id"]
+        car_p = os.path.join(BP, "entities", f"{cid}.json")
+        if not check(os.path.exists(car_p), f"BP/entities/{cid}.json yok"):
+            continue
+        cc = jload(car_p)["minecraft:entity"]["components"]
+        ride = cc.get("minecraft:rideable") or {}
+        check(ride.get("seat_count", 0) >= 1 and "player" in (ride.get("family_types") or []),
+              f"{cid}: minecraft:rideable koltuk/oyuncu tanimi eksik")
+        seats = ride.get("seats") or []
+        check(bool(seats) and all(-0.25 <= s["position"][1] <= 0.15 for s in seats),
+              f"{cid}: koltuk y yuksekligi oturma araligi disinda ({[s['position'][1] for s in seats]})")
+        check(f"'stnt:{cid}'" in pre_a and "riding_y_offset" in pre_a,
+              f"player.json: riding_y_offset icinde stnt:{cid} yok — maden arabasi gibi oturmaz")
+        check("minecraft:input_ground_controlled" in cc,
+              f"{cid}: minecraft:input_ground_controlled yok — surulemez")
+        check("minecraft:is_saddled" in cc and "minecraft:is_tamed" in cc
+              and "minecraft:behavior.player_ride_tamed" in cc,
+              f"{cid}: is_saddled/is_tamed/player_ride_tamed eksik")
+        cmv = (cc.get("minecraft:movement") or {}).get("value", 0)
+        check(cmv > 0.25, f"{cid}: araba hizi yurumeden hizli degil ({cmv})")
+        step = (cc.get("minecraft:variable_max_auto_step") or {}).get("controlled_value", 0)
+        check(step >= 1.0, f"{cid}: auto_step 1 bloktan kucuk ({step}) — basamakta takilir")
+        lt = (cc.get("minecraft:loot") or {}).get("table", "")
+        check(bool(lt) and os.path.exists(os.path.join(BP, lt)),
+              f"{cid}: ganimet tablosu yok ({lt})")
+        tex_p = os.path.join(RP, "textures", "entity", f"{cid}.png")
+        if check(os.path.exists(tex_p), f"{cid}: doku dosyasi yok"):
+            d = open(tex_p, "rb").read(24)
+            tw = int.from_bytes(d[16:20], "big")
+            th = int.from_bytes(d[20:24], "big")
+            check(tw >= 512 and th >= 512, f"{cid}: doku cozunurlugu dusuk ({tw}x{th})")
 
     geo = jload(os.path.join(RP, "models", "entity", "sari_araba.geo.json"))["minecraft:geometry"][0]
     by_name = {b["name"]: b for b in geo.get("bones", [])}
@@ -1399,12 +1408,6 @@ def check_vehicle_and_player():
               f"sari_araba: on cam egimi ters ({gc[0].get('rotation')})")
         check(gc[1].get("rotation", [0])[0] > 10,
               f"sari_araba: arka cam egimi ters ({gc[1].get('rotation')})")
-    tex_p = os.path.join(RP, "textures", "entity", "sari_araba.png")
-    if check(os.path.exists(tex_p), "sari_araba: doku dosyasi yok"):
-        d = open(tex_p, "rb").read(24)
-        tw = int.from_bytes(d[16:20], "big")
-        th = int.from_bytes(d[20:24], "big")
-        check(tw >= 512 and th >= 512, f"sari_araba: doku cozunurlugu dusuk ({tw}x{th})")
 
 
 # ---------------------------------------------------------------- calistir

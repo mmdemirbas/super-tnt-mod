@@ -726,7 +726,7 @@ python3 - <<'PYX'
 import io
 p = "bedrock/build.py"
 s = io.open(p, encoding="utf-8").read()
-old = '                "minecraft:input_ground_controlled": {},\n'
+old = '                    "minecraft:input_ground_controlled": {},\n'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
@@ -741,9 +741,9 @@ python3 - <<'PYX'
 import io
 p = "bedrock/build.py"
 s = io.open(p, encoding="utf-8").read()
-old = '                "minecraft:movement": {"value": 0.42},'
+old = '                    "minecraft:movement": {"value": 0.42},'
 assert s.count(old) == 1
-io.open(p, "w", encoding="utf-8").write(s.replace(old, '                "minecraft:movement": {"value": 0.1},', 1))
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '                    "minecraft:movement": {"value": 0.1},', 1))
 PYX
 python3 bedrock/build.py > /dev/null 2>&1
 run "Sari Araba yurume hizinda" "araba hizi yurumeden hizli degil"
@@ -756,7 +756,7 @@ python3 - <<'PYX'
 import io
 p = "bedrock/build.py"
 s = io.open(p, encoding="utf-8").read()
-old = """        line.replace("'minecraft:minecart',", "'minecraft:minecart', 'stnt:sari_araba',")"""
+old = """        line.replace("'minecraft:minecart',", f"'minecraft:minecart', {car_ride_args},")"""
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "        line", 1))
 PYX

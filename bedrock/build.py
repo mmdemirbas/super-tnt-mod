@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 63, 0]
+VERSION = [1, 64, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.64.0": [
+        "Murat 131 artık 8 renkte: Sarı, Kırmızı, Mavi, Beyaz, Siyah, Yeşil, Pembe ve Mor Araba!",
+        "Her renk ilgili boya + 2 demir + 1 cam + 2 kömür bloğu ile yapılır; 4 koltuklu ve hızlıdır.",
+    ],
     "1.63.0": [
         "Sarı Araba: ön ve arka cam eğimleri düzeltildi, kaput/bagaj ve direkler doğru yöne yatırıldı.",
         "Sarı Araba: binince karakter artık tavandan taşmıyor, maden arabasındaki gibi koltuğa oturuyor.",
@@ -1566,10 +1570,6 @@ ITEMS = [
          trtip="İki köşeye sağ tıkla alanı kopyala, üçüncü tıkta baktığın bloğun üstüne yapıştır (en fazla 20.000 blok). Yeni alan seçmek için çömelip tıkla. Hedef blokların ve sandıkların üstüne yazar.",
          entip="Right-click two corners to copy an area, third click pastes on top of the block you look at (up to 20,000 blocks). Sneak+click to start a new selection. Overwrites destination blocks and chests.",
          color=(64, 198, 224), action=dict(type="copy_stick")),
-    dict(id="sari_araba", tr="Sarı Araba", en="Yellow Car (Murat 131)", kind="spawn_egg",
-         trtip="Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak hızlı sür (4 koltuk). Çömelip vurunca araba eşya olarak geri düşer.",
-         entip="Right-click - places a realistic yellow Murat 131 (34 MRT 131)! Tap to sit inside and drive fast (4 seats). Sneak-hit to pick the car back up.",
-         color=(244, 168, 8), spawn="stnt:sari_araba"),
     # Takim Asasi: bir mob'a dokun/vur -> senin takimina katilir. Ayni takimdaki
     # mob'lar birbirini olduremez (afterEvents.entityHurt ile hasar geri
     # iyilestirilir). Etiket save/reload'da mob'da kalir. Tablette dusman moba
@@ -1642,6 +1642,25 @@ ITEMS = [
          entip="Right-click - summons a GIANT Mutant Warden! 500 HP, very dangerous!",
          color=(40, 70, 82), spawn="stnt:mutant_warden"),
 ]
+
+# ---- Murat 131 Araba serisi (8 renk; ortak 3B geometri ve animasyon)
+CARS = [
+    dict(id="sari_araba",    tr="Sarı Araba",    en="Yellow Car (Murat 131)", tr_renk="sarı",    en_renk="yellow", dye="minecraft:yellow_dye", color=(244, 168, 8)),
+    dict(id="kirmizi_araba", tr="Kırmızı Araba", en="Red Car (Murat 131)",    tr_renk="kırmızı", en_renk="red",    dye="minecraft:red_dye",    color=(202, 26, 24)),
+    dict(id="mavi_araba",    tr="Mavi Araba",    en="Blue Car (Murat 131)",   tr_renk="mavi",    en_renk="blue",   dye="minecraft:blue_dye",   color=(32, 114, 218)),
+    dict(id="beyaz_araba",   tr="Beyaz Araba",   en="White Car (Murat 131)",  tr_renk="beyaz",   en_renk="white",  dye="minecraft:white_dye",  color=(236, 239, 244)),
+    dict(id="siyah_araba",   tr="Siyah Araba",   en="Black Car (Murat 131)",  tr_renk="siyah",   en_renk="black",  dye="minecraft:black_dye",  color=(44, 48, 56)),
+    dict(id="yesil_araba",   tr="Yeşil Araba",   en="Green Car (Murat 131)",  tr_renk="yeşil",   en_renk="green",  dye="minecraft:green_dye",  color=(34, 160, 68)),
+    dict(id="pembe_araba",   tr="Pembe Araba",   en="Pink Car (Murat 131)",   tr_renk="pembe",   en_renk="pink",   dye="minecraft:pink_dye",   color=(238, 84, 156)),
+    dict(id="mor_araba",     tr="Mor Araba",     en="Purple Car (Murat 131)", tr_renk="mor",     en_renk="purple", dye="minecraft:purple_dye", color=(136, 60, 216)),
+]
+for _c in CARS:
+    ITEMS.append(dict(
+        id=_c["id"], tr=_c["tr"], en=_c["en"], kind="spawn_egg",
+        trtip=f"Sağ tıkla — gerçekçi {_c['tr_renk']} Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak hızlı sür (4 koltuk). Çömelip vurunca araba eşya olarak geri düşer.",
+        entip=f"Right-click - places a realistic {_c['en_renk']} Murat 131 (34 MRT 131)! Tap to sit inside and drive fast (4 seats). Sneak-hit to pick the car back up.",
+        color=_c["color"], spawn=f"stnt:{_c['id']}",
+    ))
 
 # ---- Sahte Elmas Aletler (TROL). Elmas takimi gibi gorunur, elmas kadar
 # vurur ve elmas hizinda kazar — ta ki ILK kullanima kadar: bir canliya
@@ -3033,7 +3052,10 @@ RECIPES = {
     "heart_axe":          dict(pattern=["RR", "RS", " S"], key={"R": "minecraft:redstone_block", "S": "minecraft:stick"}),
     "craft_axe":          dict(pattern=["CC", "CS", " S"], key={"C": "minecraft:crafting_table", "S": "minecraft:stick"}),
     "kopyalama_cubugu":   dict(pattern=["  C", " S ", "S  "], key={"C": "minecraft:crafting_table", "S": "minecraft:stick"}),
-    "sari_araba":         dict(pattern=[" Y ", "IGI", "C C"], key={"Y": "minecraft:yellow_dye", "I": "minecraft:iron_ingot", "G": "minecraft:glass", "C": "minecraft:coal_block"}),
+    **{c["id"]: dict(pattern=[" D ", "IGI", "C C"],
+                     key={"D": c["dye"], "I": "minecraft:iron_ingot",
+                          "G": "minecraft:glass", "C": "minecraft:coal_block"})
+       for c in CARS},
     "grappling_hook":     dict(pattern=["  H", " S ", "S  "], key={"H": "minecraft:tripwire_hook", "S": "minecraft:iron_chain"}),
     "takim_asasi":        dict(pattern=["  E", " S ", "S  "], key={"E": "minecraft:emerald_block", "S": "minecraft:stick"}),
     "donusum_asasi":      dict(pattern=["  A", " S ", "S  "], key={"A": "minecraft:amethyst_cluster", "S": "minecraft:stick"}),
@@ -3167,6 +3189,7 @@ VANILLA = {
     "minecraft:amethyst_shard":    ("ametist parçası", "amethyst shard"),
     "minecraft:anvil":             ("örs", "anvil"),
     "minecraft:baked_potato":      ("pişmiş patates", "baked potato"),
+    "minecraft:black_dye":         ("siyah boya", "black dye"),
     "minecraft:bedrock":           ("ana kaya", "bedrock"),
     "minecraft:blaze_powder":      ("alev tozu", "blaze powder"),
     "minecraft:blaze_rod":         ("alev çubuğu", "blaze rod"),
@@ -3206,6 +3229,7 @@ VANILLA = {
     "minecraft:gold_nugget":       ("altın külçecik", "gold nugget"),
     "minecraft:golden_apple":      ("altın elma", "golden apple"),
     "minecraft:grass_block":       ("çim bloğu", "grass block"),
+    "minecraft:green_dye":         ("yeşil boya", "green dye"),
     "minecraft:gravel":            ("çakıl", "gravel"),
     "minecraft:gunpowder":         ("barut", "gunpowder"),
     "minecraft:heart_of_the_sea":  ("denizin kalbi", "heart of the sea"),
@@ -3230,10 +3254,13 @@ VANILLA = {
     "minecraft:obsidian":          ("obsidyen", "obsidian"),
     "minecraft:packed_ice":        ("sıkıştırılmış buz", "packed ice"),
     "minecraft:paper":             ("kâğıt", "paper"),
+    "minecraft:pink_dye":          ("pembe boya", "pink dye"),
     "minecraft:pink_wool":         ("pembe yün", "pink wool"),
     "minecraft:pumpkin":           ("balkabağı", "pumpkin"),
+    "minecraft:purple_dye":        ("mor boya", "purple dye"),
     "minecraft:quartz":            ("kuvars", "quartz"),
     "minecraft:raw_gold":          ("ham altın", "raw gold"),
+    "minecraft:red_dye":           ("kırmızı boya", "red dye"),
     "minecraft:red_wool":          ("kırmızı yün", "red wool"),
     "minecraft:redstone":          ("kızıltaş tozu", "redstone dust"),
     "minecraft:redstone_block":    ("kızıltaş bloğu", "block of redstone"),
@@ -3251,6 +3278,7 @@ VANILLA = {
     "minecraft:tripwire_hook":     ("tel kancası", "tripwire hook"),
     "minecraft:water_bucket":      ("su kovası", "water bucket"),
     "minecraft:wheat":             ("buğday", "wheat"),
+    "minecraft:white_dye":         ("beyaz boya", "white dye"),
     "minecraft:white_wool":        ("beyaz yün", "white wool"),
     "minecraft:wither_skeleton_skull": ("wither iskelet kafası", "wither skeleton skull"),
     "minecraft:wooden_axe":        ("tahta balta", "wooden axe"),
@@ -3899,8 +3927,13 @@ def build():
         # saydam sembol kullanilir. SYMBOL_IDS disindaki item'lar etkilenmez.
         jtex = ITEM_TEX_MAP.get(it['id'], it['id'])
         src = os.path.join(JAVA_ITEM_TEX, f"{jtex}.png")
-        custom_icon = os.path.join(HERE, f"custom/{it['id']}_icon.png")
-        if os.path.exists(custom_icon):
+        custom_icon = next(
+            (p for p in (os.path.join(HERE, f"custom/araba/{it['id']}_icon.png"),
+                         os.path.join(HERE, f"custom/{it['id']}_icon.png"))
+             if os.path.exists(p)),
+            None,
+        )
+        if custom_icon:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(custom_icon, dst)
             item_copied += 1
@@ -4432,61 +4465,10 @@ def build():
                 },
             })
 
-    # ---------- arac: Sari Araba (Murat 131, 34 MRT 131)
-    # Gercekci 3B model + 1024x1024 puruzsuz doku (bedrock/tools/gen_sari_araba.py).
-    # Icine binince oyuncu koltuga oturur (vanilla riding.* animasyonlari) ve
-    # 0.42 hizla (yurumenin >4 kati) surer; variable_max_auto_step 1 blok
-    # basamaklardan takilmadan cikar.
-    w(os.path.join(BP, "entities/sari_araba.json"), {
-        "format_version": "1.21.0",
-        "minecraft:entity": {
-            "description": {"identifier": "stnt:sari_araba", "is_spawnable": False,
-                            "is_summonable": True, "is_experimental": False},
-            "components": {
-                "minecraft:type_family": {"family": ["vehicle", "inanimate", "sari_araba"]},
-                "minecraft:health": {"value": 40, "max": 40},
-                "minecraft:collision_box": {"width": 1.6, "height": 1.35},
-                "minecraft:physics": {},
-                "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
-                "minecraft:persistent": {},
-                "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
-                "minecraft:loot": {"table": "loot_tables/entities/sari_araba.json"},
-                "minecraft:is_tamed": {},
-                "minecraft:is_saddled": {},
-                "minecraft:input_ground_controlled": {},
-                "minecraft:behavior.player_ride_tamed": {"priority": 0},
-                "minecraft:movement": {"value": 0.42},
-                "minecraft:movement.basic": {},
-                "minecraft:navigation.walk": {"can_path_over_water": False, "avoid_water": True},
-                "minecraft:jump.static": {},
-                "minecraft:variable_max_auto_step": {
-                    "base_value": 1.0625, "controlled_value": 1.0625, "jump_prevented_value": 0.5625},
-                "minecraft:rideable": {
-                    "seat_count": 4,
-                    "controlling_seat": 0,
-                    "crouching_skip_interact": True,
-                    "family_types": ["player"],
-                    "interact_text": "action.interact.ride.horse",
-                    # Maden arabasi (-0.2 + riding_y_offset -3px) referansiyla:
-                    # 0.02 + riding_y_offset -3px karakteri tam 8.4px'lik koltuga
-                    # oturtur, bas 28px'te tavanin (29.2px) altinda kalir.
-                    "seats": [
-                        {"position": [0.47, 0.02, 0.25], "min_rider_count": 0, "max_rider_count": 4,
-                         "third_person_camera_radius": 5.5},
-                        {"position": [-0.47, 0.02, 0.25], "min_rider_count": 1, "max_rider_count": 4,
-                         "third_person_camera_radius": 5.5},
-                        {"position": [0.47, 0.02, -0.78], "min_rider_count": 2, "max_rider_count": 4,
-                         "third_person_camera_radius": 5.5},
-                        {"position": [-0.47, 0.02, -0.78], "min_rider_count": 3, "max_rider_count": 4,
-                         "third_person_camera_radius": 5.5},
-                    ],
-                },
-            },
-        },
-    })
-    w(os.path.join(BP, "loot_tables/entities/sari_araba.json"), {
-        "pools": [{"rolls": 1, "entries": [{"type": "item", "name": "stnt:sari_araba"}]}]
-    })
+    # ---------- araclar: Murat 131 (8 renk, ortak 3B geometri ve animasyon)
+    # Gercekci 3B model + 1024x1024 puruzsuz dokular (bedrock/tools/gen_sari_araba.py).
+    # Icine binince oyuncu koltuga oturur (vanilla riding.* + riding_y_offset -3px)
+    # ve 0.42 hizla (yurumenin >4 kati) surer; auto_step 1 blok basamaklardan cikar.
     os.makedirs(os.path.join(RP, "models/entity"), exist_ok=True)
     os.makedirs(os.path.join(RP, "animations"), exist_ok=True)
     os.makedirs(os.path.join(RP, "textures/entity"), exist_ok=True)
@@ -4494,8 +4476,6 @@ def build():
                 os.path.join(RP, "models/entity/sari_araba.geo.json"))
     shutil.copy(os.path.join(HERE, "custom/sari_araba.animation.json"),
                 os.path.join(RP, "animations/sari_araba.animation.json"))
-    shutil.copy(os.path.join(HERE, "custom/sari_araba.png"),
-                os.path.join(RP, "textures/entity/sari_araba.png"))
     w(os.path.join(RP, "render_controllers/sari_araba.render_controllers.json"), {
         "format_version": "1.10.0",
         "render_controllers": {
@@ -4506,23 +4486,77 @@ def build():
             }
         },
     })
-    w(os.path.join(RP, "entity/sari_araba.json"), {
-        "format_version": "1.10.0",
-        "minecraft:client_entity": {
-            "description": {
-                "identifier": "stnt:sari_araba",
-                "materials": {"default": "entity_alphatest", "glass": "entity_alphablend"},
-                "textures": {"default": "textures/entity/sari_araba"},
-                "geometry": {"default": "geometry.stnt_sari_araba"},
-                "animations": {"drive": "animation.stnt_sari_araba.drive"},
-                "scripts": {
-                    "pre_animation": ["variable.wheel_rot = query.modified_distance_moved * 36.0;"],
-                    "animate": ["drive"],
+    for car in CARS:
+        cid = car["id"]
+        w(os.path.join(BP, f"entities/{cid}.json"), {
+            "format_version": "1.21.0",
+            "minecraft:entity": {
+                "description": {"identifier": f"stnt:{cid}", "is_spawnable": False,
+                                "is_summonable": True, "is_experimental": False},
+                "components": {
+                    "minecraft:type_family": {"family": ["vehicle", "inanimate", "murat_131", cid]},
+                    "minecraft:health": {"value": 40, "max": 40},
+                    "minecraft:collision_box": {"width": 1.6, "height": 1.35},
+                    "minecraft:physics": {},
+                    "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
+                    "minecraft:persistent": {},
+                    "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
+                    "minecraft:loot": {"table": f"loot_tables/entities/{cid}.json"},
+                    "minecraft:is_tamed": {},
+                    "minecraft:is_saddled": {},
+                    "minecraft:input_ground_controlled": {},
+                    "minecraft:behavior.player_ride_tamed": {"priority": 0},
+                    "minecraft:movement": {"value": 0.42},
+                    "minecraft:movement.basic": {},
+                    "minecraft:navigation.walk": {"can_path_over_water": False, "avoid_water": True},
+                    "minecraft:jump.static": {},
+                    "minecraft:variable_max_auto_step": {
+                        "base_value": 1.0625, "controlled_value": 1.0625, "jump_prevented_value": 0.5625},
+                    "minecraft:rideable": {
+                        "seat_count": 4,
+                        "controlling_seat": 0,
+                        "crouching_skip_interact": True,
+                        "family_types": ["player"],
+                        "interact_text": "action.interact.ride.horse",
+                        # Maden arabasi (-0.2 + riding_y_offset -3px) referansiyla:
+                        # 0.02 + riding_y_offset -3px karakteri tam 8.4px'lik koltuga
+                        # oturtur, bas 28px'te tavanin (29.2px) altinda kalir.
+                        "seats": [
+                            {"position": [0.47, 0.02, 0.25], "min_rider_count": 0, "max_rider_count": 4,
+                             "third_person_camera_radius": 5.5},
+                            {"position": [-0.47, 0.02, 0.25], "min_rider_count": 1, "max_rider_count": 4,
+                             "third_person_camera_radius": 5.5},
+                            {"position": [0.47, 0.02, -0.78], "min_rider_count": 2, "max_rider_count": 4,
+                             "third_person_camera_radius": 5.5},
+                            {"position": [-0.47, 0.02, -0.78], "min_rider_count": 3, "max_rider_count": 4,
+                             "third_person_camera_radius": 5.5},
+                        ],
+                    },
                 },
-                "render_controllers": ["controller.render.stnt_sari_araba"],
-            }
-        },
-    })
+            },
+        })
+        w(os.path.join(BP, f"loot_tables/entities/{cid}.json"), {
+            "pools": [{"rolls": 1, "entries": [{"type": "item", "name": f"stnt:{cid}"}]}]
+        })
+        shutil.copy(os.path.join(HERE, f"custom/araba/{cid}.png"),
+                    os.path.join(RP, f"textures/entity/{cid}.png"))
+        w(os.path.join(RP, f"entity/{cid}.json"), {
+            "format_version": "1.10.0",
+            "minecraft:client_entity": {
+                "description": {
+                    "identifier": f"stnt:{cid}",
+                    "materials": {"default": "entity_alphatest", "glass": "entity_alphablend"},
+                    "textures": {"default": f"textures/entity/{cid}"},
+                    "geometry": {"default": "geometry.stnt_sari_araba"},
+                    "animations": {"drive": "animation.stnt_sari_araba.drive"},
+                    "scripts": {
+                        "pre_animation": ["variable.wheel_rot = query.modified_distance_moved * 36.0;"],
+                        "animate": ["drive"],
+                    },
+                    "render_controllers": ["controller.render.stnt_sari_araba"],
+                }
+            },
+        })
 
     # ---------- tarifler (8 malzeme + ortada TNT)
     for t in TNTS:
@@ -4578,7 +4612,8 @@ def build():
                 # ("item.stnt:rehber") basiyor. 2026-09-29'da emulatorde goruldu.
                 lines.append(f"item.stnt:{it['id']}={it[nk]}")
                 lines.append(f"stnt.tip.{it['id']}={tooltip(it, kisa)}")
-            lines.append("entity.stnt:sari_araba.name=" + ("Sarı Araba (Murat 131)" if lang == "tr_TR" else "Yellow Car (Murat 131)"))
+            for car in CARS:
+                lines.append(f"entity.stnt:{car['id']}.name=" + (f"{car['tr']} (Murat 131)" if lang == "tr_TR" else car["en"]))
             open(os.path.join(pack, f"texts/{lang}.lang"), 'w',
                  encoding='utf-8').write("\n".join(lines) + "\n")
 
@@ -4645,9 +4680,10 @@ def build():
         if mo.get('scale', 1.0) != 1.0:
             mfactor = f"(query.property('st:morph') == {mo['n']} ? {mo['scale']} : {mfactor})"
     rp_desc["scripts"]["scale"] = f"({rp_desc['scripts']['scale']}) * {factor} * {mfactor}"
-    # Sari Araba'ya binince de maden arabasi/tekne gibi oturma ofseti (-3px) uygula.
+    # Tum Murat 131 renklerine binince maden arabasi/tekne gibi oturma ofseti (-3px) uygula.
+    car_ride_args = ", ".join(f"'stnt:{c['id']}'" for c in CARS)
     rp_desc["scripts"]["pre_animation"] = [
-        line.replace("'minecraft:minecart',", "'minecraft:minecart', 'stnt:sari_araba',")
+        line.replace("'minecraft:minecart',", f"'minecraft:minecart', {car_ride_args},")
         if "riding_y_offset" in line else line
         for line in rp_desc["scripts"].get("pre_animation", [])
     ]
@@ -4728,6 +4764,7 @@ def build():
                             .replace("__NAMES__", json.dumps(tips, ensure_ascii=False)) \
                             .replace("__TIPS__", json.dumps(tiptext, ensure_ascii=False)) \
                             .replace("__ITEM_IDS__", json.dumps([i['id'] for i in ITEMS])) \
+                            .replace("__CAR_IDS__", json.dumps([f"stnt:{c['id']}" for c in CARS])) \
                             .replace("__ITEM_ACTIONS__", json.dumps(item_actions)) \
                             .replace("__FAKE_TOOLS__", json.dumps(fake_tools)) \
                             .replace("__FAKE_NAMES__", json.dumps(fake_names, ensure_ascii=False)) \
@@ -5826,13 +5863,14 @@ world.afterEvents.entityHitEntity.subscribe((ev) => {
     recruitToTeam(pl, ev.hitEntity);
   } catch (e) {}
 });
-// Sari Araba: comelip (sneak) bos arabaya vurunca aninda esya olarak geri
-// toplanir — hayatta kalma modunda 40 can kirmaya ugrasmamak icin.
+// Murat 131 Arabalari: comelip (sneak) bos arabaya vurunca aninda esya olarak
+// geri toplanir — hayatta kalma modunda 40 can kirmaya ugrasmamak icin.
+const CAR_IDS = new Set(__CAR_IDS__);
 world.afterEvents.entityHitEntity.subscribe((ev) => {
   try {
     const pl = ev.damagingEntity, car = ev.hitEntity;
     if (!pl || pl.typeId !== "minecraft:player" || !pl.isSneaking) return;
-    if (!car || car.typeId !== "stnt:sari_araba") return;
+    if (!car || !CAR_IDS.has(car.typeId)) return;
     let riders = [];
     try {
       const r = car.getComponent("minecraft:rideable");
@@ -5842,11 +5880,12 @@ world.afterEvents.entityHitEntity.subscribe((ev) => {
       try { pl.onScreenDisplay.setActionBar("§eİçinde biri varken araba toplanamaz"); } catch (e) {}
       return;
     }
-    const dim = car.dimension, loc = { ...car.location };
+    const dim = car.dimension, loc = { ...car.location }, cid = car.typeId;
+    const ad = NAMES[cid.replace("stnt:", "")] || "Araba";
     car.remove();
-    try { dim.spawnItem(new ItemStack("stnt:sari_araba", 1), loc); } catch (e) {}
+    try { dim.spawnItem(new ItemStack(cid, 1), loc); } catch (e) {}
     try { dim.playSound("random.pop", loc, { volume: 1.0, pitch: 1.1 }); } catch (e) {}
-    try { pl.onScreenDisplay.setActionBar("§eSarı Araba toplandı"); } catch (e) {}
+    try { pl.onScreenDisplay.setActionBar(`§e${ad} toplandı`); } catch (e) {}
   } catch (e) {}
 });
 // Donusum Asasi: bir moba dokun -> o mob'un gorunumune don. before-event'te

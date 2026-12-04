@@ -338,15 +338,37 @@ UV = {
     "fender_side":   (768, 820, 224, 180),     # camurluk yan yuzleri (parlak sari + kemer)
 }
 
-# Murat 131 gercek foto renk paleti (IMG_8553..8559)
-Y_HI   = (255, 198, 28, 255)   # gunes vuran parlak altin sari
-Y_MID  = (244, 168, 8, 255)    # ana Murat 131 sarisi
-Y_WARM = (224, 146, 4, 255)    # hafif golgeli govde
-Y_DEEP = (182, 114, 4, 255)    # alt golge / kapi arasi
-Y_SEAM = (118, 72, 4, 255)     # ince panel derzi
+# 8 klasik Murat 131 metalik renk paleti:
+# (hi, mid, warm, deep, seam, sheen) — RGBA degil RGB; alpha cizimde eklenir.
+CAR_PALETTES = {
+    "sari_araba":    ((255, 198, 28),  (244, 168, 8),   (224, 146, 4),   (182, 114, 4),   (118, 72, 4),   (255, 222, 108)),
+    "kirmizi_araba": ((240, 62, 54),   (202, 26, 24),   (168, 18, 18),   (122, 10, 12),   (72, 6, 8),     (255, 142, 132)),
+    "mavi_araba":    ((84, 168, 250),  (32, 114, 218),  (22, 88, 184),   (14, 58, 132),   (8, 34, 82),    (162, 216, 255)),
+    "beyaz_araba":   ((252, 253, 255), (236, 239, 244), (214, 218, 226), (176, 182, 192), (118, 124, 136),(255, 255, 255)),
+    "siyah_araba":   ((86, 92, 104),   (44, 48, 56),    (30, 33, 40),    (18, 20, 25),    (8, 9, 12),     (156, 164, 182)),
+    "yesil_araba":   ((78, 208, 112),  (34, 160, 68),   (24, 130, 52),   (16, 88, 34),    (10, 52, 20),   (154, 242, 174)),
+    "pembe_araba":   ((255, 142, 198), (238, 84, 156),  (206, 58, 128),  (156, 36, 92),   (96, 20, 56),   (255, 198, 228)),
+    "mor_araba":     ((186, 116, 250), (136, 60, 216),  (108, 40, 182),  (74, 24, 134),   (44, 14, 82),   (224, 180, 255)),
+}
 
 
-def paint_atlas():
+def rgba(rgb, a=255):
+    return (rgb[0], rgb[1], rgb[2], a)
+
+
+def paint_atlas(pal=None):
+    if pal is None:
+        pal = CAR_PALETTES["sari_araba"]
+    hi_r, mid_r, warm_r, deep_r, seam_r, sheen_r = pal
+    Y_HI = rgba(hi_r)
+    Y_MID = rgba(mid_r)
+    Y_WARM = rgba(warm_r)
+    Y_DEEP = rgba(deep_r)
+    Y_SEAM = rgba(seam_r)
+    Y_EDGE = rgba(lerp_c(deep_r, seam_r, 0.45))
+    Y_VENT = rgba(lerp_c(seam_r, (14, 16, 20), 0.55), 220)
+    Y_DOOR_GAP = rgba(lerp_c(seam_r, (16, 18, 22), 0.35), 235)
+
     cv = Canvas(TEX_W, TEX_H, (0, 0, 0, 0))
 
     # 1. Duz/gradyanli malzemeler
@@ -387,63 +409,59 @@ def paint_atlas():
     for gy in (int(h * 0.28), int(h * 0.50), int(h * 0.72)):
         cv.fill_rect(u, v + gy - 2, u + w, v + gy + 3, (14, 15, 17, 255))
 
-    # 3. Kaput ustu (IMG_8553, IMG_8556: parlak sari + iki yan ve orta hava izgaralari)
+    # 3. Kaput ustu (IMG_8553, IMG_8556: metalik boya + iki yan ve orta hava izgaralari)
     u, v, w, h = UV["hood_top"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, (236, 158, 6, 255)), (0.35, Y_MID), (0.72, Y_HI), (1.0, Y_MID)])
+             [(0.0, Y_WARM), (0.35, Y_MID), (0.72, Y_HI), (1.0, Y_MID)])
     # Hafif dikey parlama seridi
-    cv.fill_rect(u + int(w * 0.16), v + 18, u + int(w * 0.24), v + h - 22, (255, 218, 92, 70))
+    cv.fill_rect(u + int(w * 0.16), v + 18, u + int(w * 0.24), v + h - 22, rgba(sheen_r, 70))
     # Kenar kaput derzi
     cv.fill_rect(u + 14, v + 6, u + 17, v + h - 4, Y_SEAM)
     cv.fill_rect(u + w - 17, v + 6, u + w - 14, v + h - 4, Y_SEAM)
     cv.fill_rect(u + 14, v + 6, u + w - 14, v + 9, Y_SEAM)
-    # Sol & sag kaput hava izgaralari (cama yakin, alt kenar = +Z = cam tarafi)
+    # Sol & sag kaput hava izgaralari (cama yakin, alt kenar = cam tarafi)
     for lx0 in (u + 26, u + w - 82):
         for sx in range(0, 56, 8):
-            cv.rounded_rect(lx0 + sx, v + h - 52, lx0 + sx + 4, v + h - 16, 1.5, (52, 34, 8, 220))
-            cv.fill_rect(lx0 + sx + 4, v + h - 50, lx0 + sx + 5, v + h - 18, (255, 212, 72, 160))
+            cv.rounded_rect(lx0 + sx, v + h - 52, lx0 + sx + 4, v + h - 16, 1.5, Y_VENT)
+            cv.fill_rect(lx0 + sx + 4, v + h - 50, lx0 + sx + 5, v + h - 18, rgba(sheen_r, 145))
     # Orta on cam onundeki ince hava yariklari
     for sx in range(u + 104, u + w - 104, 8):
-        cv.rounded_rect(sx, v + h - 30, sx + 4, v + h - 10, 1.5, (56, 36, 8, 210))
+        cv.rounded_rect(sx, v + h - 30, sx + 4, v + h - 10, 1.5, Y_VENT)
 
-    # 4. Tavan ustu (metalik parlak sari, kenarlara dogru hafif kavis golgesi)
+    # 4. Tavan ustu (metalik parlak boya, kenarlara dogru hafif kavis golgesi)
     u, v, w, h = UV["roof_top"]
     cv.hgrad(u - 2, v - 2, u + w + 2, v + h + 2,
              [(0.0, Y_WARM), (0.14, Y_MID), (0.45, Y_HI), (0.75, Y_MID), (1.0, Y_WARM)])
-    cv.rounded_rect(u + 46, v + 24, u + 118, v + h - 24, 18, (255, 224, 118, 70))
+    cv.rounded_rect(u + 46, v + 24, u + 118, v + h - 24, 18, rgba(sheen_r, 72))
 
     # 5. Bagaj ustu (IMG_8554, IMG_8556)
     u, v, w, h = UV["trunk_top"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
              [(0.0, Y_MID), (0.45, Y_HI), (0.85, Y_MID), (1.0, Y_WARM)])
     cv.stroke_rect(u + 16, v + 10, u + w - 16, v + h - 10, 3, Y_SEAM)
-    # Bagaj ustundeki hafif paralel kabartma cizgileri
     for dy in (v + 28, v + h - 30):
-        cv.fill_rect(u + 24, dy, u + w - 24, dy + 2, (255, 216, 90, 110))
+        cv.fill_rect(u + 24, dy, u + w - 24, dy + 2, rgba(sheen_r, 110))
 
-    # 6. Yan kapilar (IMG_8558, IMG_8559: altin sari + ust omuz parlamasi + bel cizgisi + kapi yariklari)
+    # 6. Yan kapilar (IMG_8558, IMG_8559: metalik omuz parlamasi + bel cizgisi + kapi yariklari)
     u, v, w, h = UV["side_doors"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_HI), (0.16, Y_MID), (0.28, (255, 208, 66, 255)),
-              (0.34, Y_WARM), (0.78, Y_MID), (0.94, Y_DEEP), (1.0, (140, 86, 6, 255))])
-    # Bel cizgisi (Murat 131'in karakter cizgisi)
-    cv.fill_rect(u, v + int(h * 0.29), u + w, v + int(h * 0.315), (255, 222, 108, 185))
-    cv.fill_rect(u, v + int(h * 0.315), u + w, v + int(h * 0.34), (168, 106, 6, 175))
-    # On ve arka kapi dikey derz cizgileri
+             [(0.0, Y_HI), (0.16, Y_MID), (0.28, rgba(lerp_c(hi_r, sheen_r, 0.5))),
+              (0.34, Y_WARM), (0.78, Y_MID), (0.94, Y_DEEP), (1.0, Y_EDGE)])
+    cv.fill_rect(u, v + int(h * 0.29), u + w, v + int(h * 0.315), rgba(sheen_r, 180))
+    cv.fill_rect(u, v + int(h * 0.315), u + w, v + int(h * 0.34), rgba(deep_r, 175))
     for fx in (0.04, 0.56, 0.96):
         dx = u + int(w * fx)
-        cv.fill_rect(dx - 2, v + 4, dx + 2, v + h - 4, (78, 48, 6, 235))
-        cv.fill_rect(dx + 2, v + 4, dx + 4, v + h - 4, (255, 210, 76, 130))
-    # Alt kenar kapi boslugu
-    cv.fill_rect(u + 18, v + h - 8, u + w - 18, v + h - 5, (86, 54, 6, 200))
+        cv.fill_rect(dx - 2, v + 4, dx + 2, v + h - 4, Y_DOOR_GAP)
+        cv.fill_rect(dx + 2, v + 4, dx + 4, v + h - 4, rgba(sheen_r, 130))
+    cv.fill_rect(u + 18, v + h - 8, u + w - 18, v + h - 5, Y_DOOR_GAP)
 
     # 7. Camurluk yan yuzleri
     u, v, w, h = UV["fender_side"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_HI), (0.25, Y_MID), (0.35, (255, 210, 74, 255)),
+             [(0.0, Y_HI), (0.25, Y_MID), (0.35, rgba(lerp_c(hi_r, sheen_r, 0.5))),
               (0.42, Y_WARM), (0.85, Y_MID), (1.0, Y_DEEP)])
-    cv.fill_rect(u, v + int(h * 0.34), u + w, v + int(h * 0.37), (255, 222, 108, 170))
-    cv.fill_rect(u, v + int(h * 0.37), u + w, v + int(h * 0.40), (168, 106, 6, 165))
+    cv.fill_rect(u, v + int(h * 0.34), u + w, v + int(h * 0.37), rgba(sheen_r, 170))
+    cv.fill_rect(u, v + int(h * 0.37), u + w, v + int(h * 0.40), rgba(deep_r, 165))
 
     # 8. On panjur ve dikdortgen farlar (IMG_8553, IMG_8555)
     u, v, w, h = UV["front_grille"]
@@ -525,7 +543,7 @@ def paint_atlas():
         cv.fill_rect(tx0 + 4, ty0 + 10, tx1 - 4, ty0 + 15, (255, 168, 148, 110))
     # Orta arka plaka yuvasi + 2 satirli "34 MRT" / "131" (IMG_8554)
     px0, py0, px1, py1 = u + 178, v + 44, u + 302, v + 148
-    cv.rounded_rect(px0 - 5, py0 - 5, px1 + 5, py1 + 5, 4, (132, 82, 6, 255))
+    cv.rounded_rect(px0 - 5, py0 - 5, px1 + 5, py1 + 5, 4, Y_SEAM)
     cv.rounded_rect(px0, py0, px1, py1, 3, (238, 240, 244, 255))
     cv.stroke_rect(px0 + 3, py0 + 3, px1 - 3, py1 - 3, 3, (34, 36, 40, 255))
     draw_text(cv, (px0 + px1) * 0.5, py0 + 34, "34 MRT", 14, 32, 4, 3.0, (22, 24, 28, 255))
@@ -988,8 +1006,15 @@ def build_animation():
 
 
 # --------------------------------------------------------------- 64x64 Envanter Ikonu
-def build_icon():
-    """64x64 puruzsuz yan profil Sari Murat 131 envanter ikonu (saydam arkaplan)."""
+def build_icon(pal=None):
+    """64x64 puruzsuz yan profil Murat 131 envanter ikonu (saydam arkaplan)."""
+    if pal is None:
+        pal = CAR_PALETTES["sari_araba"]
+    Y_HI = rgba(pal[0])
+    Y_MID = rgba(pal[1])
+    Y_WARM = rgba(pal[2])
+    Y_DEEP = rgba(pal[3])
+    Y_SEAM = rgba(pal[4])
     cv = Canvas(64, 64, (0, 0, 0, 0))
     # Hafif golge
     cv.rounded_rect(6, 46, 58, 50, 2, (16, 18, 22, 110))
@@ -1187,29 +1212,46 @@ def main():
             k2, (u2, v2, w2, h2) = items_uv[j]
             if not (u1 + w1 + 4 <= u2 or u2 + w2 + 4 <= u1 or v1 + h1 + 4 <= v2 or v2 + h2 + 4 <= v1):
                 raise AssertionError(f"UV cakisimi: {k1} <-> {k2}")
-    atlas = paint_atlas()
+    araba_dir = os.path.join(CUSTOM, "araba")
+    os.makedirs(araba_dir, exist_ok=True)
     geo = build_geometry()
     anim = build_animation()
-    icon = build_icon()
 
-    tex_path = os.path.join(CUSTOM, "sari_araba.png")
-    icon_path = os.path.join(CUSTOM, "sari_araba_icon.png")
     geo_path = os.path.join(CUSTOM, "sari_araba.geo.json")
     anim_path = os.path.join(CUSTOM, "sari_araba.animation.json")
-
-    write_png_rgba(tex_path, atlas.buf, TEX_W, TEX_H)
-    write_png_rgba(icon_path, icon.buf, 64, 64)
     with open(geo_path, "w", encoding="utf-8") as f:
         json.dump(geo, f, indent=2, ensure_ascii=False)
     with open(anim_path, "w", encoding="utf-8") as f:
         json.dump(anim, f, indent=2, ensure_ascii=False)
 
+    sari_atlas = None
+    icons = []
+    for cid, pal in CAR_PALETTES.items():
+        atlas = paint_atlas(pal)
+        if cid == "sari_araba":
+            sari_atlas = atlas
+        icon = build_icon(pal)
+        icons.append((cid, icon))
+        write_png_rgba(os.path.join(araba_dir, f"{cid}.png"), atlas.buf, TEX_W, TEX_H)
+        write_png_rgba(os.path.join(araba_dir, f"{cid}_icon.png"), icon.buf, 64, 64)
+
     cube_count = sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"])
-    print(f"uretildi: {geo_path} ({cube_count} kup), {tex_path} ({TEX_W}x{TEX_H}), {icon_path} (64x64)")
+    print(f"uretildi: {geo_path} ({cube_count} kup), {len(CAR_PALETTES)} renk -> {araba_dir}")
 
     if args.preview:
-        render_preview(geo, atlas, args.preview)
-        print(f"onizleme: {args.preview}")
+        render_preview(geo, sari_atlas, args.preview)
+        # 8 ikonun yan yana onizleme sayfasi (4x2)
+        sheet = Canvas(4 * 72 + 8, 2 * 72 + 8, (42, 48, 56, 255))
+        for idx, (_cid, ic) in enumerate(icons):
+            ox = 8 + (idx % 4) * 72
+            oy = 8 + (idx // 4) * 72
+            for y in range(64):
+                for x in range(64):
+                    i = (y * 64 + x) * 4
+                    sheet.blend_px(ox + x, oy + y, ic.buf[i], ic.buf[i + 1], ic.buf[i + 2], ic.buf[i + 3])
+        sheet_path = os.path.splitext(args.preview)[0] + "_icons.png"
+        write_png_rgba(sheet_path, sheet.buf, sheet.w, sheet.h)
+        print(f"onizleme: {args.preview} + {sheet_path}")
 
 
 if __name__ == "__main__":

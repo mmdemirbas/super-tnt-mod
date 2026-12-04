@@ -2004,6 +2004,17 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   ok(__sim.state.log.items.some((x) => x.stack && x.stack.typeId === "stnt:sari_araba"),
      "Sari Araba toplaninca stnt:sari_araba esyasi dusuyor");
   ok(__sim.state.log.sounds.includes("random.pop"), "Sari Araba toplaninca ses caliyor");
+
+  // Diger renkler de kendi esyasini dusuruyor (orn. kirmizi_araba)
+  const red = __sim.addMob("stnt:kirmizi_araba", { x: 8, y: 64, z: 0 });
+  __sim.state.log.items.length = 0;
+  p.isSneaking = true;
+  __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: red });
+  __sim.tick(2);
+  p.isSneaking = false;
+  ok(!__sim.state.entities.includes(red), "Kirmizi Araba comelip vurunca toplaniyor");
+  ok(__sim.state.log.items.some((x) => x.stack && x.stack.typeId === "stnt:kirmizi_araba"),
+     "Kirmizi Araba toplaninca stnt:kirmizi_araba esyasi dusuyor");
 }
 
 report();
