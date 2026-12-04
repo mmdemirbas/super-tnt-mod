@@ -1,7 +1,31 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.60.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.61.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.61.0 — Kopyalama Çubuğu
+
+Yeni eşya: **Kopyalama Çubuğu** (`kopyalama_cubugu`, tarif: 1 çalışma masası +
+2 çubuk). Craft Baltası gibi iki köşe seçerek bir alanı kopyalar ve başka bir
+yere yapıştırır:
+
+- **3 tıklık akış:** 1. köşeye sağ tık, 2. köşeye sağ tık → iki köşe arasındaki
+  hava ve anakaya dışındaki tüm bloklar oyuncu panosuna alınır (kaynak bozulmaz,
+  en fazla 20.000 blok). 3. tıklamada baktığın bloğun üstüne (`y+1`) yapıştırılır;
+  aynı pano istenen kadar yere tekrar yapıştırılabilir.
+- **Yeni seçim:** Çömelip (`sneak`) sağ tıklamak eski panoyu ve yarım kalmış
+  seçimi temizler, tıklanan bloğu doğrudan yeni 1. köşe yapar.
+- **Blok durumları ve performans:** `BlockPermutation` ile merdiven, kapı, blok
+  yönü gibi durumlar korunur; hedefteki anakaya ezilmez. Hem kopyalama hem
+  yapıştırma `CRAFT_AXE_PER_TICK` (700 konum/tick) bütçesiyle tick'lere bölünür
+  ve işlem sürerken çift tıklama engellenir.
+
+**Denetim:** Simülatörde 2 tık kopyala + 3. tık yapıştır, blok durumu/yönü
+koruma, hedef ve kaynak anakaya koruması, kaynak havasıyla hedefi silmeme,
+çakışan yapıştırma, çoklu yapıştırma, çömel+tık sıfırlama, 20.000 tavan reddi
+ve tick bütçesi doğrulandı; iki yeni simülasyon mutasyonu eklendi.
+
+**Oyunda görülmedi:** emülatörde ya da tablette henüz açılmadı.
 
 ## v1.60.0 — Portallar gerçek 2 blok yüksekliğinde (alt + üst blok)
 

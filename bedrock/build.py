@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 60, 0]
+VERSION = [1, 61, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.61.0": [
+        "Yeni: Kopyalama Çubuğu! İki köşeye sağ tıkla alanı kopyala, üçüncü tıkta baktığın bloğun üstüne yapıştır.",
+        "Aynı yapıyı istediğin kadar yapıştır; yeni alan seçmek için çömelip tıkla. Yapılışı: 1 çalışma masası + 2 çubuk.",
+    ],
     "1.60.0": [
         "Portallar artık gerçek 2 blok yüksekliğinde (alt + üst blok) açılıyor; içinden rahatça yürüyüp geçebilirsin.",
         "Üst ya da alt yarısını kırınca tüm portal ve eşi birlikte kalkıyor; tavanı alçak yere sığmıyor.",
@@ -1543,6 +1547,10 @@ ITEMS = [
          trtip="Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun.",
          entip="Right-click a point, right-click again to fill between.",
          color=(150, 110, 66), action=dict(type="fill_axe")),
+    dict(id="kopyalama_cubugu", tr="Kopyalama Çubuğu", en="Copy Stick", kind="raycast",
+         trtip="İki köşeye sağ tıkla alanı kopyala, üçüncü tıkta baktığın bloğun üstüne yapıştır (en fazla 20.000 blok). Yeni alan seçmek için çömelip tıkla. Hedef blokların ve sandıkların üstüne yazar.",
+         entip="Right-click two corners to copy an area, third click pastes on top of the block you look at (up to 20,000 blocks). Sneak+click to start a new selection. Overwrites destination blocks and chests.",
+         color=(64, 198, 224), action=dict(type="copy_stick")),
     # Takim Asasi: bir mob'a dokun/vur -> senin takimina katilir. Ayni takimdaki
     # mob'lar birbirini olduremez (afterEvents.entityHurt ile hasar geri
     # iyilestirilir). Etiket save/reload'da mob'da kalir. Tablette dusman moba
@@ -1762,7 +1770,7 @@ SPAWN_EGG_MASK = {2: (7, 8), 3: (6, 9), 4: (5, 10), 5: (5, 11), 6: (4, 11), 7: (
 SYMBOL_IDS = (
     "dev_zombi_yumurta", "dev_creeper_yumurta", "mutant_warden_yumurta",
     "blood_sword", "heart_axe", "dondurucu", "hiz_esyasi", "koku_bombasi",
-    "end_pearl", "nether_pearl", "takim_asasi", "esya_calmaca",
+    "end_pearl", "nether_pearl", "takim_asasi", "kopyalama_cubugu", "esya_calmaca",
     "rainbow_boots", "kurus", "iki_yuz_tl", "saglik_iksiri", "can_artirici",
     "ses_saldirisi", "mega_gubre", "ejderha_nefesi", "isim_degistirici",
     "blok_kiligi", "donusum_asasi", "tnt_frisbee", "among_us_report",
@@ -1917,6 +1925,16 @@ def symbol_texture(path, item_id):
         for (yy, x0, x1) in ((2, 11, 11), (3, 10, 12), (4, 9, 13), (5, 10, 12), (6, 11, 11)):
             hline(yy, x0, x1, (255, 226, 92))     # sari yildiz
         px(11, 4, (255, 252, 220))
+    elif iid == "kopyalama_cubugu":
+        # capraz ahsap sap + ucunda ust uste binen iki camgobegi kopya karesi
+        for (wx, wy) in ((2, 14), (3, 13), (4, 12), (5, 11), (6, 10), (7, 9), (8, 8)):
+            px(wx, wy, (104, 76, 46)); px(wx + 1, wy, (152, 114, 70))
+        px(8, 8, (54, 90, 108)); px(9, 8, (88, 138, 160))
+        rect(6, 1, 11, 6, (30, 132, 174))          # arka kare cerceve
+        rect(7, 2, 10, 5, (104, 206, 232))         # arka kare ic
+        rect(9, 4, 14, 9, (22, 178, 216))          # on kare cerceve
+        rect(10, 5, 13, 8, (182, 242, 255))        # on kare ic
+        px(10, 5, (255, 255, 255)); px(11, 5, (232, 252, 255))
     elif iid == "esya_calmaca":
         vline(5, 5, 9, (220, 185, 145)); vline(8, 4, 9, (220, 185, 145)); vline(11, 5, 9, (220, 185, 145))
         rect(5, 9, 11, 12, (220, 185, 145)); rect(7, 2, 9, 4, (240, 205, 70))
@@ -2995,6 +3013,7 @@ RECIPES = {
     "blood_sword":        dict(pattern=["R", "R", "B"], key={"R": "minecraft:redstone_block", "B": "minecraft:bone"}),
     "heart_axe":          dict(pattern=["RR", "RS", " S"], key={"R": "minecraft:redstone_block", "S": "minecraft:stick"}),
     "craft_axe":          dict(pattern=["CC", "CS", " S"], key={"C": "minecraft:crafting_table", "S": "minecraft:stick"}),
+    "kopyalama_cubugu":   dict(pattern=["  C", " S ", "S  "], key={"C": "minecraft:crafting_table", "S": "minecraft:stick"}),
     "grappling_hook":     dict(pattern=["  H", " S ", "S  "], key={"H": "minecraft:tripwire_hook", "S": "minecraft:iron_chain"}),
     "takim_asasi":        dict(pattern=["  E", " S ", "S  "], key={"E": "minecraft:emerald_block", "S": "minecraft:stick"}),
     "donusum_asasi":      dict(pattern=["  A", " S ", "S  "], key={"A": "minecraft:amethyst_cluster", "S": "minecraft:stick"}),
@@ -5089,6 +5108,9 @@ function boxJob(dim, box, limit, visit, done) {
   }, 1);
 }
 
+const copyClip = new Map();         // playerId -> { sx, sy, sz, blocks: [{dx,dy,dz,id,perm}] }
+const copyBusy = new Set();         // kopyalama ya da yapistirma surerken cift tik engeli
+
 function itemAction(player, a) {
   const dim = player.dimension;
   try {
@@ -5401,6 +5423,86 @@ function itemAction(player, a) {
           b.setType(fill); return true;
         }, (n) => {
           try { player.onScreenDisplay.setActionBar(`§a${n} blok dolduruldu (§b${fill.replace("minecraft:", "")}§a)`); } catch (e) {}
+        });
+        break;
+      }
+      case "copy_stick": {
+        const pid = player.id;
+        const propKey = "stnt:copy_" + pid;
+        if (copyBusy.has(pid)) {
+          try { player.onScreenDisplay.setActionBar("§eKopyalama Çubuğu çalışıyor, biraz bekle..."); } catch (e) {}
+          break;
+        }
+        const hit = player.getBlockFromViewDirection({ maxDistance: 30 });
+        if (player.isSneaking) {
+          copyClip.delete(pid);
+          world.setDynamicProperty(propKey, undefined);
+          if (!hit) {
+            try { player.onScreenDisplay.setActionBar("§eKopyalama seçimi temizlendi"); } catch (e) {}
+            break;
+          }
+        }
+        if (!hit) break;
+        const clip = copyClip.get(pid);
+        if (clip) {
+          // 3+ tik: kopyalanan yapiyi tiklanan blogun USTUNE (y+1) yapistir.
+          const l = hit.block.location;
+          const ox = Math.floor(l.x), oy = Math.floor(l.y) + 1, oz = Math.floor(l.z);
+          const list = clip.blocks;
+          copyBusy.add(pid);
+          let idx = 0, placed = 0;
+          const job = system.runInterval(() => {
+            const end = Math.min(list.length, idx + CRAFT_AXE_PER_TICK);
+            for (; idx < end; idx++) {
+              const c = list[idx];
+              try {
+                const dst = dim.getBlock({ x: ox + c.dx, y: oy + c.dy, z: oz + c.dz });
+                if (!dst || dst.typeId === "minecraft:bedrock") continue;
+                try {
+                  if (c.perm && dst.setPermutation) dst.setPermutation(c.perm);
+                  else dst.setType(c.id);
+                } catch (e) {
+                  dst.setType(c.id);
+                }
+                placed++;
+              } catch (e) {}
+            }
+            if (idx >= list.length) {
+              system.clearRun(job);
+              copyBusy.delete(pid);
+              try { dim.playSound("chime.amethyst_block", { x: ox, y: oy, z: oz }, { volume: 1.0, pitch: 1.2 }); } catch (e) {}
+              try { player.onScreenDisplay.setActionBar(`§a${placed} blok yapıştırıldı! §7(Yeni seçim: çömel + tıkla)`); } catch (e) {}
+            }
+          }, 1);
+          break;
+        }
+        // 1. ve 2. tik: alani sec ve bloklari (hava/anakaya haric) panoya al.
+        const box = pickBox(player, dim, hit.block, propKey, "copy",
+          "§e1. köşe işaretlendi — kopyalanacak alanın 2. köşesine tıkla");
+        if (!box) break;
+        const blocks = [];
+        const sx = box.x1 - box.x0 + 1, sy = box.y1 - box.y0 + 1, sz = box.z1 - box.z0 + 1;
+        copyBusy.add(pid);
+        boxJob(dim, box, CRAFT_AXE_MAX, (b) => {
+          const id = b.typeId;
+          if (id === "minecraft:air" || id === "minecraft:bedrock") return false;
+          const bl = b.location;
+          let perm = null;
+          try { perm = b.permutation; } catch (e) {}
+          blocks.push({ dx: bl.x - box.x0, dy: bl.y - box.y0, dz: bl.z - box.z0, id, perm });
+          return true;
+        }, () => {
+          copyBusy.delete(pid);
+          if (!blocks.length) {
+            try { player.onScreenDisplay.setActionBar("§cSeçilen alanda kopyalanacak blok yok"); } catch (e) {}
+            return;
+          }
+          copyClip.set(pid, { sx, sy, sz, blocks });
+          try { dim.playSound("chime.amethyst_block", { x: box.x0, y: box.y0, z: box.z0 }, { volume: 1.0, pitch: 0.9 }); } catch (e) {}
+          try {
+            player.onScreenDisplay.setActionBar(
+              `§a${blocks.length} blok kopyalandı (§b${sx}×${sy}×${sz}§a) — yapıştırmak için hedefe tıkla`);
+          } catch (e) {}
         });
         break;
       }

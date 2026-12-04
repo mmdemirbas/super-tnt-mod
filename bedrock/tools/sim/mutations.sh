@@ -668,5 +668,27 @@ PYX
 run "Portal Silahi 2 yerine 1 blok koyuyor" "2 blok yuksekliginde"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Kopyalama Cubugu hedefteki anakayayi ezsin -> dunyanin tabani delinebilir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '                if (!dst || dst.typeId === "minecraft:bedrock") continue;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                if (!dst) continue;', 1))
+PYX
+run "Kopyalama Cubugu hedef anakayayi eziyor" "hedef anakayayi ezmiyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Kopyalama Cubugu blok durumunu korumasin -> merdiven/kapi yonleri bozulur
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '                  if (c.perm && dst.setPermutation) dst.setPermutation(c.perm);'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                  if (false) dst.setPermutation(c.perm);', 1))
+PYX
+run "Kopyalama Cubugu blok durumunu koruyamiyor" "blok durumunu koruyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

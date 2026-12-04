@@ -1871,6 +1871,107 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   eq(say("minecraft:stone_bricks"), duvar.length, "Mega Gubre dallari yapiyi ezmiyor");
 }
 
+// ---- 48. Kopyalama Cubugu: 2 tik kopyala, 3+ tik y+1'e yapistir, comel+tik sifirla
+{
+  settle();
+  const p = fresh();
+  const dim = p.dimension;
+  const tikla = (x, y, z) => { bak(p, x, y, z); kullan(p, "kopyalama_cubugu"); __sim.tick(1); };
+
+  // Kaynak yapi (0..2, 64..65, 0..1): yonlu merdiven + altin + anakaya + cam + tahta + hava
+  dim.getBlock({ x: 0, y: 64, z: 0 }).setPermutation(
+    mc.BlockPermutation.resolve("minecraft:oak_stairs", { facing_direction: 3, upside_down_bit: true }));
+  __sim.setBlock(OW, 1, 64, 0, "minecraft:gold_block");
+  __sim.setBlock(OW, 2, 64, 0, "minecraft:bedrock");       // kaynak anakaya atlanmali
+  __sim.setBlock(OW, 1, 65, 0, "minecraft:glass");
+  __sim.setBlock(OW, 0, 65, 1, "minecraft:oak_planks");
+
+  // Hedef (20, 63, 0) -> y+1 = (20, 64, 0): hedef anakaya ve bosluk korumasi
+  __sim.setBlock(OW, 21, 64, 0, "minecraft:bedrock");      // altin buraya gelirdi — ezilmemeli
+  __sim.setBlock(OW, 20, 65, 0, "minecraft:diamond_block"); // kaynakta hava vardi — silinmemeli
+
+  __sim.state.log.actionBars.length = 0;
+  __sim.state.log.sounds.length = 0;
+  tikla(0, 64, 0);
+  tikla(2, 65, 1);
+  __sim.tick(10);
+
+  // Kaynak oldugu gibi durmali (tahribatsiz kopyalama)
+  eq(bl(0, 64, 0), "minecraft:oak_stairs", "Kopyalama Cubugu kaynagi bozmuyor (merdiven)");
+  eq(bl(1, 64, 0), "minecraft:gold_block", "Kopyalama Cubugu kaynagi bozmuyor (altin)");
+  ok(bars().some((m) => m.includes("4 blok kopyalandı")), "Kopyalama Cubugu kopyalanan sayiyi bildiriyor",
+     bars().join(" | "));
+
+  // 3. tik: hedef blogun USTUNE (y+1) yapistir
+  tikla(20, 63, 0);
+  __sim.tick(10);
+  const pastedStair = dim.getBlock({ x: 20, y: 64, z: 0 });
+  eq(pastedStair.typeId, "minecraft:oak_stairs", "Kopyalama Cubugu merdiveni y+1'e yapistiriyor");
+  eq(pastedStair.permutation.getState("facing_direction"), 3, "Kopyalama Cubugu blok durumunu koruyor (yon)");
+  eq(pastedStair.permutation.getState("upside_down_bit"), true, "Kopyalama Cubugu blok durumunu koruyor (ters)");
+  eq(bl(21, 64, 0), "minecraft:bedrock", "Kopyalama Cubugu hedef anakayayi ezmiyor");
+  eq(bl(22, 64, 0), "minecraft:air", "Kopyalama Cubugu kaynaktaki anakayayi kopyalamiyor");
+  eq(bl(21, 65, 0), "minecraft:glass", "Kopyalama Cubugu ust kat bloklarini yapistiriyor");
+  eq(bl(20, 65, 1), "minecraft:oak_planks", "Kopyalama Cubugu z eksenini dogru tasiyor");
+  eq(bl(20, 65, 0), "minecraft:diamond_block", "Kopyalama Cubugu kaynak havasiyla hedefi silmiyor");
+  ok(__sim.state.log.sounds.includes("chime.amethyst_block"), "Kopyalama Cubugu ses caliyor");
+
+  // 4. tik: ayni pano tekrar yapistirilabiliyor
+  tikla(40, 63, 0);
+  __sim.tick(10);
+  eq(bl(40, 64, 0), "minecraft:oak_stairs", "Kopyalama Cubugu ikinci kez yapistiriyor (merdiven)");
+  eq(bl(41, 64, 0), "minecraft:gold_block", "Kopyalama Cubugu ikinci kez yapistiriyor (altin)");
+
+  // Cakisan yapistirma: pano anlik goruntu oldugundan kaynak/hedef cakismasi bozulmaz
+  tikla(1, 63, 0);
+  __sim.tick(10);
+  eq(bl(1, 64, 0), "minecraft:oak_stairs", "Kopyalama Cubugu cakisan yapistirmada bozulmuyor (taban)");
+  eq(bl(2, 65, 0), "minecraft:glass", "Kopyalama Cubugu cakisan yapistirmada bozulmuyor (ust)");
+
+  // Comel + tik: eski panoyu siler ve yeni secimi 1. koseden baslatir
+  __sim.setBlock(OW, 60, 64, 0, "minecraft:emerald_block");
+  p.isSneaking = true;
+  tikla(60, 64, 0);
+  p.isSneaking = false;
+  tikla(60, 64, 0);
+  __sim.tick(10);
+  tikla(70, 63, 0);
+  __sim.tick(10);
+  eq(bl(70, 64, 0), "minecraft:emerald_block", "Kopyalama Cubugu comel+tik ile yeni secime geciyor");
+  eq(bl(71, 64, 0), "minecraft:air", "Kopyalama Cubugu comel+tik sonrasi eski panoyu yapistirmiyor");
+
+  // Tavan ustu alan reddi (> 20000 blok)
+  __sim.state.log.actionBars.length = 0;
+  p.isSneaking = true;
+  tikla(0, 64, 0);
+  p.isSneaking = false;
+  tikla(30, 94, 30);
+  __sim.tick(5);
+  ok(bars().some((m) => m.includes("Alan çok büyük")), "Kopyalama Cubugu 20000 ustu alani reddediyor",
+     bars().join(" | "));
+
+  // Buyuk alan: hem kopyalama hem yapistirma tick'e bolunuyor
+  for (let x = 100; x < 110; x++) for (let y = 64; y < 74; y++) for (let z = 0; z < 20; z++) {
+    __sim.setBlock(OW, x, y, z, "minecraft:stone_bricks");
+  }
+  __sim.state.counters.maxGetBlockPerTick = 0;
+  p.isSneaking = true;
+  tikla(100, 64, 0);
+  p.isSneaking = false;
+  tikla(109, 73, 19);                            // 10x10x20 = 2000 blok
+  __sim.tick(20);
+  ok(__sim.state.counters.maxGetBlockPerTick < 1500,
+     "Kopyalama Cubugu buyuk kopyalamayi tick'e boluyor",
+     `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
+  __sim.state.counters.maxGetBlockPerTick = 0;
+  tikla(130, 63, 0);
+  __sim.tick(20);
+  ok(__sim.state.counters.maxGetBlockPerTick < 1500,
+     "Kopyalama Cubugu buyuk yapistirmayi tick'e boluyor",
+     `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
+  eq(bl(139, 73, 19), "minecraft:stone_bricks", "Kopyalama Cubugu 2000 blogun tamamini yapistiriyor");
+}
+
 report();
 
 function report() {
