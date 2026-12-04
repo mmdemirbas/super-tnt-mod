@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 62, 0]
+VERSION = [1, 63, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.63.0": [
+        "Sarı Araba: ön ve arka cam eğimleri düzeltildi, kaput/bagaj ve direkler doğru yöne yatırıldı.",
+        "Sarı Araba: binince karakter artık tavandan taşmıyor, maden arabasındaki gibi koltuğa oturuyor.",
+    ],
     "1.62.0": [
         "Yeni: Sarı Araba (Murat 131)! Gerçekçi 3B model, 4 koltuklu; içine binip oturarak hızla sürebilirsin.",
         "Arabayı toplamak için çömelip vur; yapılışı 2 demir + cam + sarı boya + 2 kömür bloğu.",
@@ -4463,14 +4467,17 @@ def build():
                     "crouching_skip_interact": True,
                     "family_types": ["player"],
                     "interact_text": "action.interact.ride.horse",
+                    # Maden arabasi (-0.2 + riding_y_offset -3px) referansiyla:
+                    # 0.02 + riding_y_offset -3px karakteri tam 8.4px'lik koltuga
+                    # oturtur, bas 28px'te tavanin (29.2px) altinda kalir.
                     "seats": [
-                        {"position": [0.47, 0.52, 0.25], "min_rider_count": 0, "max_rider_count": 4,
+                        {"position": [0.47, 0.02, 0.25], "min_rider_count": 0, "max_rider_count": 4,
                          "third_person_camera_radius": 5.5},
-                        {"position": [-0.47, 0.52, 0.25], "min_rider_count": 1, "max_rider_count": 4,
+                        {"position": [-0.47, 0.02, 0.25], "min_rider_count": 1, "max_rider_count": 4,
                          "third_person_camera_radius": 5.5},
-                        {"position": [0.47, 0.52, -0.78], "min_rider_count": 2, "max_rider_count": 4,
+                        {"position": [0.47, 0.02, -0.78], "min_rider_count": 2, "max_rider_count": 4,
                          "third_person_camera_radius": 5.5},
-                        {"position": [-0.47, 0.52, -0.78], "min_rider_count": 3, "max_rider_count": 4,
+                        {"position": [-0.47, 0.02, -0.78], "min_rider_count": 3, "max_rider_count": 4,
                          "third_person_camera_radius": 5.5},
                     ],
                 },
@@ -4638,6 +4645,12 @@ def build():
         if mo.get('scale', 1.0) != 1.0:
             mfactor = f"(query.property('st:morph') == {mo['n']} ? {mo['scale']} : {mfactor})"
     rp_desc["scripts"]["scale"] = f"({rp_desc['scripts']['scale']}) * {factor} * {mfactor}"
+    # Sari Araba'ya binince de maden arabasi/tekne gibi oturma ofseti (-3px) uygula.
+    rp_desc["scripts"]["pre_animation"] = [
+        line.replace("'minecraft:minecart',", "'minecraft:minecart', 'stnt:sari_araba',")
+        if "riding_y_offset" in line else line
+        for line in rp_desc["scripts"].get("pre_animation", [])
+    ]
     # ---- morph gorunumleri: SADECE MORPHS doluysa (bossa vanilla korunur).
     if MORPHS:
         for mo in MORPHS:

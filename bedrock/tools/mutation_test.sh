@@ -750,6 +750,21 @@ run "Sari Araba yurume hizinda" "araba hizi yurumeden hizli degil"
 cp "$BAK/b60.bak" bedrock/build.py
 python3 bedrock/build.py > /dev/null 2>&1
 
+# 61) player.json'da riding_y_offset Sari Araba'yi icermesin -> karakter yuksekte kalir
+cp bedrock/build.py "$BAK/b61.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = """        line.replace("'minecraft:minecart',", "'minecraft:minecart', 'stnt:sari_araba',")"""
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "        line", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "Sari Araba riding_y_offset eksik" "riding_y_offset icinde stnt:sari_araba yok"
+cp "$BAK/b61.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
 echo
 python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
 echo "yakalanan $pass / kacirilan $fail"

@@ -1,7 +1,26 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.62.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.63.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.63.0 — Sarı Araba cam eğimleri ve oturma hizası düzeltmesi
+
+- **Cam, direk ve kaput eğimleri düzeltildi:** Bedrock `.geo.json` model
+  uzayında X ve Z dönüş işaretleri (`+rx` öne `-Z`, `-rx` geriye `+Z`;
+  `-rz*side` içe doğru) Mojang'ın `player.animation.json` ve `piglin.geo.json`
+  referanslarıyla doğrulanarak düzeltildi. Ön cam, A-direkleri ve silecekler
+  artık geriye tavana yaslanıyor; arka cam ve C-direkleri öne tavana yaslanıyor;
+  kaput öne, bagaj arkaya hafif eğimli; tekerlekler ileri sürüşte doğru yöne
+  dönüyor.
+- **Maden arabası gibi oturma hizası:** Koltuk yüksekliği `0.52` → `0.02`
+  seviyesine indirildi ve `RP/entity/player.json` içindeki
+  `variable.riding_y_offset` (-3 piksel) ifadesine `'stnt:sari_araba'` eklendi.
+  Karakter artık tavandan taşmadan doğrudan koltuğa oturuyor.
+
+**Denetim:** `check_pack` cam eğimi işaretlerini (`on < -10`, `arka > 10`),
+koltuk yüksekliği aralığını ve `riding_y_offset` kaydını doğrular; bir yeni
+statik mutasyon eklendi. Tam mutasyon kapısı ve emülatörde canlı görsel
+doğrulama 23:30 sonrasına planlandı.
 
 ## v1.62.0 — Sarı Araba (Murat 131) ve normal yürüyüş hızı
 

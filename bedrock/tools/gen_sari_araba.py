@@ -745,19 +745,19 @@ def build_geometry():
         body_cubes.append(make_cube([mx_head, 18.0, -14.5], [2.6, 2.3, 1.4],
                                     box_uv("yellow_solid", south="mirror_glass")))
 
-    # ---- 3. Motor kaputu ve on govde (hafif one egimli, IMG_8553, IMG_8555)
+    # ---- 3. Motor kaputu ve on govde (hafif one egimli: Bedrock +rx = +Y -> -Z)
     body_cubes.append(make_cube([-15.8, 5.4, -39.0], [31.6, 10.4, 22.0], box_uv("yellow_solid")))
     body_cubes.append(make_cube(
         [-17.4, 15.6, -39.5], [34.8, 1.9, 22.8],
         box_uv("yellow_solid", up=("hood_top", False, True)),
-        pivot=[0, 17.4, -16.8], rotation=[-3.2, 0, 0],
+        pivot=[0, 17.4, -16.8], rotation=[3.2, 0, 0],
     ))
     # On kaput yan camurluk ust kenar cikintisi (keskin Murat 131 hatti)
     for sx in (16.4, -18.7):
         body_cubes.append(make_cube(
             [sx, 15.8, -39.4], [2.3, 1.7, 22.6],
             box_uv("yellow_solid"),
-            pivot=[0, 17.4, -16.8], rotation=[-3.2, 0, 0],
+            pivot=[0, 17.4, -16.8], rotation=[3.2, 0, 0],
         ))
 
     # ---- 4. On panjur, dikdortgen farlar, siyah tampon ve on plaka (IMG_8555)
@@ -785,7 +785,7 @@ def build_geometry():
     body_cubes.append(make_cube(
         [-17.4, 15.6, 25.2], [34.8, 1.7, 14.4],
         box_uv("yellow_solid", up="trunk_top"),
-        pivot=[0, 17.2, 25.4], rotation=[2.4, 0, 0],
+        pivot=[0, 17.2, 25.4], rotation=[-2.4, 0, 0],
     ))
     # Arka yuz (stoplar + 34 MRT 131 plaka + MURAT 131 yazisi)
     body_cubes.append(make_cube(
@@ -802,22 +802,22 @@ def build_geometry():
     # ---- 6. Kabin ust yapisi: egimli A/C direkleri, B diregi, tavan, silecekler
     # On cam alt fitil citasi
     body_cubes.append(make_cube([-17.4, 17.1, -17.4], [34.8, 1.1, 1.4], box_uv("black_trim")))
-    # Egimli A-direkleri (33 derece geriye, 7 derece ice egimli -> tavana kusursuz oturur)
+    # Egimli A-direkleri (Bedrock: -rx = geriye +Z, -rz*side = ice tavana dogru)
     for side in (1, -1):
         px = 16.6 if side == 1 else -18.2
         body_cubes.append(make_cube(
             [px, 17.4, -17.3], [1.6, 14.5, 1.7],
             box_uv("yellow_solid"),
             pivot=[17.4 * side, 17.5, -16.8],
-            rotation=[33.0, 0, 7.0 * side],
+            rotation=[-33.0, 0, -7.0 * side],
         ))
-    # Iki ince siyah silecek (IMG_8553, IMG_8555)
+    # Iki ince siyah silecek (IMG_8553, IMG_8555 — on camla ayni -33 derece egim)
     for wx in (2.5, -9.5):
         body_cubes.append(make_cube(
             [wx, 18.5, -17.6], [10.5, 0.65, 0.5],
             box_uv("black_trim"),
             pivot=[wx, 18.5, -17.3],
-            rotation=[33.0, 0, 12.0],
+            rotation=[-33.0, 0, -12.0],
         ))
 
     # B-direkleri (on acik pencere ile arka cam arasi)
@@ -827,17 +827,17 @@ def build_geometry():
             [px, 17.4, 1.8], [1.6, 12.4, 1.8],
             box_uv("yellow_solid"),
             pivot=[17.2 * side, 17.5, 2.7],
-            rotation=[0, 0, 7.0 * side],
+            rotation=[0, 0, -7.0 * side],
         ))
         # Arka kapi cam bolme ince dikmesi (IMG_8558'deki kelebek cami bolen cubuk)
         body_cubes.append(make_cube(
             [px + (0.2 if side == 1 else 0.0), 17.5, 13.4], [1.2, 12.1, 1.1],
             box_uv("yellow_solid"),
             pivot=[17.0 * side, 17.5, 14.0],
-            rotation=[0, 0, 7.0 * side],
+            rotation=[0, 0, -7.0 * side],
         ))
 
-    # Egimli C-direkleri (Murat 131'in imzasi: siyah ucgen havalandirma + yuvarlak amblem!)
+    # Egimli C-direkleri (Bedrock: +rx = one -Z tavana dogru, -rz*side = ice dogru)
     for side in (1, -1):
         px = 16.2 if side == 1 else -18.2
         side_face = "east" if side == 1 else "west"
@@ -846,7 +846,7 @@ def build_geometry():
             [px, 17.4, 21.4], [2.0, 14.5, 4.6],
             cp_uv,
             pivot=[17.2 * side, 17.5, 25.4],
-            rotation=[-33.0, 0, 7.0 * side],
+            rotation=[33.0, 0, -7.0 * side],
         ))
 
     # Tavan (hafif bombeli: ana tavan y=29.2..30.9 + yan kavis raylari)
@@ -884,19 +884,19 @@ def build_geometry():
     swx, swy, swz = 7.5, 16.4, -10.4
     body_cubes.append(make_cube(
         [swx - 0.7, swy - 0.8, swz - 3.6], [1.4, 1.4, 4.0],
-        box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[-24, 0, 0],
+        box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[24, 0, 0],
     ))
     # Direksiyon simidi (4 kenar + orta gobek + 2 kol)
     body_cubes.append(make_cube([swx - 1.2, swy - 1.1, swz - 0.5], [2.4, 2.2, 1.0],
-                                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[-24, 0, 0]))
+                                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[24, 0, 0]))
     body_cubes.append(make_cube([swx - 3.6, swy - 0.5, swz - 0.4], [7.2, 1.0, 0.8],
-                                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[-24, 0, 0]))
+                                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[24, 0, 0]))
     for deg in (0, 45, 90, 135):
         # Simit halkasi 2 karsilikli parca olarak
         for sign in (1, -1):
             body_cubes.append(make_cube(
                 [swx - 1.5, swy + sign * 3.1 - 0.45, swz - 0.45], [3.0, 0.9, 0.9],
-                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[-24, 0, deg],
+                box_uv("black_trim"), pivot=[swx, swy, swz], rotation=[24, 0, deg],
             ))
 
     # Iki on koltuk (surucu x=+7.5, yolcu x=-7.5)
@@ -917,17 +917,17 @@ def build_geometry():
 
     # ---- 8. Yari saydam cam kemigi (glass_cabin -> Material.glass = entity_alphablend)
     glass_cubes = [
-        # Egimli on cam (A-direkleriyle ayni 33 derece aci)
+        # Egimli on cam (Bedrock: -33 derece geriye +Z tavana yatar)
         make_cube(
             [-16.0, 17.6, -16.9], [32.0, 13.8, 0.35],
             box_uv("glass_wind"),
-            pivot=[0, 17.5, -16.8], rotation=[33.0, 0, 0],
+            pivot=[0, 17.5, -16.8], rotation=[-33.0, 0, 0],
         ),
-        # Egimli arka cam (C-direkleriyle ayni -33 derece aci)
+        # Egimli arka cam (Bedrock: +33 derece one -Z tavana yatar)
         make_cube(
             [-16.0, 17.6, 25.0], [32.0, 13.8, 0.35],
             box_uv("glass_wind"),
-            pivot=[0, 17.5, 25.4], rotation=[-33.0, 0, 0],
+            pivot=[0, 17.5, 25.4], rotation=[33.0, 0, 0],
         ),
     ]
     # Sol & sag arka kapi cami + kucuk kelebek cami (C-direginden hic tasmaz!)
@@ -936,12 +936,12 @@ def build_geometry():
         glass_cubes.append(make_cube(
             [gx, 17.7, 3.6], [0.35, 11.6, 10.0],
             box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 8.6], rotation=[0, 0, 7.0 * side],
+            pivot=[17.0 * side, 17.5, 8.6], rotation=[0, 0, -7.0 * side],
         ))
         glass_cubes.append(make_cube(
             [gx, 17.7, 14.3], [0.35, 10.6, 3.4],
             box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 16.0], rotation=[0, 0, 7.0 * side],
+            pivot=[17.0 * side, 17.5, 16.0], rotation=[0, 0, -7.0 * side],
         ))
 
     bones = [
@@ -977,10 +977,10 @@ def build_animation():
             "animation.stnt_sari_araba.drive": {
                 "loop": True,
                 "bones": {
-                    "wheel_fl": {"rotation": ["-variable.wheel_rot", 0, 0]},
-                    "wheel_fr": {"rotation": ["-variable.wheel_rot", 0, 0]},
-                    "wheel_rl": {"rotation": ["-variable.wheel_rot", 0, 0]},
-                    "wheel_rr": {"rotation": ["-variable.wheel_rot", 0, 0]},
+                    "wheel_fl": {"rotation": ["variable.wheel_rot", 0, 0]},
+                    "wheel_fr": {"rotation": ["variable.wheel_rot", 0, 0]},
+                    "wheel_rl": {"rotation": ["variable.wheel_rot", 0, 0]},
+                    "wheel_rr": {"rotation": ["variable.wheel_rot", 0, 0]},
                 },
             }
         },
@@ -1029,18 +1029,18 @@ def build_icon():
 
 # ------------------------------------------------------- Hizli 3B Onizleme (test icin)
 def rot_pt(p, piv, rot):
+    """Bedrock geo.json yerel donusleri: +rx (+Y->-Z one), +rz (+Y->+X disa)."""
     x, y, z = p[0] - piv[0], p[1] - piv[1], p[2] - piv[2]
     rx, ry, rz = [math.radians(a) for a in rot]
-    # Bedrock rotation order: Z, Y, X (local around pivot)
     if rx:
         c, s = math.cos(rx), math.sin(rx)
-        y, z = y * c - z * s, y * s + z * c
+        y, z = y * c + z * s, -y * s + z * c
     if ry:
         c, s = math.cos(ry), math.sin(ry)
         x, z = x * c + z * s, -x * s + z * c
     if rz:
         c, s = math.cos(rz), math.sin(rz)
-        x, y = x * c - y * s, x * s + y * c
+        x, y = x * c + y * s, -x * s + y * c
     return (x + piv[0], y + piv[1], z + piv[2])
 
 

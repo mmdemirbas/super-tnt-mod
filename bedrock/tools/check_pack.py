@@ -1364,6 +1364,13 @@ def check_vehicle_and_player():
     ride = cc.get("minecraft:rideable") or {}
     check(ride.get("seat_count", 0) >= 1 and "player" in (ride.get("family_types") or []),
           "sari_araba: minecraft:rideable koltuk/oyuncu tanimi eksik")
+    seats = ride.get("seats") or []
+    check(bool(seats) and all(-0.25 <= s["position"][1] <= 0.15 for s in seats),
+          f"sari_araba: koltuk y yuksekligi oturma araligi disinda ({[s['position'][1] for s in seats]})")
+    rp_pl = jload(os.path.join(RP, "entity", "player.json"))["minecraft:client_entity"]["description"]
+    pre_a = " ".join(rp_pl.get("scripts", {}).get("pre_animation", []))
+    check("'stnt:sari_araba'" in pre_a and "riding_y_offset" in pre_a,
+          "player.json: riding_y_offset icinde stnt:sari_araba yok — maden arabasi gibi oturmaz")
     check("minecraft:input_ground_controlled" in cc,
           "sari_araba: minecraft:input_ground_controlled yok — surulemez")
     check("minecraft:is_saddled" in cc and "minecraft:is_tamed" in cc
@@ -1384,6 +1391,14 @@ def check_vehicle_and_player():
         check(wb is not None and len(wb.get("cubes", [])) >= 6,
               f"sari_araba: '{wn}' cok dilimli yuvarlak tekerlek degil")
     check("glass_cabin" in by_name, "sari_araba: yari saydam glass_cabin kemigi yok")
+    if "glass_cabin" in by_name and len(by_name["glass_cabin"].get("cubes", [])) >= 2:
+        gc = by_name["glass_cabin"]["cubes"]
+        # Bedrock'ta -rx +Y'yi geriye (+Z), +rx one (-Z) yatirir:
+        # on cam geriye (-), arka cam one (+) egimli olmali.
+        check(gc[0].get("rotation", [0])[0] < -10,
+              f"sari_araba: on cam egimi ters ({gc[0].get('rotation')})")
+        check(gc[1].get("rotation", [0])[0] > 10,
+              f"sari_araba: arka cam egimi ters ({gc[1].get('rotation')})")
     tex_p = os.path.join(RP, "textures", "entity", "sari_araba.png")
     if check(os.path.exists(tex_p), "sari_araba: doku dosyasi yok"):
         d = open(tex_p, "rb").read(24)

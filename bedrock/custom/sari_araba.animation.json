@@ -6,28 +6,28 @@
       "bones": {
         "wheel_fl": {
           "rotation": [
-            "-variable.wheel_rot",
+            "variable.wheel_rot",
             0,
             0
           ]
         },
         "wheel_fr": {
           "rotation": [
-            "-variable.wheel_rot",
+            "variable.wheel_rot",
             0,
             0
           ]
         },
         "wheel_rl": {
           "rotation": [
-            "-variable.wheel_rot",
+            "variable.wheel_rot",
             0,
             0
           ]
         },
         "wheel_rr": {
           "rotation": [
-            "-variable.wheel_rot",
+            "variable.wheel_rot",
             0,
             0
           ]
