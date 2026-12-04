@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 64, 0]
+VERSION = [1, 65, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,10 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.65.0": [
+        "Murat 131 artık motor sesiyle çalışıyor: marş, rölanti, hıza göre kükreyen sürüş ve zıplamayla çift ton korna!",
+        "Grafik cilası: çamurluk kemerleri, krom çıtalar, 3B egzoz borusu, vernik parlaması, süspansiyon ve egzoz dumanı.",
+    ],
     "1.64.0": [
         "Murat 131 artık 8 renkte: Sarı, Kırmızı, Mavi, Beyaz, Siyah, Yeşil, Pembe ve Mor Araba!",
         "Her renk ilgili boya + 2 demir + 1 cam + 2 kömür bloğu ile yapılır; 4 koltuklu ve hızlıdır.",
@@ -1657,8 +1661,8 @@ CARS = [
 for _c in CARS:
     ITEMS.append(dict(
         id=_c["id"], tr=_c["tr"], en=_c["en"], kind="spawn_egg",
-        trtip=f"Sağ tıkla — gerçekçi {_c['tr_renk']} Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak hızlı sür (4 koltuk). Çömelip vurunca araba eşya olarak geri düşer.",
-        entip=f"Right-click - places a realistic {_c['en_renk']} Murat 131 (34 MRT 131)! Tap to sit inside and drive fast (4 seats). Sneak-hit to pick the car back up.",
+        trtip=f"Sağ tıkla — gerçekçi {_c['tr_renk']} Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer.",
+        entip=f"Right-click - places a realistic {_c['en_renk']} Murat 131 (34 MRT 131)! Tap to sit inside and drive fast with engine sound (4 seats); jump honks the horn. Sneak-hit to pick the car back up.",
         color=_c["color"], spawn=f"stnt:{_c['id']}",
     ))
 
@@ -4472,10 +4476,35 @@ def build():
     os.makedirs(os.path.join(RP, "models/entity"), exist_ok=True)
     os.makedirs(os.path.join(RP, "animations"), exist_ok=True)
     os.makedirs(os.path.join(RP, "textures/entity"), exist_ok=True)
+    os.makedirs(os.path.join(RP, "sounds/stnt"), exist_ok=True)
     shutil.copy(os.path.join(HERE, "custom/sari_araba.geo.json"),
                 os.path.join(RP, "models/entity/sari_araba.geo.json"))
     shutil.copy(os.path.join(HERE, "custom/sari_araba.animation.json"),
                 os.path.join(RP, "animations/sari_araba.animation.json"))
+    for snd in ("car_start", "car_idle", "car_drive", "car_horn"):
+        shutil.copy(os.path.join(HERE, f"custom/araba_ses/{snd}.ogg"),
+                    os.path.join(RP, f"sounds/stnt/{snd}.ogg"))
+    w(os.path.join(RP, "sounds/sound_definitions.json"), {
+        "format_version": "1.14.0",
+        "sound_definitions": {
+            "stnt.car.start": {
+                "category": "neutral",
+                "sounds": [{"name": "sounds/stnt/car_start", "volume": 1.0, "pitch": 1.0}],
+            },
+            "stnt.car.idle": {
+                "category": "neutral",
+                "sounds": [{"name": "sounds/stnt/car_idle", "volume": 0.65, "pitch": 1.0}],
+            },
+            "stnt.car.drive": {
+                "category": "neutral",
+                "sounds": [{"name": "sounds/stnt/car_drive", "volume": 0.9, "pitch": 1.0}],
+            },
+            "stnt.car.horn": {
+                "category": "neutral",
+                "sounds": [{"name": "sounds/stnt/car_horn", "volume": 1.0, "pitch": 1.0}],
+            },
+        },
+    })
     w(os.path.join(RP, "render_controllers/sari_araba.render_controllers.json"), {
         "format_version": "1.10.0",
         "render_controllers": {
@@ -5888,6 +5917,73 @@ world.afterEvents.entityHitEntity.subscribe((ev) => {
     try { pl.onScreenDisplay.setActionBar(`§e${ad} toplandı`); } catch (e) {}
   } catch (e) {}
 });
+// Murat 131 motor sesi + korna + egzoz dumani dongusu (4 tick = 0.20s).
+// Binince mars + gaz (stnt.car.start), dururken rolanti (stnt.car.idle),
+// giderken hiza gore perde artan surus kukremesi (stnt.car.drive), ziplama
+// tusuyla klasik cift ton korna (stnt.car.horn). Ayni arabada birden fazla
+// yolcu varsa motor sesi tek kez calar.
+const carAudio = new Map();
+const carHornCd = new Map();
+system.runInterval(() => {
+  const now = system.currentTick;
+  const seen = new Set();
+  for (const pl of world.getPlayers()) {
+    let car;
+    try {
+      const r = pl.getComponent("minecraft:riding");
+      car = r && r.entityRidingOn;
+    } catch (e) { continue; }
+    if (!car || !CAR_IDS.has(car.typeId)) continue;
+    const dim = car.dimension, loc = car.location;
+    if (pl.isJumping && (carHornCd.get(pl.id) || 0) <= now) {
+      carHornCd.set(pl.id, now + 18);
+      try { dim.playSound("stnt.car.horn", loc, { volume: 1.0, pitch: 1.0 }); } catch (e) {}
+    }
+    if (seen.has(car.id)) continue;
+    seen.add(car.id);
+    let st = carAudio.get(car.id);
+    if (!st) {
+      st = { lx: loc.x, lz: loc.z, nextSound: now + 26, smokeAt: now + 10 };
+      carAudio.set(car.id, st);
+      try { dim.playSound("stnt.car.start", loc, { volume: 1.0, pitch: 1.0 }); } catch (e) {}
+      try {
+        const yaw = (car.getRotation().y || 0) * Math.PI / 180;
+        dim.spawnParticle("minecraft:basic_smoke_particle",
+          { x: loc.x + Math.sin(yaw) * 2.2, y: loc.y + 0.35, z: loc.z - Math.cos(yaw) * 2.2 });
+      } catch (e) {}
+      continue;
+    }
+    const dispSpd = Math.hypot(loc.x - st.lx, loc.z - st.lz) / 4.0;
+    let velSpd = 0;
+    try { const v = car.getVelocity(); velSpd = Math.hypot(v.x || 0, v.z || 0); } catch (e) {}
+    const spd = Math.max(dispSpd, velSpd);
+    st.lx = loc.x;
+    st.lz = loc.z;
+    if (now >= st.nextSound) {
+      if (spd >= 0.04) {
+        const pitch = Math.min(1.42, Math.max(0.84, 0.84 + (spd / 0.42) * 0.54));
+        const vol = Math.min(1.0, 0.78 + spd * 0.5);
+        try { dim.playSound("stnt.car.drive", loc, { volume: vol, pitch }); } catch (e) {}
+        st.nextSound = now + 10;
+      } else {
+        const pitch = 0.98 + ((now % 12) * 0.004);
+        try { dim.playSound("stnt.car.idle", loc, { volume: 0.62, pitch }); } catch (e) {}
+        st.nextSound = now + 16;
+      }
+    }
+    if (spd >= 0.12 && now >= st.smokeAt) {
+      st.smokeAt = now + 8;
+      try {
+        const yaw = (car.getRotation().y || 0) * Math.PI / 180;
+        dim.spawnParticle("minecraft:basic_smoke_particle",
+          { x: loc.x + Math.sin(yaw) * 2.2, y: loc.y + 0.35, z: loc.z - Math.cos(yaw) * 2.2 });
+      } catch (e) {}
+    }
+  }
+  for (const id of Array.from(carAudio.keys())) {
+    if (!seen.has(id)) carAudio.delete(id);
+  }
+}, 4);
 // Donusum Asasi: bir moba dokun -> o mob'un gorunumune don. before-event'te
 // triggerEvent calismaz (read-only), system.run ile ertele.
 // ---- Takma ad. nameTag DIGER oyuncularin tepende gordugu yazidir; sohbetteki

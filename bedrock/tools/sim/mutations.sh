@@ -701,5 +701,16 @@ PYX
 run "Sari Araba comelip vurunca toplanmiyor" "comelip vurunca toplaniyor"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Murat 131 binince motor sesi calmasin -> araba sessiz kalir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '      try { dim.playSound("stnt.car.start", loc, { volume: 1.0, pitch: 1.0 }); } catch (e) {}'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+PYX
+run "Murat 131 binince mars sesi calmiyor" "mars sesi caliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

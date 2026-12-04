@@ -765,6 +765,10 @@ run "Sari Araba riding_y_offset eksik" "riding_y_offset icinde stnt:sari_araba y
 cp "$BAK/b61.bak" bedrock/build.py
 python3 bedrock/build.py > /dev/null 2>&1
 
+# 62) sound_definitions.json eksik olsun -> araba sesleri oyun icinde hic calismaz
+rm -f bedrock/super_tnt_RP/sounds/sound_definitions.json
+run "araba sound_definitions.json eksik" "sound_definitions.json yok"
+
 echo
 python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
 echo "yakalanan $pass / kacirilan $fail"

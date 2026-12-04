@@ -204,6 +204,26 @@ class Canvas:
                 elif dist < 0.5:
                     self.blend_px(x, y, r, g, b, clamp(a * (0.5 - dist)))
 
+    def soft_ellipse(self, cx, cy, rx, ry, color, power=1.8):
+        """Yumusak gecisli vernik / gunes parlamasi (sert dikdortgen yapmaz)."""
+        r, g, b = color[0], color[1], color[2]
+        a = color[3] if len(color) > 3 else 255
+        ix0, iy0 = max(0, int(cx - rx - 1)), max(0, int(cy - ry - 1))
+        ix1, iy1 = min(self.w, int(cx + rx + 2)), min(self.h, int(cy + ry + 2))
+        inv_rx = 1.0 / max(1e-6, rx)
+        inv_ry = 1.0 / max(1e-6, ry)
+        for y in range(iy0, iy1):
+            ny = (y + 0.5 - cy) * inv_ry
+            ny2 = ny * ny
+            if ny2 >= 1.0:
+                continue
+            for x in range(ix0, ix1):
+                nx = (x + 0.5 - cx) * inv_rx
+                d2 = nx * nx + ny2
+                if d2 < 1.0:
+                    w = (1.0 - d2) ** power
+                    self.blend_px(x, y, r, g, b, clamp(a * w))
+
     def aa_ring(self, cx, cy, r_out, r_in, color):
         r, g, b = color[0], color[1], color[2]
         a = color[3] if len(color) > 3 else 255
@@ -409,93 +429,120 @@ def paint_atlas(pal=None):
     for gy in (int(h * 0.28), int(h * 0.50), int(h * 0.72)):
         cv.fill_rect(u, v + gy - 2, u + w, v + gy + 3, (14, 15, 17, 255))
 
-    # 3. Kaput ustu (IMG_8553, IMG_8556: metalik boya + iki yan ve orta hava izgaralari)
+    # 3. Kaput ustu (IMG_8553, IMG_8556: metalik vernik parlamasi + hava izgaralari + kaput kaburgalari)
     u, v, w, h = UV["hood_top"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_WARM), (0.35, Y_MID), (0.72, Y_HI), (1.0, Y_MID)])
-    # Hafif dikey parlama seridi
-    cv.fill_rect(u + int(w * 0.16), v + 18, u + int(w * 0.24), v + h - 22, rgba(sheen_r, 70))
-    # Kenar kaput derzi
+             [(0.0, Y_WARM), (0.30, Y_MID), (0.68, Y_HI), (0.92, Y_MID), (1.0, Y_DEEP)])
+    # Yumusak metalik vernik gokyuzu yansimasi
+    cv.soft_ellipse(u + w * 0.32, v + h * 0.44, w * 0.28, h * 0.36, rgba(sheen_r, 108), 1.9)
+    cv.soft_ellipse(u + w * 0.68, v + h * 0.56, w * 0.22, h * 0.28, rgba(sheen_r, 62), 2.1)
+    # Ince Murat 131 kaput orta kaburga parlamasi
+    cv.fill_rect(u + int(w * 0.49), v + 14, u + int(w * 0.505), v + h - 22, rgba(sheen_r, 95))
+    cv.fill_rect(u + int(w * 0.505), v + 14, u + int(w * 0.515), v + h - 22, rgba(deep_r, 85))
+    # Kenar kaput derzi + ince parlak pah
     cv.fill_rect(u + 14, v + 6, u + 17, v + h - 4, Y_SEAM)
+    cv.fill_rect(u + 17, v + 6, u + 19, v + h - 4, rgba(sheen_r, 110))
     cv.fill_rect(u + w - 17, v + 6, u + w - 14, v + h - 4, Y_SEAM)
+    cv.fill_rect(u + w - 19, v + 6, u + w - 17, v + h - 4, rgba(sheen_r, 110))
     cv.fill_rect(u + 14, v + 6, u + w - 14, v + 9, Y_SEAM)
     # Sol & sag kaput hava izgaralari (cama yakin, alt kenar = cam tarafi)
     for lx0 in (u + 26, u + w - 82):
         for sx in range(0, 56, 8):
             cv.rounded_rect(lx0 + sx, v + h - 52, lx0 + sx + 4, v + h - 16, 1.5, Y_VENT)
-            cv.fill_rect(lx0 + sx + 4, v + h - 50, lx0 + sx + 5, v + h - 18, rgba(sheen_r, 145))
+            cv.fill_rect(lx0 + sx + 4, v + h - 50, lx0 + sx + 5, v + h - 18, rgba(sheen_r, 165))
     # Orta on cam onundeki ince hava yariklari
     for sx in range(u + 104, u + w - 104, 8):
         cv.rounded_rect(sx, v + h - 30, sx + 4, v + h - 10, 1.5, Y_VENT)
 
-    # 4. Tavan ustu (metalik parlak boya, kenarlara dogru hafif kavis golgesi)
+    # 4. Tavan ustu (metalik parlak boya + gercekci vernik gunes yansimasi)
     u, v, w, h = UV["roof_top"]
     cv.hgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_WARM), (0.14, Y_MID), (0.45, Y_HI), (0.75, Y_MID), (1.0, Y_WARM)])
-    cv.rounded_rect(u + 46, v + 24, u + 118, v + h - 24, 18, rgba(sheen_r, 72))
+             [(0.0, Y_DEEP), (0.10, Y_WARM), (0.30, Y_MID), (0.52, Y_HI),
+              (0.76, Y_MID), (0.92, Y_WARM), (1.0, Y_DEEP)])
+    cv.soft_ellipse(u + w * 0.38, v + h * 0.45, w * 0.30, h * 0.38, rgba(sheen_r, 130), 1.8)
+    cv.soft_ellipse(u + w * 0.36, v + h * 0.42, w * 0.14, h * 0.22, (255, 255, 255, 78), 2.2)
 
     # 5. Bagaj ustu (IMG_8554, IMG_8556)
     u, v, w, h = UV["trunk_top"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_MID), (0.45, Y_HI), (0.85, Y_MID), (1.0, Y_WARM)])
+             [(0.0, Y_DEEP), (0.15, Y_MID), (0.50, Y_HI), (0.88, Y_MID), (1.0, Y_WARM)])
+    cv.soft_ellipse(u + w * 0.42, v + h * 0.48, w * 0.34, h * 0.32, rgba(sheen_r, 95), 1.9)
     cv.stroke_rect(u + 16, v + 10, u + w - 16, v + h - 10, 3, Y_SEAM)
     for dy in (v + 28, v + h - 30):
-        cv.fill_rect(u + 24, dy, u + w - 24, dy + 2, rgba(sheen_r, 110))
+        cv.fill_rect(u + 24, dy, u + w - 24, dy + 2, rgba(sheen_r, 120))
 
-    # 6. Yan kapilar (IMG_8558, IMG_8559: metalik omuz parlamasi + bel cizgisi + kapi yariklari)
+    # 6. Yan kapilar (IMG_8558, IMG_8559: krom cam alt citasi + vernik omuz parlamasi + keskin bel cizgisi + AO)
     u, v, w, h = UV["side_doors"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_HI), (0.16, Y_MID), (0.28, rgba(lerp_c(hi_r, sheen_r, 0.5))),
-              (0.34, Y_WARM), (0.78, Y_MID), (0.94, Y_DEEP), (1.0, Y_EDGE)])
-    cv.fill_rect(u, v + int(h * 0.29), u + w, v + int(h * 0.315), rgba(sheen_r, 180))
-    cv.fill_rect(u, v + int(h * 0.315), u + w, v + int(h * 0.34), rgba(deep_r, 175))
+             [(0.0, Y_HI), (0.14, Y_MID), (0.27, rgba(lerp_c(hi_r, sheen_r, 0.62))),
+              (0.33, Y_WARM), (0.72, Y_MID), (0.90, Y_DEEP), (1.0, Y_EDGE)])
+    # Ust ince parlak krom cam fitil citasi
+    cv.vgrad(u, v, u + w, v + 7,
+             [(0.0, (242, 246, 252, 255)), (0.5, (182, 190, 200, 255)), (1.0, (98, 106, 118, 255))])
+    cv.fill_rect(u, v + 7, u + w, v + 10, rgba(seam_r, 150))
+    # Keskin Murat 131 yan omuz hatti
+    cv.fill_rect(u, v + int(h * 0.285), u + w, v + int(h * 0.315), rgba(sheen_r, 205))
+    cv.fill_rect(u, v + int(h * 0.315), u + w, v + int(h * 0.345), rgba(deep_r, 195))
+    # Alt marspiyel ustu hafif vernik yansimasi + golge
+    cv.soft_ellipse(u + w * 0.28, v + h * 0.56, w * 0.20, h * 0.16, rgba(sheen_r, 56), 2.0)
+    cv.soft_ellipse(u + w * 0.76, v + h * 0.56, w * 0.18, h * 0.16, rgba(sheen_r, 52), 2.0)
     for fx in (0.04, 0.56, 0.96):
         dx = u + int(w * fx)
-        cv.fill_rect(dx - 2, v + 4, dx + 2, v + h - 4, Y_DOOR_GAP)
-        cv.fill_rect(dx + 2, v + 4, dx + 4, v + h - 4, rgba(sheen_r, 130))
-    cv.fill_rect(u + 18, v + h - 8, u + w - 18, v + h - 5, Y_DOOR_GAP)
+        cv.fill_rect(dx - 2, v + 8, dx + 2, v + h - 4, Y_DOOR_GAP)
+        cv.fill_rect(dx + 2, v + 8, dx + 4, v + h - 4, rgba(sheen_r, 145))
+    cv.fill_rect(u + 16, v + h - 8, u + w - 16, v + h - 5, Y_DOOR_GAP)
 
-    # 7. Camurluk yan yuzleri
+    # 7. Camurluk yan yuzleri (krom ust cita + keskin bel hatti + vernik parlamasi)
     u, v, w, h = UV["fender_side"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, Y_HI), (0.25, Y_MID), (0.35, rgba(lerp_c(hi_r, sheen_r, 0.5))),
-              (0.42, Y_WARM), (0.85, Y_MID), (1.0, Y_DEEP)])
-    cv.fill_rect(u, v + int(h * 0.34), u + w, v + int(h * 0.37), rgba(sheen_r, 170))
-    cv.fill_rect(u, v + int(h * 0.37), u + w, v + int(h * 0.40), rgba(deep_r, 165))
+             [(0.0, Y_HI), (0.22, Y_MID), (0.34, rgba(lerp_c(hi_r, sheen_r, 0.60))),
+              (0.41, Y_WARM), (0.82, Y_MID), (0.94, Y_DEEP), (1.0, Y_EDGE)])
+    cv.fill_rect(u, v + int(h * 0.335), u + w, v + int(h * 0.368), rgba(sheen_r, 195))
+    cv.fill_rect(u, v + int(h * 0.368), u + w, v + int(h * 0.402), rgba(deep_r, 185))
+    cv.soft_ellipse(u + w * 0.5, v + h * 0.55, w * 0.36, h * 0.22, rgba(sheen_r, 54), 2.0)
 
-    # 8. On panjur ve dikdortgen farlar (IMG_8553, IMG_8555)
+    # 8. On panjur ve dikdortgen farlar (IMG_8553, IMG_8555 — derin krom citlar + mercekli kristal far)
     u, v, w, h = UV["front_grille"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
-             [(0.0, (42, 44, 48, 255)), (0.5, (24, 25, 28, 255)), (1.0, (16, 17, 20, 255))])
-    # Panjur ust/alt ince krom cerceve
-    cv.fill_rect(u + 6, v + 6, u + w - 6, v + 11, (186, 194, 204, 255))
-    cv.fill_rect(u + 6, v + h - 11, u + w - 6, v + h - 6, (148, 156, 166, 255))
+             [(0.0, (34, 36, 40, 255)), (0.5, (16, 17, 20, 255)), (1.0, (10, 11, 13, 255))])
+    # Panjur arkasinda derin ince dikey petek golgesi
+    for gx in range(u + 124, u + w - 122, 10):
+        cv.fill_rect(gx, v + 14, gx + 2, v + h - 14, (28, 30, 34, 180))
+    # Panjur ust/alt parlak krom cerceve
+    cv.vgrad(u + 6, v + 5, u + w - 6, v + 12,
+             [(0.0, (244, 248, 252, 255)), (0.5, (186, 194, 206, 255)), (1.0, (108, 114, 126, 255))])
+    cv.vgrad(u + 6, v + h - 12, u + w - 6, v + h - 5,
+             [(0.0, (210, 218, 228, 255)), (0.6, (148, 156, 166, 255)), (1.0, (82, 88, 98, 255))])
     # 5 yatay krom panjur citasi (orta kisim)
     gx0, gx1 = u + 122, u + w - 122
     for i in range(5):
         gy = v + 22 + i * 24
         cv.vgrad(gx0, gy, gx1, gy + 8,
-                 [(0.0, (238, 242, 248, 255)), (0.5, (172, 180, 190, 255)), (1.0, (92, 98, 108, 255))])
-    # Orta kucuk Tofas/Murat armasi
+                 [(0.0, (248, 251, 255, 255)), (0.42, (192, 200, 212, 255)),
+                  (0.75, (104, 112, 124, 255)), (1.0, (210, 216, 224, 255))])
+    # Orta Tofas/Murat kirmizi-krom armasi
     mx, my = u + w // 2, v + h // 2
-    cv.rounded_rect(mx - 18, my - 18, mx + 18, my + 18, 4, (196, 204, 214, 255))
-    cv.rounded_rect(mx - 13, my - 13, mx + 13, my + 13, 3, (148, 28, 28, 255))
-    cv.aa_line(mx - 8, my + 6, mx + 8, my - 6, 3.2, (236, 240, 246, 255))
-    # Sol ve sag dikdortgen farlar (cam mercek + ic reflektor + parlama)
-    for hx0 in (u + 16, u + w - 108):
-        hx1 = hx0 + 92
-        hy0, hy1 = v + 20, v + h - 20
-        cv.rounded_rect(hx0 - 4, hy0 - 4, hx1 + 4, hy1 + 4, 6, (160, 168, 178, 255))
-        cv.rounded_rect(hx0, hy0, hx1, hy1, 5, (72, 78, 86, 255))
-        # Reflektor ic cam gradyani
-        cv.vgrad(hx0 + 4, hy0 + 4, hx1 - 4, hy1 - 4,
-                 [(0.0, (212, 224, 236, 255)), (0.45, (162, 176, 190, 255)), (1.0, (112, 122, 134, 255))])
-        # Dikey cam mercek cizgileri
-        for lx in range(hx0 + 12, hx1 - 8, 9):
-            cv.fill_rect(lx, hy0 + 6, lx + 2, hy1 - 6, (235, 244, 252, 95))
-        # Merkez ampul parlamasi
-        cv.aa_circle((hx0 + hx1) * 0.5, (hy0 + hy1) * 0.5, 22, (255, 252, 236, 185))
-        cv.aa_circle((hx0 + hx1) * 0.5, (hy0 + hy1) * 0.5, 10, (255, 255, 250, 245))
+    cv.rounded_rect(mx - 20, my - 20, mx + 20, my + 20, 5, (226, 232, 240, 255))
+    cv.rounded_rect(mx - 15, my - 15, mx + 15, my + 15, 3, (164, 24, 24, 255))
+    cv.aa_line(mx - 9, my + 7, mx + 9, my - 7, 3.6, (244, 248, 252, 255))
+    # Sol ve sag dikdortgen kristal farlar (krom cerceve + mercek kanallari + sicak halojen isilti)
+    for hx0 in (u + 14, u + w - 108):
+        hx1 = hx0 + 94
+        hy0, hy1 = v + 18, v + h - 18
+        cv.rounded_rect(hx0 - 5, hy0 - 5, hx1 + 5, hy1 + 5, 6, (206, 214, 224, 255))
+        cv.rounded_rect(hx0 - 1, hy0 - 1, hx1 + 1, hy1 + 1, 5, (52, 56, 64, 255))
+        cv.vgrad(hx0 + 3, hy0 + 3, hx1 - 3, hy1 - 3,
+                 [(0.0, (226, 236, 246, 255)), (0.42, (172, 186, 202, 255)),
+                  (0.78, (118, 130, 144, 255)), (1.0, (158, 170, 184, 255))])
+        # Ic reflektor kasesi
+        cv.soft_ellipse((hx0 + hx1) * 0.5, (hy0 + hy1) * 0.5, 36, 36, (255, 252, 238, 175), 1.5)
+        # Dikey cam mercek fluting cizgileri
+        for lx in range(hx0 + 10, hx1 - 6, 8):
+            cv.fill_rect(lx, hy0 + 5, lx + 2, hy1 - 5, (244, 250, 255, 110))
+        # Merkez halojen ampul isiltisi + diyagonal cam parlamasi
+        cv.aa_circle((hx0 + hx1) * 0.5, (hy0 + hy1) * 0.5, 16, (255, 250, 220, 210))
+        cv.aa_circle((hx0 + hx1) * 0.5, (hy0 + hy1) * 0.5, 8, (255, 255, 252, 250))
+        cv.aa_line(hx0 + 10, hy0 + 14, hx0 + 34, hy0 + 6, 4.0, (255, 255, 255, 165))
 
     # 9. On tampon (mat siyah + iki yanda turuncu/beyaz sinyaller, IMG_8555)
     u, v, w, h = UV["front_bumper"]
@@ -528,19 +575,23 @@ def paint_atlas(pal=None):
     cv.fill_rect(u + 88, v + 14, u + w - 88, v + 17, Y_SEAM)
     cv.aa_circle(u + w * 0.5, v + 26, 6, (44, 46, 50, 255))
     cv.aa_circle(u + w * 0.5, v + 26, 3.2, (168, 174, 184, 255))
-    # Sol & sag Murat 131 stoplari (dikdortgen, 3 bolmeli: ust kirmizi, orta kirmizi/beyaz, alt turuncu)
+    # Sol & sag Murat 131 stoplari (dikdortgen, 3 bolmeli kristal mercek: ust yakut kirmizi, alt sinyal+geri)
     for tx0 in (u + 16, u + w - 92):
         tx1 = tx0 + 76
         ty0, ty1 = v + 32, v + h - 22
-        cv.rounded_rect(tx0 - 4, ty0 - 4, tx1 + 4, ty1 + 4, 5, (36, 32, 30, 255))
-        # Ust kirmizi fren lambasi
-        cv.vgrad(tx0, ty0, tx1, ty0 + 54, [(0.0, (214, 36, 26, 255)), (1.0, (162, 18, 14, 255))])
-        # Alt solda beyaz geri vites, yanda turuncu sinyal
-        cv.fill_rect(tx0, ty0 + 54, tx1, ty0 + 58, (30, 26, 26, 255))
-        cv.vgrad(tx0, ty0 + 58, tx0 + 36, ty1, [(0.0, (232, 134, 18, 255)), (1.0, (186, 94, 10, 255))])
-        cv.vgrad(tx0 + 38, ty0 + 58, tx1, ty1, [(0.0, (226, 232, 238, 255)), (1.0, (172, 180, 188, 255))])
-        # Yatay mercek parlamasi
-        cv.fill_rect(tx0 + 4, ty0 + 10, tx1 - 4, ty0 + 15, (255, 168, 148, 110))
+        cv.rounded_rect(tx0 - 5, ty0 - 5, tx1 + 5, ty1 + 5, 5, (176, 184, 194, 255))
+        cv.rounded_rect(tx0 - 2, ty0 - 2, tx1 + 2, ty1 + 2, 4, (28, 24, 24, 255))
+        # Ust yakut kirmizi fren lambasi + ic parlak cekirdek
+        cv.vgrad(tx0, ty0, tx1, ty0 + 54, [(0.0, (234, 42, 30, 255)), (0.55, (192, 22, 16, 255)), (1.0, (132, 14, 12, 255))])
+        cv.soft_ellipse((tx0 + tx1) * 0.5, ty0 + 27, 26, 18, (255, 122, 92, 150), 1.6)
+        # Ince krom ayirici + alt sinyal (turuncu) ve geri vites (kristal beyaz)
+        cv.fill_rect(tx0, ty0 + 53, tx1, ty0 + 57, (200, 206, 214, 255))
+        cv.vgrad(tx0, ty0 + 57, tx0 + 36, ty1, [(0.0, (248, 148, 22, 255)), (1.0, (186, 92, 8, 255))])
+        cv.vgrad(tx0 + 38, ty0 + 57, tx1, ty1, [(0.0, (240, 246, 252, 255)), (1.0, (172, 182, 192, 255))])
+        # Dikey optik stop mercek oluklari + ust cam parlamasi
+        for fx in range(tx0 + 7, tx1 - 4, 8):
+            cv.fill_rect(fx, ty0 + 3, fx + 2, ty1 - 3, (255, 220, 200, 48))
+        cv.fill_rect(tx0 + 4, ty0 + 8, tx1 - 4, ty0 + 13, (255, 204, 186, 140))
     # Orta arka plaka yuvasi + 2 satirli "34 MRT" / "131" (IMG_8554)
     px0, py0, px1, py1 = u + 178, v + 44, u + 302, v + 148
     cv.rounded_rect(px0 - 5, py0 - 5, px1 + 5, py1 + 5, 4, Y_SEAM)
@@ -586,32 +637,41 @@ def paint_atlas(pal=None):
     for ry in range(v + 44, v + 80, 9):
         cv.fill_rect(u + 180, ry, u + 234, ry + 3, (68, 72, 78, 255))
 
-    # 14. Yuvarlak tekerlek yuzu (IMG_8558: siyah lastik yanagi + beyaz jant + 4 bijon + parlak krom kapak)
+    # 14. Yuvarlak tekerlek yuzu (IMG_8558: siyah lastik yanagi + derin beyaz celik jant + ayna krom kapak)
     u, v, w, h = UV["wheel_face"]
     cx, cy = u + w * 0.5, v + h * 0.5
     rad = w * 0.49
-    # Siyah lastik yanagi (koyu -> yumusak kauçuk gecis)
-    cv.aa_circle(cx, cy, rad, (22, 23, 26, 255))
-    cv.aa_ring(cx, cy, rad - 4, rad - 16, (38, 40, 45, 255))
-    cv.aa_ring(cx, cy, rad - 22, rad - 26, (56, 58, 64, 160))
-    # Beyaz celik jant (IMG_8553, IMG_8558'deki belirgin parlak beyaz jant!)
+    # Siyah lastik yanagi (koyu -> yumusak kaucuk kabartisi + dis omuz)
+    cv.aa_circle(cx, cy, rad, (20, 21, 24, 255))
+    cv.aa_ring(cx, cy, rad - 3, rad - 15, (36, 38, 43, 255))
+    cv.aa_ring(cx, cy, rad - 21, rad - 26, (62, 65, 72, 175))
+    # Beyaz celik jant (3B derinlik golgeli parlak beyaz jant!)
     rim_r = rad * 0.65
-    cv.aa_circle(cx, cy, rim_r, (232, 238, 244, 255))
-    cv.aa_ring(cx, cy, rim_r, rim_r - 5, (188, 196, 206, 255))
-    cv.aa_circle(cx, cy, rim_r * 0.86, (242, 246, 250, 255))
-    # Jant sogutma delikleri + 4 bijon somunu
+    cv.aa_circle(cx, cy, rim_r, (214, 222, 230, 255))
+    cv.aa_ring(cx, cy, rim_r, rim_r - 6, (162, 172, 184, 255))
+    cv.aa_circle(cx, cy, rim_r * 0.87, (244, 248, 252, 255))
+    cv.soft_ellipse(cx - 8, cy - 10, rim_r * 0.65, rim_r * 0.55, (255, 255, 255, 130), 1.6)
+    # 8 jant sogutma deligi + 4 metalik bijon somunu
     for k in range(8):
         ang = k * math.pi / 4.0
         hx = cx + math.cos(ang) * (rim_r * 0.72)
         hy = cy + math.sin(ang) * (rim_r * 0.72)
-        cv.aa_circle(hx, hy, 4.5, (132, 140, 150, 255))
-    # Parlak krom orta jant kapagi
+        cv.aa_circle(hx, hy, 5.0, (92, 98, 108, 255))
+        cv.aa_circle(hx + 0.8, hy + 0.8, 3.0, (44, 48, 54, 255))
+    for k in range(4):
+        ang = k * math.pi / 2.0 + math.pi / 4.0
+        bx = cx + math.cos(ang) * (rim_r * 0.48)
+        by = cy + math.sin(ang) * (rim_r * 0.48)
+        cv.aa_circle(bx, by, 3.6, (132, 140, 152, 255))
+        cv.aa_circle(bx - 0.8, by - 0.8, 1.8, (238, 242, 248, 255))
+    # Ayna ufuklu parlak krom orta jant kapagi
     hub_r = rad * 0.34
-    cv.aa_circle(cx, cy, hub_r + 3, (118, 126, 136, 255))
-    cv.aa_circle(cx, cy, hub_r, (206, 214, 224, 255))
-    cv.aa_circle(cx - 5, cy - 6, hub_r * 0.68, (244, 248, 255, 210))
-    cv.aa_circle(cx + 6, cy + 7, hub_r * 0.45, (124, 134, 146, 170))
-    cv.aa_circle(cx, cy, hub_r * 0.28, (234, 240, 248, 255))
+    cv.aa_circle(cx, cy, hub_r + 3.5, (92, 100, 112, 255))
+    cv.aa_circle(cx, cy, hub_r, (198, 208, 220, 255))
+    cv.soft_ellipse(cx - 4, cy - 8, hub_r * 0.78, hub_r * 0.52, (244, 250, 255, 235), 1.5)
+    cv.soft_ellipse(cx + 5, cy + 8, hub_r * 0.62, hub_r * 0.38, (94, 104, 118, 195), 1.6)
+    cv.aa_circle(cx, cy, hub_r * 0.26, (236, 242, 250, 255))
+    cv.aa_circle(cx - 2, cy - 2, hub_r * 0.12, (255, 255, 255, 245))
 
     # 15. Yari saydam on/arka cam (entity_alphablend)
     u, v, w, h = UV["glass_wind"]
@@ -712,9 +772,10 @@ def build_geometry():
 
     # ---- 1. Alt sasi ve marspiyeller (mat siyah, tampon altina gizli)
     body_cubes.append(make_cube([-15.8, 4.2, -35.0], [31.6, 1.5, 70.0], box_uv("black_trim")))
-    # Sol & sag siyah marspiyel (tekerlekler arasi, IMG_8558)
-    for sx in (16.4, -18.8):
+    # Sol & sag siyah marspiyel + ust ince parlak krom marspiyel citasi (IMG_8553, IMG_8558)
+    for sx, cx_trim in ((16.4, 18.65), (-18.8, -19.05)):
         body_cubes.append(make_cube([sx, 3.8, -18.2], [2.4, 2.0, 34.4], box_uv("black_trim")))
+        body_cubes.append(make_cube([cx_trim, 5.35, -18.0], [0.4, 0.55, 34.0], box_uv("chrome")))
     # Tekerlek yuvalari ic koyu astar (arabanin altindan obur taraf gorunmesin)
     for sx in (12.8, -16.2):
         body_cubes.append(make_cube([sx, 4.8, -33.2], [3.4, 8.2, 15.6], box_uv("black_trim")))
@@ -746,6 +807,21 @@ def build_geometry():
                                     box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, 17.3], rotation=[45, 0, 0]))
         body_cubes.append(make_cube([x_in + (0.15 if side == 1 else 0.15), 10.6, 27.8], [2.7, 2.2, 2.2],
                                     box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, 28.9], rotation=[45, 0, 0]))
+
+        # 3B kabarik camurluk kemeri dudagi (on & arka tekerlek ustu, IMG_8558)
+        lip_x = 18.45 if side == 1 else -19.20
+        for wz in (-25.5, 23.5):
+            for deg in (25, 55, 90, 125, 155):
+                ar = math.radians(deg)
+                arch_r = 6.45
+                ay = 5.5 + arch_r * math.sin(ar)
+                az = wz - arch_r * math.cos(ar)
+                body_cubes.append(make_cube(
+                    [lip_x, ay - 0.5, az - 1.75], [0.75, 1.0, 3.5],
+                    box_uv("yellow_solid", down="yellow_dark"),
+                    pivot=[lip_x + 0.375, ay, az],
+                    rotation=[90.0 - deg, 0, 0],
+                ))
 
         # 4 kapi kolu (govde renginde cikinti, IMG_8558)
         hx = 18.7 if side == 1 else -19.4
@@ -812,10 +888,17 @@ def build_geometry():
     ))
     # Arka tampon alti sari etek
     body_cubes.append(make_cube([-16.8, 5.0, 38.5], [33.6, 2.0, 1.4], box_uv("yellow_dark")))
-    # Mat siyah arka tampon + sarilan yan uclar
+    # Mat siyah arka tampon + sarilan yan uclar + 3B parlak krom egzoz borusu
     body_cubes.append(make_cube([-19.2, 6.1, 39.5], [38.4, 2.7, 2.8], box_uv("black_trim")))
     for sx in (18.2, -19.5):
         body_cubes.append(make_cube([sx, 6.1, 36.2], [1.3, 2.7, 5.8], box_uv("black_trim")))
+    for deg in (0, 45):
+        body_cubes.append(make_cube(
+            [-13.4, 3.85, 38.4], [1.5, 1.5, 3.9],
+            box_uv("chrome", south="black_trim"),
+            pivot=[-12.65, 4.6, 40.35],
+            rotation=[0, 0, deg],
+        ))
 
     # ---- 6. Kabin ust yapisi: egimli A/C direkleri, B diregi, tavan, silecekler
     # On cam alt fitil citasi
@@ -948,18 +1031,18 @@ def build_geometry():
             pivot=[0, 17.5, 25.4], rotation=[33.0, 0, 0],
         ),
     ]
-    # Sol & sag arka kapi cami + kucuk kelebek cami (C-direginden hic tasmaz!)
+    # Sol & sag arka kapi cami + kucuk kelebek cami (C-diregi icinde tertemiz hizali!)
     for side in (1, -1):
         gx = 16.8 if side == 1 else -17.2
         glass_cubes.append(make_cube(
-            [gx, 17.7, 3.6], [0.35, 11.6, 10.0],
+            [gx, 17.7, 3.6], [0.35, 11.4, 9.8],
             box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 8.6], rotation=[0, 0, -7.0 * side],
+            pivot=[17.0 * side, 17.5, 8.5], rotation=[0, 0, -7.0 * side],
         ))
         glass_cubes.append(make_cube(
-            [gx, 17.7, 14.3], [0.35, 10.6, 3.4],
+            [gx, 17.7, 14.3], [0.35, 9.6, 2.8],
             box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 16.0], rotation=[0, 0, -7.0 * side],
+            pivot=[17.0 * side, 17.5, 15.7], rotation=[0, 0, -7.0 * side],
         ))
 
     bones = [
@@ -995,6 +1078,8 @@ def build_animation():
             "animation.stnt_sari_araba.drive": {
                 "loop": True,
                 "bones": {
+                    "body": {"position": [0, "math.sin(query.modified_distance_moved * 26.0) * 0.16", 0]},
+                    "glass_cabin": {"position": [0, "math.sin(query.modified_distance_moved * 26.0) * 0.16", 0]},
                     "wheel_fl": {"rotation": ["variable.wheel_rot", 0, 0]},
                     "wheel_fr": {"rotation": ["variable.wheel_rot", 0, 0]},
                     "wheel_rl": {"rotation": ["variable.wheel_rot", 0, 0]},
@@ -1018,31 +1103,37 @@ def build_icon(pal=None):
     cv = Canvas(64, 64, (0, 0, 0, 0))
     # Hafif golge
     cv.rounded_rect(6, 46, 58, 50, 2, (16, 18, 22, 110))
-    # Alt siyah marspiyel + tamponlar
-    cv.rounded_rect(5, 39, 59, 44, 2, (28, 30, 34, 255))
-    # Ana alt sari govde (klasik 3-kutu sedan silueti)
+    # Alt siyah marspiyel + tamponlar + parlak krom marspiyel seridi
+    cv.rounded_rect(5, 39, 59, 44, 2, (26, 28, 32, 255))
+    cv.fill_rect(22, 40, 42, 41, (212, 220, 230, 230))
+    # Ana alt govde (klasik 3-kutu sedan silueti + vernik parlamasi)
     cv.rounded_rect(7, 29, 57, 41, 3, Y_MID)
     cv.fill_rect(9, 29, 55, 32, Y_HI)
+    cv.fill_rect(10, 29, 54, 30, rgba(pal[5], 210))
     cv.fill_rect(9, 34, 55, 35, Y_WARM)
     # Kabin (egimli on ve arka cam, tavan)
     cv.aa_poly([(18, 30), (24, 18), (44, 18), (50, 30)], Y_MID)
-    cv.aa_poly([(24, 18), (44, 18), (43, 20), (25, 20)], Y_HI)
+    cv.aa_poly([(24, 18), (44, 18), (43, 20), (25, 20)], rgba(pal[5], 235))
+    # Krom cam alt citasi
+    cv.fill_rect(19, 29, 49, 30, (226, 234, 244, 220))
     # On acik pencere (koyu kabin ici + direksiyon)
-    cv.aa_poly([(21, 29), (26, 20), (35, 20), (35, 29)], (34, 38, 44, 255))
+    cv.aa_poly([(21, 29), (26, 20), (35, 20), (35, 29)], (32, 36, 42, 255))
     cv.aa_line(24, 28, 27, 24, 1.5, (18, 19, 22, 255))
     # Arka cam (hafif acik mavi cam + parlama)
     cv.aa_poly([(37, 29), (37, 20), (43, 20), (47, 29)], (134, 172, 196, 255))
-    cv.aa_line(39, 28, 42, 21, 1.6, (224, 242, 255, 190))
-    # C-diregi siyah havalandirma ucu
-    cv.aa_poly([(45, 22), (47, 22), (50, 29), (47, 29)], (24, 26, 30, 255))
+    cv.aa_line(39, 28, 42, 21, 1.6, (236, 248, 255, 215))
+    # C-diregi siyah havalandirma ucu + altin nokta
+    cv.aa_poly([(45, 22), (47, 22), (50, 29), (47, 29)], (22, 24, 28, 255))
+    cv.aa_circle(48.0, 26.8, 1.1, (232, 198, 112, 255))
     # Kapi cizgisi + kapi kollari + yan ayna
     cv.fill_rect(35, 29, 36, 40, Y_SEAM)
     cv.fill_rect(22, 27, 25, 30, Y_HI)
     cv.fill_rect(31, 31, 34, 32, Y_DEEP)
     cv.fill_rect(41, 31, 44, 32, Y_DEEP)
-    # On far + arka stop
-    cv.rounded_rect(7, 31, 10, 36, 1, (220, 232, 242, 255))
-    cv.rounded_rect(54, 31, 57, 36, 1, (206, 36, 26, 255))
+    # Kristal on far + yakut arka stop + egzoz ucu
+    cv.rounded_rect(7, 31, 10, 36, 1, (242, 248, 255, 255))
+    cv.rounded_rect(54, 31, 57, 36, 1, (224, 36, 26, 255))
+    cv.fill_rect(57, 42, 60, 44, (198, 206, 218, 255))
     # Iki yuvarlak tekerlek (siyah lastik + beyaz jant + krom kapak)
     for wx in (17, 47):
         cv.aa_circle(wx, 42, 7.2, (24, 25, 28, 255))

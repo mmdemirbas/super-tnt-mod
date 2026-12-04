@@ -2017,6 +2017,63 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
      "Kirmizi Araba toplaninca stnt:kirmizi_araba esyasi dusuyor");
 }
 
+// ---- 50. Murat 131 motor sesi + hiza gore perde + korna + egzoz dumani
+{
+  settle();
+  const p = fresh();
+  const car = __sim.addMob("stnt:sari_araba", { x: 10, y: 64, z: 10 });
+  __sim.state.log.sounds.length = 0;
+  __sim.state.log.particles.length = 0;
+  if (__sim.state.log.soundCalls) __sim.state.log.soundCalls.length = 0;
+
+  // Binince mars + gaz (stnt.car.start) ve egzoz dumani calisir
+  p.ridingOn = car;
+  __sim.tick(4);
+  ok(__sim.state.log.sounds.includes("stnt.car.start"), "Murat 131 binince mars sesi caliyor");
+  ok(__sim.state.log.particles.includes("minecraft:basic_smoke_particle"),
+     "Murat 131 calisinca egzoz dumani cikiyor");
+
+  // Dururken rolanti sesi (stnt.car.idle) calar
+  __sim.state.log.sounds.length = 0;
+  __sim.tick(28);
+  ok(__sim.state.log.sounds.includes("stnt.car.idle"), "Murat 131 dururken rolanti sesi caliyor");
+
+  // Hizla giderken surus kukremesi (stnt.car.drive) ve yuksek perde calar
+  __sim.state.log.sounds.length = 0;
+  if (__sim.state.log.soundCalls) __sim.state.log.soundCalls.length = 0;
+  car.velocity = { x: 0.36, y: 0, z: 0 };
+  for (let i = 0; i < 6; i++) {
+    car.location.x += 1.4;
+    __sim.tick(4);
+  }
+  ok(__sim.state.log.sounds.includes("stnt.car.drive"), "Murat 131 giderken surus motor sesi caliyor");
+  const driveCall = (__sim.state.log.soundCalls || []).find((x) => x.id === "stnt.car.drive");
+  ok(driveCall && driveCall.opts.pitch > 1.0, "Murat 131 hizlaninca motor sesi perdesi yukseliyor");
+
+  // Ziplama tusu korna calar (stnt.car.horn)
+  __sim.state.log.sounds.length = 0;
+  p.isJumping = true;
+  __sim.tick(4);
+  p.isJumping = false;
+  ok(__sim.state.log.sounds.includes("stnt.car.horn"), "Murat 131 ziplama tusunda korna caliyor");
+
+  // Inince motor susar; tekrar binince mars yeniden calar
+  p.ridingOn = null;
+  car.velocity = { x: 0, y: 0, z: 0 };
+  __sim.tick(8);
+  __sim.state.log.sounds.length = 0;
+  __sim.tick(24);
+  ok(!__sim.state.log.sounds.some((s) => s.startsWith("stnt.car.")),
+     "Murat 131 inince motor sesi duruyor");
+
+  p.ridingOn = car;
+  __sim.tick(4);
+  ok(__sim.state.log.sounds.includes("stnt.car.start"),
+     "Murat 131 tekrar binince mars yeniden caliyor");
+  p.ridingOn = null;
+  __sim.tick(4);
+}
+
 report();
 
 function report() {

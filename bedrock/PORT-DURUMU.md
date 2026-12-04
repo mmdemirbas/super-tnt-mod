@@ -1,7 +1,28 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.64.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.65.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.65.0 — Murat 131 motor sesi, korna ve grafik cilası
+
+- **Özel 4-silindir motor sesi ve çift ton korna (`RP/sounds/stnt/*.ogg` + `sound_definitions.json`):**
+  `bedrock/tools/gen_araba_ses.py` ile 44.1 kHz mono OGG Vorbis (3B konumsal)
+  4 ses üretildi: `stnt.car.start` (4 sıkıştırmalı mekanik marş + patlayıcı
+  ateşleme ve gaz parlama), `stnt.car.idle` (860 RPM sıcak rölanti),
+  `stnt.car.drive` (hıza göre perdesi 0.84–1.42 arasında yükselen sürüş
+  kükremesi) ve `stnt.car.horn` (zıplama tuşuyla çalan klasik G4+B4 çift ton
+  klakson). Araçtan inince motor durur, tekrar binince marş yeniden çalışır;
+  çalıştırmada ve hızlanmada arka egzozdan duman parçacığı çıkar.
+- **Grafik cilası (`bedrock/tools/gen_sari_araba.py`, 166 küp):** 4 tekerleğin
+  tamamına kabartmalı 5 parçalı çamurluk kemeri, yan marşpiyel ve cam altlarına
+  parlak krom çıtalar, arka tampon altına 3B krom egzoz borusu, kelebek camı
+  C-direği hiza temizliği, yumuşak vernik yansımalı 1024×1024 metalik boyalar,
+  kristal far/stop mercekleri, ayna krom jant kapakları, cilalanmış 64×64
+  simgeler ve giderken doğal yol süspansiyonu animasyonu eklendi.
+
+**Denetim:** `check_pack` 4 ses olayını ve `OggS` başlıklarını doğrular;
+simülatör marş, rölanti, hıza bağlı perde artışı, korna, egzoz dumanı ve inince
+durmayı sınar; 1 statik + 1 simülasyon mutasyonu eklendi.
 
 ## v1.64.0 — Murat 131: 8 renk seçeneği
 

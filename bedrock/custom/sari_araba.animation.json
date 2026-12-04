@@ -4,6 +4,20 @@
     "animation.stnt_sari_araba.drive": {
       "loop": true,
       "bones": {
+        "body": {
+          "position": [
+            0,
+            "math.sin(query.modified_distance_moved * 26.0) * 0.16",
+            0
+          ]
+        },
+        "glass_cabin": {
+          "position": [
+            0,
+            "math.sin(query.modified_distance_moved * 26.0) * 0.16",
+            0
+          ]
+        },
         "wheel_fl": {
           "rotation": [
             "variable.wheel_rot",

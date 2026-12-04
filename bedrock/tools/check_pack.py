@@ -487,8 +487,11 @@ def check_ids(js):
     # minecraft:end_rod diye parcacik yok, dokuz cagri sessizce bos donuyordu.
     for pid in used(r'spawnParticle\(\s*"([^"]+)"') | used(r'spray\([^;]*?"(minecraft:[a-z_0-9]+)"'):
         check(pid in PARTICLES, f"main.js: '{pid}' diye bir parcacik yok")
+    sdef_p = os.path.join(RP, "sounds", "sound_definitions.json")
+    custom_sounds = set((jload(sdef_p).get("sound_definitions") or {}).keys()) if os.path.exists(sdef_p) else set()
+    valid_sounds = SOUNDS | custom_sounds
     for sid in used(r'playSound\(\s*"([^"]+)"'):
-        check(sid in SOUNDS, f"main.js: '{sid}' diye bir ses yok")
+        check(sid in valid_sounds, f"main.js: '{sid}' diye bir ses yok")
     for eid in used(r'addEffect\(\s*"([a-z_]+)"'):
         check(eid in EFFECTS, f"main.js: '{eid}' diye bir etki yok")
     for bid in used(r'setType\(\s*"(minecraft:[a-z_0-9]+)"'):
@@ -1408,6 +1411,22 @@ def check_vehicle_and_player():
               f"sari_araba: on cam egimi ters ({gc[0].get('rotation')})")
         check(gc[1].get("rotation", [0])[0] > 10,
               f"sari_araba: arka cam egimi ters ({gc[1].get('rotation')})")
+
+    # Araba ses tanimlari + OGG Vorbis dosyalari
+    sdef_p = os.path.join(RP, "sounds", "sound_definitions.json")
+    if check(os.path.exists(sdef_p), "RP/sounds/sound_definitions.json yok"):
+        sdefs = jload(sdef_p).get("sound_definitions") or {}
+        for ev in ("stnt.car.start", "stnt.car.idle", "stnt.car.drive", "stnt.car.horn"):
+            entry = sdefs.get(ev)
+            if not check(isinstance(entry, dict) and entry.get("sounds"),
+                         f"sound_definitions.json: '{ev}' tanimi eksik"):
+                continue
+            for item in entry["sounds"]:
+                rel = (item["name"] if isinstance(item, dict) else item) + ".ogg"
+                fp = os.path.join(RP, rel)
+                if check(os.path.exists(fp), f"ses dosyasi yok: RP/{rel}"):
+                    hdr = open(fp, "rb").read(4)
+                    check(hdr == b"OggS", f"gecersiz OGG basligi: RP/{rel}")
 
 
 # ---------------------------------------------------------------- calistir
