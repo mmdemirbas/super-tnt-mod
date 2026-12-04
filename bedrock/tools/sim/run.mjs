@@ -1972,6 +1972,40 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   eq(bl(139, 73, 19), "minecraft:stone_bricks", "Kopyalama Cubugu 2000 blogun tamamini yapistiriyor");
 }
 
+// ---- 49. Sari Araba: comelip bos arabaya vurunca toplanir, icinde biri varsa toplanmaz
+{
+  settle();
+  const p = fresh();
+  const p2 = __sim.addPlayer("yolcu", { x: 4, y: 64, z: 0 });
+  const car = __sim.addMob("stnt:sari_araba", { x: 4, y: 64, z: 0 });
+
+  // Normal (comelmeden) vurus arabayi toplamaz
+  __sim.state.log.items.length = 0;
+  p.isSneaking = false;
+  __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: car });
+  __sim.tick(2);
+  ok(__sim.state.entities.includes(car), "Sari Araba comelmeden vurunca kaybolmuyor");
+  eq(__sim.state.log.items.length, 0, "Sari Araba comelmeden vurunca esya dusurmuyor");
+
+  // Icinde yolcu varken comelip vurunca toplanmaz
+  car.riders = [p2];
+  p.isSneaking = true;
+  __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: car });
+  __sim.tick(2);
+  ok(__sim.state.entities.includes(car), "Sari Araba icinde yolcu varken toplanmiyor");
+
+  // Bosken comelip vurunca toplanir ve stnt:sari_araba esyasi duser
+  car.riders = [];
+  __sim.state.log.sounds.length = 0;
+  __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: car });
+  __sim.tick(2);
+  p.isSneaking = false;
+  ok(!__sim.state.entities.includes(car), "Sari Araba comelip vurunca toplaniyor");
+  ok(__sim.state.log.items.some((x) => x.stack && x.stack.typeId === "stnt:sari_araba"),
+     "Sari Araba toplaninca stnt:sari_araba esyasi dusuyor");
+  ok(__sim.state.log.sounds.includes("random.pop"), "Sari Araba toplaninca ses caliyor");
+}
+
 report();
 
 function report() {

@@ -56,7 +56,7 @@ BLOCK_TEXS = set(VAN["block_textures"])
 
 # Paketin KENDI varliklari ve modelleri: morph tablosunda bunlar da gecebilir,
 # vanilla listelerinde aranmamali.
-OWN_ENTITIES = {f"stnt:{m['id']}" for m in build.MONSTERS}
+OWN_ENTITIES = {f"stnt:{m['id']}" for m in build.MONSTERS} | {"stnt:sari_araba"}
 OWN_BLOCKS = {"stnt:" + os.path.basename(p)[:-5]
               for p in glob.glob(os.path.join(BP, "blocks", "*.json"))}
 # Ad kalibi degil, DOSYA: RP'de gercekten duran geometry kimlikleri ve doku
@@ -70,7 +70,7 @@ OWN_TEXS = {os.path.relpath(p, RP)[:-4].replace(os.sep, "/")
                                recursive=True)}
 # Vanilla'da tanimli ama hicbir vanilla varligin kullanmadigi materyaller —
 # vanilla entity tanimlarindan toplanan listede gorunmezler.
-EXTRA_MATS = {"entity_emissive_alpha"}
+EXTRA_MATS = {"entity_emissive_alpha", "entity_alphablend"}
 
 # Switch'te case'i olmayan, esya id'sine bakan pasif eylem turleri.
 PASSIVE_ACTIONS = {"held_fireproof", "bleed", "heavy", "worn_wool"}
@@ -1348,6 +1348,50 @@ def check_morph_pose():
               f"{m['key']}: kendi modelimiz — poz animasyonu degil, geometriye yazilmali")
 
 
+# ------------------------------------------------ 8c. oyuncu hizi ve Sari Araba
+def check_vehicle_and_player():
+    """Oyuncu normal vanilla hizinda (0.1) yurumeli; Sari Araba binilebilir ve hizli olmali."""
+    pl = jload(os.path.join(BP, "entities", "player.json"))["minecraft:entity"]["components"]
+    mv = (pl.get("minecraft:movement") or {}).get("value")
+    check(mv == 0.1, f"player.json: minecraft:movement 0.1 degil ({mv}) — oyuncu cok hizli yurur")
+    fam = (pl.get("minecraft:type_family") or {}).get("family") or []
+    check("player" in fam, "player.json: type_family icinde 'player' yok — binekler kabul etmez")
+
+    car_p = os.path.join(BP, "entities", "sari_araba.json")
+    if not check(os.path.exists(car_p), "BP/entities/sari_araba.json yok"):
+        return
+    cc = jload(car_p)["minecraft:entity"]["components"]
+    ride = cc.get("minecraft:rideable") or {}
+    check(ride.get("seat_count", 0) >= 1 and "player" in (ride.get("family_types") or []),
+          "sari_araba: minecraft:rideable koltuk/oyuncu tanimi eksik")
+    check("minecraft:input_ground_controlled" in cc,
+          "sari_araba: minecraft:input_ground_controlled yok — surulemez")
+    check("minecraft:is_saddled" in cc and "minecraft:is_tamed" in cc
+          and "minecraft:behavior.player_ride_tamed" in cc,
+          "sari_araba: is_saddled/is_tamed/player_ride_tamed eksik")
+    cmv = (cc.get("minecraft:movement") or {}).get("value", 0)
+    check(cmv > 0.25, f"sari_araba: araba hizi yurumeden hizli degil ({cmv})")
+    step = (cc.get("minecraft:variable_max_auto_step") or {}).get("controlled_value", 0)
+    check(step >= 1.0, f"sari_araba: auto_step 1 bloktan kucuk ({step}) — basamakta takilir")
+    lt = (cc.get("minecraft:loot") or {}).get("table", "")
+    check(bool(lt) and os.path.exists(os.path.join(BP, lt)),
+          f"sari_araba: ganimet tablosu yok ({lt})")
+
+    geo = jload(os.path.join(RP, "models", "entity", "sari_araba.geo.json"))["minecraft:geometry"][0]
+    by_name = {b["name"]: b for b in geo.get("bones", [])}
+    for wn in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
+        wb = by_name.get(wn)
+        check(wb is not None and len(wb.get("cubes", [])) >= 6,
+              f"sari_araba: '{wn}' cok dilimli yuvarlak tekerlek degil")
+    check("glass_cabin" in by_name, "sari_araba: yari saydam glass_cabin kemigi yok")
+    tex_p = os.path.join(RP, "textures", "entity", "sari_araba.png")
+    if check(os.path.exists(tex_p), "sari_araba: doku dosyasi yok"):
+        d = open(tex_p, "rb").read(24)
+        tw = int.from_bytes(d[16:20], "big")
+        th = int.from_bytes(d[20:24], "big")
+        check(tw >= 512 and th >= 512, f"sari_araba: doku cozunurlugu dusuk ({tw}x{th})")
+
+
 # ---------------------------------------------------------------- calistir
 def main():
     js = open(os.path.join(BP, "scripts", "main.js"), encoding="utf-8").read()
@@ -1371,6 +1415,7 @@ def main():
     check_poses()
     check_morph_pose()
     check_player_control(js)
+    check_vehicle_and_player()
     check_icons()
     if FAILS:
         print(f"HATA — {CHECKS[0]} denetimden {len(FAILS)} tanesi gecmedi:")

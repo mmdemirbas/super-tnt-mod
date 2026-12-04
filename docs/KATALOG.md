@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.61.0: 72 TNT, 51 blok, 55 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.62.0: 72 TNT, 51 blok, 56 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -142,6 +142,7 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | TNT Frizbi | Sağ tıkla — baktığın yerde artı şeklinde yıkım! Eşya düşmez, sandıklar içindekilerle yok olur. |
 | Craft Baltası | Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun. |
 | Kopyalama Çubuğu | İki köşeye sağ tıkla alanı kopyala, üçüncü tıkta baktığın bloğun üstüne yapıştır (en fazla 20.000 blok). Yeni alan seçmek için çömelip tıkla. Hedef blokların ve sandıkların üstüne yazar. |
+| Sarı Araba | Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak hızlı sür (4 koltuk). Çömelip vurunca araba eşya olarak geri düşer. |
 | Takım Asası | Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). |
 | Dönüşüm Asası | Bir mob'a dokun — o mob olursun! Boşluğa sağ tık — tüm yaratıkların listesi açılır (insana dönmek de orada). Bazılarının özel gücü var: ÇÖMEL (sneak) dene. Dikkat: creeper gücü blok kırar, ghast ve blaze ateş çıkarır. |
 | Küçültme Topu | Sağ tıkla — bir kademe küçülürsün! En küçükte minicik olursun. |

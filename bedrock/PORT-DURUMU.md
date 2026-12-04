@@ -1,7 +1,37 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.61.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.62.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.62.0 — Sarı Araba (Murat 131) ve normal yürüyüş hızı
+
+- **Yeni araç — Sarı Araba (`stnt:sari_araba`, tarif: 1 sarı boya + 2 demir +
+  1 cam + 2 kömür bloğu):** Gerçek sarı Murat 131 model araba (`34 MRT 131`
+  plakalı) fotoğraflarından modellenen 142 parçalı 3B model ve pürüzsüz
+  1024×1024 yüksek çözünürlüklü doku (`bedrock/tools/gen_sari_araba.py`).
+  12 kenarlı dönen yuvarlak lastikler (beyaz jant + 3B krom orta kapak),
+  eğimli A/C direkleri, C-direği siyah havalandırma ve yuvarlak amblemi,
+  5 çıtalı krom panjur, dikdörtgen farlar, silecekler, yan aynalar, kapı
+  kolları, stoplar, `34 MRT 131` ön/arka plaka, `MURAT 131` arka yazı,
+  yarı saydam camlar (`entity_alphablend`) ve iç kabin (solda 3B direksiyon,
+  gösterge paneli, 4 koltuk).
+- **Binme ve hızlı sürüş:** 4 koltuklu (`seat_count: 4`, sürücü sol önde
+  direksiyon başında); binince karakter oturur ve `minecraft:movement = 0.42`
+  hızıyla normal yürüyüşün 4 katından hızlı ilerler, `auto_step = 1.0625`
+  ile 1 blokluk basamaklardan takılmadan çıkar. Boş arabaya çömelip vurunca
+  `stnt:sari_araba` eşyası olarak geri toplanır.
+- **Karakter hızı düzeltmesi:** `BP/entities/player.json` tabanında eksik olan
+  `minecraft:movement: 0.1` ve `minecraft:type_family: ["player"]` (ayrıca
+  `attack` ve `breathable`) eklendi — oyuncu artık normal Minecraft hızında
+  yürüyor ve `family_types: ["player"]` isteyen bineklerle tam uyumlu.
+
+**Denetim:** `check_pack` oyuncu hızını (`0.1`), `type_family`'yi, arabanın
+binme/sürüş/hız/auto-step bileşenlerini, 12 kenarlı tekerlek kemiklerini ve
+1024×1024 dokuyu doğrular; simülatörde çömelip toplama + yolcu varken koruma
+sınandı; 3 statik + 1 simülasyon mutasyonu eklendi.
+
+**Oyunda görülmedi:** 3B önizleme ile 4 açıdan model ve UV doğrulandı;
+emülatörde ya da tablette henüz canlı açılmadı.
 
 ## v1.61.0 — Kopyalama Çubuğu
 

@@ -690,5 +690,16 @@ PYX
 run "Kopyalama Cubugu blok durumunu koruyamiyor" "blok durumunu koruyor"
 cp "$BAK/build.bak" bedrock/build.py
 
+# Sari Araba comelip vurunca toplanmasin -> cocuk arabayi kaldirmak icin 40 can kirmak zorunda kalir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '    if (!car || car.typeId !== "stnt:sari_araba") return;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
+PYX
+run "Sari Araba comelip vurunca toplanmiyor" "comelip vurunca toplaniyor"
+cp "$BAK/build.bak" bedrock/build.py
+
 echo "yakalanan $pass / kacirilan $fail"
 [ "$fail" -eq 0 ]

@@ -1,0 +1,38 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.stnt_sari_araba.drive": {
+      "loop": true,
+      "bones": {
+        "wheel_fl": {
+          "rotation": [
+            "-variable.wheel_rot",
+            0,
+            0
+          ]
+        },
+        "wheel_fr": {
+          "rotation": [
+            "-variable.wheel_rot",
+            0,
+            0
+          ]
+        },
+        "wheel_rl": {
+          "rotation": [
+            "-variable.wheel_rot",
+            0,
+            0
+          ]
+        },
+        "wheel_rr": {
+          "rotation": [
+            "-variable.wheel_rot",
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

@@ -705,6 +705,51 @@ run "portal girdabi tek kare" "animasyon yok"
 cp "$BAK/b57.bak" bedrock/build.py
 python3 bedrock/build.py > /dev/null 2>&1
 
+# 58) PLAYER_BASE'ten minecraft:movement=0.1 silinsin -> oyuncu cok hizli kosar
+cp bedrock/build.py "$BAK/b58.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '    "minecraft:movement": {"value": 0.1},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "oyuncu movement bileseni eksik" "minecraft:movement 0.1 degil"
+cp "$BAK/b58.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
+# 59) Sari Araba'dan input_ground_controlled kaldirilsin -> binilir ama surulemez
+cp bedrock/build.py "$BAK/b59.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                "minecraft:input_ground_controlled": {},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "Sari Araba surus bileseni eksik" "input_ground_controlled yok"
+cp "$BAK/b59.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
+# 60) Sari Araba yurume hizina (0.1) dussun -> hizli ilerleme sozu bozulur
+cp bedrock/build.py "$BAK/b60.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                "minecraft:movement": {"value": 0.42},'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '                "minecraft:movement": {"value": 0.1},', 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "Sari Araba yurume hizinda" "araba hizi yurumeden hizli degil"
+cp "$BAK/b60.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
 echo
 python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
 echo "yakalanan $pass / kacirilan $fail"
