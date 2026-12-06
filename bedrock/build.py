@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 65, 0]
+VERSION = [1, 67, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,14 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.67.0": [
+        "Craft Baltası ile merdiven (ladder) doldururken merdivenler artık kırılmıyor; duvar yönünü koruyup duvara tutunuyor.",
+        "Craft Baltası merdiven, basamak ve kütük gibi yönlü blokların baktığı yönü de artık koruyor.",
+    ],
+    "1.66.0": [
+        "Murat 131: cam/direk hizaları, dış kapı/C-direği dokuları, jant çevresi ve oturma hizası emülatörde düzeltildi.",
+        "Murat 131: hareket ederken 4 tekerlek hızla doğru yönde dönüyor; mob'a çarpınca hasar verip fırlatıyor!",
+    ],
     "1.65.0": [
         "Murat 131 artık motor sesiyle çalışıyor: marş, rölanti, hıza göre kükreyen sürüş ve zıplamayla çift ton korna!",
         "Grafik cilası: çamurluk kemerleri, krom çıtalar, 3B egzoz borusu, vernik parlaması, süspansiyon ve egzoz dumanı.",
@@ -1661,8 +1669,8 @@ CARS = [
 for _c in CARS:
     ITEMS.append(dict(
         id=_c["id"], tr=_c["tr"], en=_c["en"], kind="spawn_egg",
-        trtip=f"Sağ tıkla — gerçekçi {_c['tr_renk']} Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer.",
-        entip=f"Right-click - places a realistic {_c['en_renk']} Murat 131 (34 MRT 131)! Tap to sit inside and drive fast with engine sound (4 seats); jump honks the horn. Sneak-hit to pick the car back up.",
+        trtip=f"Sağ tıkla — gerçekçi {_c['tr_renk']} Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer.",
+        entip=f"Right-click - places a realistic {_c['en_renk']} Murat 131 (34 MRT 131)! Tap to sit inside and drive fast with engine sound (4 seats); jump honks the horn and ramming mobs deals damage. Sneak-hit to pick the car back up.",
         color=_c["color"], spawn=f"stnt:{_c['id']}",
     ))
 
@@ -4520,8 +4528,20 @@ def build():
         w(os.path.join(BP, f"entities/{cid}.json"), {
             "format_version": "1.21.0",
             "minecraft:entity": {
-                "description": {"identifier": f"stnt:{cid}", "is_spawnable": False,
-                                "is_summonable": True, "is_experimental": False},
+                "description": {
+                    "identifier": f"stnt:{cid}", "is_spawnable": False,
+                    "is_summonable": True, "is_experimental": False,
+                    "properties": {
+                        # Betikten senkronlanan yonlu hiz (-2..2) ve tekerlek acisi (0..360):
+                        # input_ground_controlled araclarda query.modified_distance_moved 0
+                        # kaldigi ve anim_time_update + animation_length olmadan anim_time 0
+                        # dondugu icin tekerlek acisi dogrudan st:wheel ile her tick surulur.
+                        "st:speed": {"type": "float", "range": [-2.0, 2.0],
+                                     "default": 0.0, "client_sync": True},
+                        "st:wheel": {"type": "float", "range": [0.0, 360.0],
+                                     "default": 0.0, "client_sync": True},
+                    },
+                },
                 "components": {
                     "minecraft:type_family": {"family": ["vehicle", "inanimate", "murat_131", cid]},
                     "minecraft:health": {"value": 40, "max": 40},
@@ -4547,17 +4567,17 @@ def build():
                         "crouching_skip_interact": True,
                         "family_types": ["player"],
                         "interact_text": "action.interact.ride.horse",
-                        # Maden arabasi (-0.2 + riding_y_offset -3px) referansiyla:
-                        # 0.02 + riding_y_offset -3px karakteri tam 8.4px'lik koltuga
-                        # oturtur, bas 28px'te tavanin (29.2px) altinda kalir.
+                        # Emulatorde canli olculdu: 0.22'de bile ayak ucu marspiyel altindan
+                        # hafif gorunuyordu; 0.30 + riding_y_offset (-3px) ayaklari taban
+                        # ustunde gizler, gozleri on cam hizasinda ve basi tavan altinda tutar.
                         "seats": [
-                            {"position": [0.47, 0.02, 0.25], "min_rider_count": 0, "max_rider_count": 4,
+                            {"position": [0.47, 0.30, 0.34], "min_rider_count": 0, "max_rider_count": 4,
                              "third_person_camera_radius": 5.5},
-                            {"position": [-0.47, 0.02, 0.25], "min_rider_count": 1, "max_rider_count": 4,
+                            {"position": [-0.47, 0.30, 0.34], "min_rider_count": 1, "max_rider_count": 4,
                              "third_person_camera_radius": 5.5},
-                            {"position": [0.47, 0.02, -0.78], "min_rider_count": 2, "max_rider_count": 4,
+                            {"position": [0.47, 0.30, -0.78], "min_rider_count": 2, "max_rider_count": 4,
                              "third_person_camera_radius": 5.5},
-                            {"position": [-0.47, 0.02, -0.78], "min_rider_count": 3, "max_rider_count": 4,
+                            {"position": [-0.47, 0.30, -0.78], "min_rider_count": 3, "max_rider_count": 4,
                              "third_person_camera_radius": 5.5},
                         ],
                     },
@@ -4579,7 +4599,14 @@ def build():
                     "geometry": {"default": "geometry.stnt_sari_araba"},
                     "animations": {"drive": "animation.stnt_sari_araba.drive"},
                     "scripts": {
-                        "pre_animation": ["variable.wheel_rot = query.modified_distance_moved * 36.0;"],
+                        "initialize": [
+                            "variable.wheel_ang = 0.0;",
+                            "variable.wheel_spd = 0.0;",
+                        ],
+                        "pre_animation": [
+                            "variable.wheel_ang = query.property('st:wheel');",
+                            "variable.wheel_spd = query.property('st:speed');",
+                        ],
                         "animate": ["drive"],
                     },
                     "render_controllers": ["controller.render.stnt_sari_araba"],
@@ -4643,6 +4670,7 @@ def build():
                 lines.append(f"stnt.tip.{it['id']}={tooltip(it, kisa)}")
             for car in CARS:
                 lines.append(f"entity.stnt:{car['id']}.name=" + (f"{car['tr']} (Murat 131)" if lang == "tr_TR" else car["en"]))
+                lines.append(f"action.hint.exit.stnt:{car['id']}=" + ("İnmek için eğil" if lang == "tr_TR" else "Sneak to exit"))
             open(os.path.join(pack, f"texts/{lang}.lang"), 'w',
                  encoding='utf-8').write("\n".join(lines) + "\n")
 
@@ -5240,16 +5268,24 @@ function megaTree(player, a) {
 // birlikte saklanan bilgidir (Craft Baltasi icin doldurma blogu). Boyut
 // (dim.id) de saklanir ki iki nokta farkli boyutta olamasin. Farkli boyut ya
 // da cok buyuk alan: mesaj verilir, secim silinir, null doner.
-function pickBox(player, dim, block, key, extra, firstMsg) {
+function pickBox(player, dim, block, key, extra, firstMsg, states) {
   const l = block.location;
   const saved = world.getDynamicProperty(key);
   if (typeof saved !== "string") {
     world.setDynamicProperty(key,
       `${Math.floor(l.x)},${Math.floor(l.y)},${Math.floor(l.z)},${extra},${dim.id}`);
+    const stJson = states && Object.keys(states).length ? JSON.stringify(states) : undefined;
+    try { world.setDynamicProperty(key + "_st", stJson); } catch (e) {}
     try { player.onScreenDisplay.setActionBar(firstMsg); } catch (e) {}
     return null;
   }
+  let savedStates = null;
+  try {
+    const rawSt = world.getDynamicProperty(key + "_st");
+    if (typeof rawSt === "string" && rawSt) savedStates = JSON.parse(rawSt);
+  } catch (e) {}
   world.setDynamicProperty(key, undefined);
+  try { world.setDynamicProperty(key + "_st", undefined); } catch (e) {}
   const parts = saved.split(",");
   if (parts[4] && parts[4] !== dim.id) {
     try { player.onScreenDisplay.setActionBar("§cİki nokta farklı boyutta olamaz — baştan başla"); } catch (e) {}
@@ -5264,7 +5300,36 @@ function pickBox(player, dim, block, key, extra, firstMsg) {
     return null;
   }
   return { x0: Math.min(x1, x2), x1: Math.max(x1, x2), y0: Math.min(y1, y2), y1: Math.max(y1, y2),
-           z0: Math.min(z1, z2), z1: Math.max(z1, z2), extra: parts[3] };
+           z0: Math.min(z1, z2), z1: Math.max(z1, z2), extra: parts[3], states: savedStates };
+}
+
+// Merdiven (minecraft:ladder) yon -> arkasindaki destek blogu ofseti (Bedrock):
+// 2=Kuzey (-Z yuzu -> +Z duvar), 3=Guney (+Z -> -Z), 4=Bati (-X -> +X), 5=Dogu (+X -> -X).
+const LADDER_BACK = { 2: [0, 1], 3: [0, -1], 4: [1, 0], 5: [-1, 0] };
+const LADDER_NO_SUPPORT = /:(?:air|cave_air|void_air|water|flowing_water|lava|flowing_lava|ladder|vine|glass|tinted_glass|glass_pane|ice|frosted_ice|leaves|leaves2|chest|ender_chest|trapped_chest|hopper|anvil|bed|cake|beacon|lantern|soul_lantern|chain|campfire|soul_campfire|bell|lectern|brewing_stand|enchanting_table|piston|sticky_piston|scaffolding|bamboo|fence|iron_bars|trapdoor|torch|redstone_torch|soul_torch|lever|.*(?:_slab\d?|_stairs|_fence|_fence_gate|_wall|_door|_trapdoor|_button|_pressure_plate|_sign|_banner|_pane|_bars|_glass|_leaves|_candle|_carpet|_bed|_shulker_box|_rail))$/;
+
+function isLadderSupport(nb) {
+  if (!nb) return false;
+  try { if (nb.isAir || nb.isLiquid) return false; } catch (e) {}
+  const id = nb.typeId;
+  if (!id || LADDER_NO_SUPPORT.test(id)) return false;
+  try { if (typeof nb.isSolid === "boolean" && !nb.isSolid) return false; } catch (e) {}
+  return true;
+}
+
+// Hava konumunda merdiveni tasiyabilecek duvar yonunu bulur: once ilk tiklanan
+// merdivenin yonunu (prefDir) dener, orada duvar yoksa diger 3 yatay yone bakar.
+function pickLadderDir(dim, loc, prefDir) {
+  const order = [];
+  if (LADDER_BACK[prefDir]) order.push(prefDir);
+  for (const d of [2, 3, 4, 5]) if (d !== prefDir) order.push(d);
+  for (const d of order) {
+    const [dx, dz] = LADDER_BACK[d];
+    let nb;
+    try { nb = dim.getBlock({ x: loc.x + dx, y: loc.y, z: loc.z + dz }); } catch (e) {}
+    if (isLadderSupport(nb)) return d;
+  }
+  return 0;
 }
 
 // Kutuyu tick'lere bolerek gezer. Paketteki butun toplu blok islerinin deseni
@@ -5277,12 +5342,13 @@ function pickBox(player, dim, block, key, extra, firstMsg) {
 // 600'u hic doldurulmuyordu.
 // visit(b) blogu degistirdiyse true doner; `limit` degisiklikten sonra is
 // durur. Bitince done(degisen sayisi) cagrilir.
-function boxJob(dim, box, limit, visit, done) {
+function boxJob(dim, box, limit, visit, done, perTick) {
+  const step = perTick || CRAFT_AXE_PER_TICK;
   const ny = box.y1 - box.y0 + 1, nz = box.z1 - box.z0 + 1;
   const vol = (box.x1 - box.x0 + 1) * ny * nz;
   let i = 0, changed = 0;
   const job = system.runInterval(() => {
-    const end = Math.min(vol, i + CRAFT_AXE_PER_TICK);
+    const end = Math.min(vol, i + step);
     for (; i < end && changed < limit; i++) {
       const x = box.x0 + Math.floor(i / (ny * nz));
       const y = box.y0 + Math.floor(i / nz) % ny;
@@ -5601,16 +5667,54 @@ function itemAction(player, a) {
       case "fill_axe": {
         const hit = player.getBlockFromViewDirection({ maxDistance: 30 });
         if (!hit) break;
-        // ILK nokta + DOLDURMA BLOGU = tiklanan blogun tipi. Hangi blokla
-        // doldurmak istiyorsan ilk noktayi o bloga tikla (tas/tahta/cam...).
+        // ILK nokta + DOLDURMA BLOGU = tiklanan blogun tipi + blok durumlari
+        // (yon/egim/renk). Merdiven (ladder) gibi duvara tutunan bloklar
+        // setType ile varsayilan yonde (facing_direction=0) konunca aninda kiriliyordu.
         const bn = hit.block.typeId.replace("minecraft:", "");
+        let hitStates = null;
+        try {
+          if (hit.block.permutation && hit.block.permutation.getAllStates) {
+            hitStates = hit.block.permutation.getAllStates();
+          }
+        } catch (e) {}
         const box = pickBox(player, dim, hit.block, "stnt:axe_" + player.id, hit.block.typeId,
-          `§eİlk nokta — §b${bn}§e ile doldurulacak. İkinci noktaya tıkla`);
+          `§eİlk nokta — §b${bn}§e ile doldurulacak. İkinci noktaya tıkla`, hitStates);
         if (!box) break;
         const fill = box.extra || "minecraft:stone";    // ilk noktadaki blok tipi
+        if (fill === "minecraft:ladder") {
+          const prefDir = Number((box.states && box.states.facing_direction) || 0);
+          const ladderPerms = {};
+          for (const d of [2, 3, 4, 5]) {
+            try { ladderPerms[d] = BlockPermutation.resolve(fill, { facing_direction: d }); } catch (e) {}
+          }
+          let skipped = 0;
+          boxJob(dim, box, CRAFT_AXE_MAX, (b) => {
+            if (b.typeId !== "minecraft:air") return false;
+            const d = pickLadderDir(dim, b.location, prefDir);
+            if (!d || !ladderPerms[d]) { skipped++; return false; }
+            try { b.setPermutation(ladderPerms[d]); return true; } catch (e) { return false; }
+          }, (n) => {
+            try {
+              const msg = n === 0 && skipped > 0
+                ? "§cMerdiven koyulamadı — arkasında dolu duvar bloğu olmalı"
+                : skipped > 0
+                  ? `§a${n} blok dolduruldu (§bladder§a) §7(${skipped} duvarsız boşluk atlandı)`
+                  : `§a${n} blok dolduruldu (§bladder§a)`;
+              player.onScreenDisplay.setActionBar(msg);
+            } catch (e) {}
+          }, 200);
+          break;
+        }
+        let fillPerm = null;
+        if (box.states && Object.keys(box.states).length) {
+          try { fillPerm = BlockPermutation.resolve(fill, box.states); } catch (e) {}
+        }
         // Kabul edilen kutu zaten CRAFT_AXE_MAX ile sinirli: tamami dolar.
         boxJob(dim, box, CRAFT_AXE_MAX, (b) => {
           if (b.typeId !== "minecraft:air") return false;
+          if (fillPerm && b.setPermutation) {
+            try { b.setPermutation(fillPerm); return true; } catch (e) {}
+          }
           b.setType(fill); return true;
         }, (n) => {
           try { player.onScreenDisplay.setActionBar(`§a${n} blok dolduruldu (§b${fill.replace("minecraft:", "")}§a)`); } catch (e) {}
@@ -5917,13 +6021,15 @@ world.afterEvents.entityHitEntity.subscribe((ev) => {
     try { pl.onScreenDisplay.setActionBar(`§e${ad} toplandı`); } catch (e) {}
   } catch (e) {}
 });
-// Murat 131 motor sesi + korna + egzoz dumani dongusu (4 tick = 0.20s).
+// Murat 131 motor sesi + korna + egzoz dumani + tekerlek aci/hiz senkronu + mob carpma hasari (1 tick = 20 Hz).
 // Binince mars + gaz (stnt.car.start), dururken rolanti (stnt.car.idle),
 // giderken hiza gore perde artan surus kukremesi (stnt.car.drive), ziplama
-// tusuyla klasik cift ton korna (stnt.car.horn). Ayni arabada birden fazla
-// yolcu varsa motor sesi tek kez calar.
+// tusuyla klasik cift ton korna (stnt.car.horn). Hareket ederken st:wheel ve
+// st:speed ozellikleri guncellenir (4 tekerlek gercek yuvarlanma hiziyla doner)
+// ve mob'a carpilinca hiza bagli hasar + savurma uygulanir.
 const carAudio = new Map();
 const carHornCd = new Map();
+const carHitCd = new Map();
 system.runInterval(() => {
   const now = system.currentTick;
   const seen = new Set();
@@ -5943,7 +6049,9 @@ system.runInterval(() => {
     seen.add(car.id);
     let st = carAudio.get(car.id);
     if (!st) {
-      st = { lx: loc.x, lz: loc.z, nextSound: now + 26, smokeAt: now + 10 };
+      let initAng = 0;
+      try { initAng = Number(car.getProperty("st:wheel")) || 0; } catch (e) {}
+      st = { car, lx: loc.x, lz: loc.z, wheel: initAng, nextSound: now + 26, smokeAt: now + 10, lastProp: 0, propErr: false };
       carAudio.set(car.id, st);
       try { dim.playSound("stnt.car.start", loc, { volume: 1.0, pitch: 1.0 }); } catch (e) {}
       try {
@@ -5953,12 +6061,37 @@ system.runInterval(() => {
       } catch (e) {}
       continue;
     }
-    const dispSpd = Math.hypot(loc.x - st.lx, loc.z - st.lz) / 4.0;
-    let velSpd = 0;
-    try { const v = car.getVelocity(); velSpd = Math.hypot(v.x || 0, v.z || 0); } catch (e) {}
+    st.car = car;
+    const dx = loc.x - st.lx, dz = loc.z - st.lz;
+    const dispSpd = Math.hypot(dx, dz);
+    let vx = 0, vz = 0;
+    try { const v = car.getVelocity(); vx = v.x || 0; vz = v.z || 0; } catch (e) {}
+    const velSpd = Math.hypot(vx, vz);
     const spd = Math.max(dispSpd, velSpd);
     st.lx = loc.x;
     st.lz = loc.z;
+
+    let yaw = 0;
+    try { yaw = (car.getRotation().y || 0) * Math.PI / 180; } catch (e) {}
+    const fx = -Math.sin(yaw), fz = Math.cos(yaw);
+    // Ileri/geri yonunu yer degistirme veya hiz vektorunden bul -> geri giderken teker ters doner
+    const mx = dispSpd >= velSpd ? dx : vx, mz = dispSpd >= velSpd ? dz : vz;
+    const dir = (mx * fx + mz * fz) < -1e-4 ? -1 : 1;
+    const propSpd = spd >= 0.015 ? Math.max(-2.0, Math.min(2.0, dir * (spd / 0.42))) : 0.0;
+    if (Math.abs(propSpd - st.lastProp) > 0.02 || (propSpd === 0 && st.lastProp !== 0)) {
+      st.lastProp = propSpd;
+      try { car.setProperty("st:speed", propSpd); }
+      catch (e) { if (!st.propErr) { st.propErr = true; console.warn(`[SuperTNT] car st:speed: ${e}`); } }
+    }
+    if (spd >= 0.015) {
+      // 11px tekerlek cevresi ~2.16 blok -> 360 / 2.16 = 166.7 derece/blok.
+      let ang = ((st.wheel + dir * spd * 166.7) % 360 + 360) % 360;
+      if (ang >= 360) ang = 0;
+      st.wheel = ang;
+      try { car.setProperty("st:wheel", ang); }
+      catch (e) { if (!st.propErr) { st.propErr = true; console.warn(`[SuperTNT] car st:wheel: ${e}`); } }
+    }
+
     if (now >= st.nextSound) {
       if (spd >= 0.04) {
         const pitch = Math.min(1.42, Math.max(0.84, 0.84 + (spd / 0.42) * 0.54));
@@ -5974,16 +6107,51 @@ system.runInterval(() => {
     if (spd >= 0.12 && now >= st.smokeAt) {
       st.smokeAt = now + 8;
       try {
-        const yaw = (car.getRotation().y || 0) * Math.PI / 180;
         dim.spawnParticle("minecraft:basic_smoke_particle",
-          { x: loc.x + Math.sin(yaw) * 2.2, y: loc.y + 0.35, z: loc.z - Math.cos(yaw) * 2.2 });
+          { x: loc.x - fx * 2.2, y: loc.y + 0.35, z: loc.z - fz * 2.2 });
       } catch (e) {}
     }
+    // Mob'a carpinca hiza bagli hasar + savurma + darbe sesi ve parcacigi
+    if (spd >= 0.08) {
+      const hitCenter = { x: loc.x + fx * dir * 1.4, y: loc.y + 0.7, z: loc.z + fz * dir * 1.4 };
+      let riders = [];
+      try {
+        const rc = car.getComponent("minecraft:rideable");
+        if (rc && rc.getRiders) riders = rc.getRiders() || [];
+      } catch (e) {}
+      const riderIds = new Set(riders.map((r) => r.id));
+      let near = [];
+      try { near = dim.getEntities({ location: hitCenter, maxDistance: 2.8 }) || []; } catch (e) {}
+      for (const e of near) {
+        if (!e || e.id === car.id || e.typeId === "minecraft:player") continue;
+        if (CAR_IDS.has(e.typeId) || riderIds.has(e.id)) continue;
+        if ((carHitCd.get(e.id) || 0) > now) continue;
+        let hp;
+        try { hp = e.getComponent("minecraft:health"); } catch (err) {}
+        if (!hp) continue;
+        carHitCd.set(e.id, now + 10);
+        const dmg = Math.round(Math.min(16, Math.max(5, spd * 34)));
+        try { e.applyDamage(dmg, { cause: "entityAttack", damagingEntity: pl }); }
+        catch (err) { try { e.applyDamage(dmg); } catch (err2) {} }
+        const kx = (e.location.x - loc.x) * 0.4 + fx * dir;
+        const kz = (e.location.z - loc.z) * 0.4 + fz * dir;
+        const kl = Math.hypot(kx, kz) || 1;
+        try { e.applyKnockback(kx / kl, kz / kl, Math.min(2.6, 1.2 + spd * 2.6), 0.46); }
+        catch (err) {
+          try { e.applyImpulse({ x: (kx / kl) * 0.7, y: 0.42, z: (kz / kl) * 0.7 }); } catch (err2) {}
+        }
+        try { dim.playSound("mob.irongolem.hit", e.location, { volume: 1.0, pitch: 0.9 }); } catch (err) {}
+        try { dim.spawnParticle("minecraft:critical_hit_emitter", { x: e.location.x, y: e.location.y + 0.9, z: e.location.z }); } catch (err) {}
+      }
+    }
   }
-  for (const id of Array.from(carAudio.keys())) {
-    if (!seen.has(id)) carAudio.delete(id);
+  for (const [id, st] of Array.from(carAudio.entries())) {
+    if (!seen.has(id)) {
+      if (st.lastProp !== 0) { try { st.car.setProperty("st:speed", 0.0); } catch (e) {} }
+      carAudio.delete(id);
+    }
   }
-}, 4);
+}, 1);
 // Donusum Asasi: bir moba dokun -> o mob'un gorunumune don. before-event'te
 // triggerEvent calismaz (read-only), system.run ile ertele.
 // ---- Takma ad. nameTag DIGER oyuncularin tepende gordugu yazidir; sohbetteki

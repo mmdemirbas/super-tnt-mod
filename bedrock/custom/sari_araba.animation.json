@@ -7,41 +7,41 @@
         "body": {
           "position": [
             0,
-            "math.sin(query.modified_distance_moved * 26.0) * 0.16",
+            "math.abs(variable.wheel_spd) > 0.15 ? math.sin(query.life_time * 720.0) * 0.16 : 0",
             0
           ]
         },
         "glass_cabin": {
           "position": [
             0,
-            "math.sin(query.modified_distance_moved * 26.0) * 0.16",
+            "math.abs(variable.wheel_spd) > 0.15 ? math.sin(query.life_time * 720.0) * 0.16 : 0",
             0
           ]
         },
         "wheel_fl": {
           "rotation": [
-            "variable.wheel_rot",
+            "variable.wheel_ang",
             0,
             0
           ]
         },
         "wheel_fr": {
           "rotation": [
-            "variable.wheel_rot",
+            "variable.wheel_ang",
             0,
             0
           ]
         },
         "wheel_rl": {
           "rotation": [
-            "variable.wheel_rot",
+            "variable.wheel_ang",
             0,
             0
           ]
         },
         "wheel_rr": {
           "rotation": [
-            "variable.wheel_rot",
+            "variable.wheel_ang",
             0,
             0
           ]

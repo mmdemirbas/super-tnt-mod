@@ -769,6 +769,36 @@ python3 bedrock/build.py > /dev/null 2>&1
 rm -f bedrock/super_tnt_RP/sounds/sound_definitions.json
 run "araba sound_definitions.json eksik" "sound_definitions.json yok"
 
+# 63) araba entity'sinden st:speed ozelligi kaldirilsin -> suspansiyon/hiz senkronu bozulur
+cp bedrock/build.py "$BAK/b63.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                        "st:speed": {"type": "float", "range": [-2.0, 2.0],\n                                     "default": 0.0, "client_sync": True},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "araba st:speed ozelligi eksik" "st:speed client_sync float ozelligi yok"
+cp "$BAK/b63.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
+# 64) araba entity'sinden st:wheel ozelligi kaldirilsin -> surerken tekerlekler donmez
+cp bedrock/build.py "$BAK/b64.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                        "st:wheel": {"type": "float", "range": [0.0, 360.0],\n                                     "default": 0.0, "client_sync": True},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+python3 bedrock/build.py > /dev/null 2>&1
+run "araba st:wheel ozelligi eksik" "st:wheel client_sync float ozelligi yok"
+cp "$BAK/b64.bak" bedrock/build.py
+python3 bedrock/build.py > /dev/null 2>&1
+
 echo
 python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
 echo "yakalanan $pass / kacirilan $fail"

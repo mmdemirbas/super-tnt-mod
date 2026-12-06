@@ -354,8 +354,10 @@ UV = {
     "dashboard":     (672, 680, 320, 120),     # gosterge paneli (hiz/devir saatleri)
     "wheel_face":    (16, 792, 216, 216),      # yuvarlak lastik yanagi + beyaz jant + krom kapak
     "glass_wind":    (256, 792, 240, 192),     # on/arka cam (yari saydam + diyagonal parlama)
-    "glass_side":    (512, 892, 240, 116),     # yan arka cam (yari saydam)
-    "fender_side":   (768, 820, 224, 180),     # camurluk yan yuzleri (parlak sari + kemer)
+    "glass_side":    (512, 892, 240, 116),     # yan arka kapi cami (yari saydam)
+    "glass_quarter": (748, 592, 184, 76),      # ucgen/yamuk arka kelebek cami (C-diregine tam oturur)
+    "transparent":   (948, 596, 48, 48),       # tam saydam kenar (tekerlek diski kenar kutusu olmasin)
+    "fender_side":   (768, 820, 224, 180),     # camurluk yan yuzleri (parlak + kemer)
 }
 
 # 8 klasik Murat 131 metalik renk paleti:
@@ -608,15 +610,15 @@ def paint_atlas(pal=None):
     u, v, w, h = UV["c_pillar"]
     cv.vgrad(u - 2, v - 2, u + w + 2, v + h + 2,
              [(0.0, Y_HI), (0.4, Y_MID), (1.0, Y_WARM)])
-    # Siyah C-diregi havalandirma paneli (alt kismi genisleyen yamuk/ucgen)
+    # Siyah C-diregi havalandirma paneli (alt kismi genisleyen yamuk/ucgen; ust ucu tavan rayinin altinda kalir)
     cv.aa_poly([
-        (u + int(w * 0.52), v + 14),
-        (u + int(w * 0.84), v + 14),
+        (u + int(w * 0.54), v + 28),
+        (u + int(w * 0.84), v + 28),
         (u + int(w * 0.92), v + h - 18),
         (u + int(w * 0.14), v + h - 18),
     ], (24, 26, 30, 255))
     # Altin/krom halkali yuvarlak C-diregi amblemi
-    ex, ey = u + int(w * 0.56), v + int(h * 0.72)
+    ex, ey = u + int(w * 0.56), v + int(h * 0.74)
     cv.aa_circle(ex, ey, 22, (230, 198, 112, 255))
     cv.aa_circle(ex, ey, 17, (28, 30, 34, 255))
     cv.aa_circle(ex, ey, 11, (56, 60, 66, 255))
@@ -651,19 +653,28 @@ def paint_atlas(pal=None):
     cv.aa_ring(cx, cy, rim_r, rim_r - 6, (162, 172, 184, 255))
     cv.aa_circle(cx, cy, rim_r * 0.87, (244, 248, 252, 255))
     cv.soft_ellipse(cx - 8, cy - 10, rim_r * 0.65, rim_r * 0.55, (255, 255, 255, 130), 1.6)
-    # 8 jant sogutma deligi + 4 metalik bijon somunu
+    # 8 jant sogutma deligi + 4 metalik bijon somunu + belirgin sibop (donerken gozle net gorunsun!)
     for k in range(8):
         ang = k * math.pi / 4.0
         hx = cx + math.cos(ang) * (rim_r * 0.72)
         hy = cy + math.sin(ang) * (rim_r * 0.72)
-        cv.aa_circle(hx, hy, 5.0, (92, 98, 108, 255))
-        cv.aa_circle(hx + 0.8, hy + 0.8, 3.0, (44, 48, 54, 255))
+        cv.aa_circle(hx, hy, 5.2, (74, 80, 90, 255))
+        cv.aa_circle(hx + 0.8, hy + 0.8, 3.2, (32, 35, 40, 255))
     for k in range(4):
         ang = k * math.pi / 2.0 + math.pi / 4.0
         bx = cx + math.cos(ang) * (rim_r * 0.48)
         by = cy + math.sin(ang) * (rim_r * 0.48)
-        cv.aa_circle(bx, by, 3.6, (132, 140, 152, 255))
-        cv.aa_circle(bx - 0.8, by - 0.8, 1.8, (238, 242, 248, 255))
+        cv.aa_circle(bx, by, 3.8, (112, 120, 132, 255))
+        cv.aa_circle(bx - 0.8, by - 0.8, 1.8, (242, 246, 252, 255))
+    # Tekerlek donusunu gozle hemen belli eden siyah sibop + lastik yanak cift beyaz marka cizgisi
+    cv.aa_circle(cx + rim_r * 0.80, cy, 4.4, (24, 26, 30, 255))
+    cv.aa_circle(cx + rim_r * 0.80, cy, 2.0, (192, 198, 206, 255))
+    for k in (0, 1):
+        base_a = k * math.pi
+        for step in range(-3, 4):
+            aa = base_a + step * 0.085
+            cv.aa_circle(cx + math.cos(aa) * (rad - 13), cy + math.sin(aa) * (rad - 13),
+                         2.4, (92, 96, 104, 190))
     # Ayna ufuklu parlak krom orta jant kapagi
     hub_r = rad * 0.34
     cv.aa_circle(cx, cy, hub_r + 3.5, (92, 100, 112, 255))
@@ -673,25 +684,58 @@ def paint_atlas(pal=None):
     cv.aa_circle(cx, cy, hub_r * 0.26, (236, 242, 250, 255))
     cv.aa_circle(cx - 2, cy - 2, hub_r * 0.12, (255, 255, 255, 245))
 
-    # 15. Yari saydam on/arka cam (entity_alphablend)
+    # 15. Yari saydam on/arka cam (entity_alphablend) — 7 derece direk egimine uyan yamuk maske!
+    # Kutu eni 34.0 (x=-17..+17): altta tam genis (direk ic kenari +-16.4), ustte %4 iceri (x=+-15.65,
+    # direk ic kenari +-15.0 / dis +-16.6) -> alt koselerde sifir bosluk, ustte sifir tasma!
     u, v, w, h = UV["glass_wind"]
-    cv.vgrad(u, v, u + w, v + h,
-             [(0.0, (176, 208, 228, 110)), (0.45, (128, 162, 186, 76)), (1.0, (92, 120, 142, 92))])
-    # Cam ustunde gercekci diyagonal yansima seritleri
-    cv.aa_poly([(u + 26, v + h - 10), (u + 66, v + h - 10), (u + 132, v + 10), (u + 92, v + 10)],
+    top_in = int(w * 0.042)
+    bot_in = 1
+    w_poly = [
+        (u + bot_in, v + h),
+        (u + w - bot_in, v + h),
+        (u + w - top_in, v),
+        (u + top_in, v),
+    ]
+    cv.aa_poly(w_poly, (132, 166, 190, 92))
+    # Ustten alta hafif parlaklik gecisi + cam ustunde gercekci diyagonal yansima seritleri
+    cv.aa_poly([(u + top_in + 4, v + 4), (u + w - top_in - 4, v + 4),
+                (u + w - int(w * 0.025), v + int(h * 0.38)), (u + int(w * 0.025), v + int(h * 0.38))],
+               (196, 224, 242, 48))
+    cv.aa_poly([(u + 30, v + h - 10), (u + 68, v + h - 10), (u + 132, v + 10), (u + 94, v + 10)],
                (236, 246, 255, 95))
-    cv.aa_poly([(u + 138, v + h - 10), (u + 154, v + h - 10), (u + 216, v + 10), (u + 200, v + 10)],
+    cv.aa_poly([(u + 140, v + h - 10), (u + 156, v + h - 10), (u + 212, v + 10), (u + 196, v + 10)],
                (236, 246, 255, 70))
-    # Siyah cam fitili cercevesi
-    cv.stroke_rect(u, v, u + w, v + h, 8, (22, 24, 28, 235))
+    # Siyah cam fitili cercevesi (yamuk kenarlara birebir oturur)
+    cv.aa_line(u + top_in, v + 4, u + w - top_in, v + 4, 7.0, (22, 24, 28, 235))
+    cv.aa_line(u + bot_in, v + h - 4, u + w - bot_in, v + h - 4, 7.0, (22, 24, 28, 235))
+    cv.aa_line(u + top_in + 5, v + 2, u + bot_in + 5, v + h - 2, 7.0, (22, 24, 28, 235))
+    cv.aa_line(u + w - top_in - 5, v + 2, u + w - bot_in - 5, v + h - 2, 7.0, (22, 24, 28, 235))
 
-    # 16. Yari saydam yan arka cam (entity_alphablend)
+    # 16. Yari saydam yan arka kapi cami (entity_alphablend)
     u, v, w, h = UV["glass_side"]
     cv.vgrad(u, v, u + w, v + h,
              [(0.0, (172, 204, 224, 108)), (0.5, (122, 154, 178, 72)), (1.0, (86, 112, 134, 90))])
     cv.aa_poly([(u + 34, v + h - 8), (u + 68, v + h - 8), (u + 116, v + 8), (u + 82, v + 8)],
                (236, 246, 255, 90))
-    cv.stroke_rect(u, v, u + w, v + h, 6, (22, 24, 28, 225))
+    cv.stroke_rect(u, v, u + w, v + h, 5, (22, 24, 28, 215))
+
+    # 17. Yamuk/ucgen arka kelebek cami (u=0 on dikme z=13.9, u=w z=22.3 -> ust-arka saydam!)
+    # C-diregi on kenari altta (y=17.5) z=21.27 (u=0.88), ustte (y=29.1) z=14.30 (u=0.05).
+    # Cam diregin 0.55px icine (u=0.94 altta, u=0.12 ustte) girer -> sifir bosluk, sifir tasma!
+    u, v, w, h = UV["glass_quarter"]
+    q_poly = [
+        (u, v + h),
+        (u + int(w * 0.94), v + h),
+        (u + int(w * 0.12), v),
+        (u, v),
+    ]
+    cv.aa_poly(q_poly, (132, 168, 192, 92))
+    cv.aa_poly([(u + 14, v + h - 6), (u + 48, v + h - 6), (u + 22, v + 12), (u + 6, v + 12)],
+               (236, 246, 255, 88))
+    # Ince siyah cam fitili (on dikme + alt + C-diregi gorunen egik kenar)
+    cv.aa_line(u + 2, v, u + 2, v + h, 4.0, (22, 24, 28, 220))
+    cv.aa_line(u, v + h - 2, u + int(w * 0.92), v + h - 2, 4.0, (22, 24, 28, 220))
+    cv.aa_line(u + int(w * 0.07), v + 1, u + int(w * 0.89), v + h - 1, 5.0, (22, 24, 28, 225))
 
     return cv
 
@@ -746,10 +790,10 @@ def make_wheel_bone(name, cx, cy, cz, is_left):
             pivot=[cx, cy, cz],
             rotation=[deg, 0, 0],
         ))
-    # Dis ve ic yuvarlak jant+lastik yanak diski (alpha_test yuvarlak maske)
+    # Dis ve ic yuvarlak jant+lastik yanak diski (transparent kenar -> siyah kare kutu SIFIR!)
     outer_x = x0 + width - 0.05 if is_left else x0 - 0.25
     inner_x = x0 - 0.25 if is_left else x0 + width - 0.05
-    disc_uv = box_uv("black_trim", east="wheel_face", west="wheel_face")
+    disc_uv = box_uv("transparent", east="wheel_face", west="wheel_face")
     cubes.append(make_cube([outer_x, cy - r, cz - r], [0.3, 2.0 * r, 2.0 * r], disc_uv))
     cubes.append(make_cube([inner_x, cy - r, cz - r], [0.3, 2.0 * r, 2.0 * r], disc_uv))
     # Disa cikik 3B krom orta kapak (6 kenarli prizma)
@@ -771,7 +815,7 @@ def build_geometry():
     body_cubes = []
 
     # ---- 1. Alt sasi ve marspiyeller (mat siyah, tampon altina gizli)
-    body_cubes.append(make_cube([-15.8, 4.2, -35.0], [31.6, 1.5, 70.0], box_uv("black_trim")))
+    body_cubes.append(make_cube([-15.8, 3.8, -35.0], [31.6, 1.9, 70.0], box_uv("black_trim")))
     # Sol & sag siyah marspiyel + ust ince parlak krom marspiyel citasi (IMG_8553, IMG_8558)
     for sx, cx_trim in ((16.4, 18.65), (-18.8, -19.05)):
         body_cubes.append(make_cube([sx, 3.8, -18.2], [2.4, 2.0, 34.4], box_uv("black_trim")))
@@ -781,45 +825,37 @@ def build_geometry():
         body_cubes.append(make_cube([sx, 4.8, -33.2], [3.4, 8.2, 15.6], box_uv("black_trim")))
         body_cubes.append(make_cube([sx, 4.8, 15.6], [3.4, 8.2, 15.6], box_uv("black_trim")))
 
-    # ---- 2. Yan govde: kapilar, camurluklar ve tekerlek kemerleri
-    for side in (1, -1):  # +1 = sol (surucu), -1 = sag
+    # ---- 2. Yan govde: kapilar, camurluklar ve puruzsuz kavisli tekerlek kemerleri
+    # Bedrock geo.json yuzleri: +X dis yuzu 'west', -X dis yuzu 'east'tir!
+    for side in (1, -1):  # +1 = sol (surucu, +X), -1 = sag (-X)
         x_out = 16.0 if side == 1 else -18.8
-        x_in = 15.6 if side == 1 else -18.6
-        # Ana on + arka kapi paneli (z: -18 .. +16)
-        side_face = "east" if side == 1 else "west"
-        door_uv = box_uv("yellow_solid", **{side_face: ("side_doors", side == -1, False),
+        side_face = "west" if side == 1 else "east"
+        # Ana on + arka kapi paneli (z: -18.2 .. +16.2)
+        door_uv = box_uv("yellow_solid", **{side_face: ("side_doors", side == 1, False),
                                             "down": "yellow_dark"})
         body_cubes.append(make_cube([x_out, 5.7, -18.2], [2.8, 11.8, 34.4], door_uv))
 
-        # On camurluk (tekerlek onu + ustu + yumusak ic kemer pahlar)
+        # On camurluk (kapiyla tam sifir hizada — basamak cizgisi yok!)
         fend_uv = box_uv("yellow_solid", **{side_face: "fender_side", "down": "yellow_dark"})
-        body_cubes.append(make_cube([x_in, 5.2, -39.4], [3.0, 11.0, 7.2], fend_uv))
-        body_cubes.append(make_cube([x_in, 12.1, -32.6], [3.0, 4.5, 14.6], fend_uv))
-        body_cubes.append(make_cube([x_in + (0.15 if side == 1 else 0.15), 10.6, -32.2], [2.7, 2.2, 2.2],
-                                    box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, -31.1], rotation=[45, 0, 0]))
-        body_cubes.append(make_cube([x_in + (0.15 if side == 1 else 0.15), 10.6, -20.8], [2.7, 2.2, 2.2],
-                                    box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, -19.7], rotation=[45, 0, 0]))
+        body_cubes.append(make_cube([x_out, 5.2, -39.4], [2.8, 11.2, 7.6], fend_uv))
+        body_cubes.append(make_cube([x_out, 11.9, -32.2], [2.8, 4.9, 14.2], fend_uv))
 
-        # Arka camurluk (tekerlek ustu + arkasi + yumusak ic kemer pahlar)
-        body_cubes.append(make_cube([x_in, 12.1, 16.0], [3.0, 4.9, 14.8], fend_uv))
-        body_cubes.append(make_cube([x_in, 5.2, 30.4], [3.0, 11.6, 9.0], fend_uv))
-        body_cubes.append(make_cube([x_in + (0.15 if side == 1 else 0.15), 10.6, 16.2], [2.7, 2.2, 2.2],
-                                    box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, 17.3], rotation=[45, 0, 0]))
-        body_cubes.append(make_cube([x_in + (0.15 if side == 1 else 0.15), 10.6, 27.8], [2.7, 2.2, 2.2],
-                                    box_uv("yellow_solid"), pivot=[x_in + 1.5, 11.7, 28.9], rotation=[45, 0, 0]))
+        # Arka camurluk (kapiyla tam sifir hizada)
+        body_cubes.append(make_cube([x_out, 11.9, 16.0], [2.8, 5.1, 14.4], fend_uv))
+        body_cubes.append(make_cube([x_out, 5.2, 30.2], [2.8, 11.7, 9.2], fend_uv))
 
-        # 3B kabarik camurluk kemeri dudagi (on & arka tekerlek ustu, IMG_8558)
-        lip_x = 18.45 if side == 1 else -19.20
+        # 7 parcali zarif puruzsuz kavisli camurluk kemeri dudagi (disli gorunmez, tek yay gibi!)
+        lip_x = 18.45 if side == 1 else -19.05
         for wz in (-25.5, 23.5):
-            for deg in (25, 55, 90, 125, 155):
+            for deg in (22, 44, 67, 90, 113, 136, 158):
                 ar = math.radians(deg)
-                arch_r = 6.45
+                arch_r = 6.18
                 ay = 5.5 + arch_r * math.sin(ar)
                 az = wz - arch_r * math.cos(ar)
                 body_cubes.append(make_cube(
-                    [lip_x, ay - 0.5, az - 1.75], [0.75, 1.0, 3.5],
+                    [lip_x, ay - 0.42, az - 1.35], [0.60, 0.84, 2.70],
                     box_uv("yellow_solid", down="yellow_dark"),
-                    pivot=[lip_x + 0.375, ay, az],
+                    pivot=[lip_x + 0.30, ay, az],
                     rotation=[90.0 - deg, 0, 0],
                 ))
 
@@ -900,72 +936,82 @@ def build_geometry():
             rotation=[0, 0, deg],
         ))
 
-    # ---- 6. Kabin ust yapisi: egimli A/C direkleri, B diregi, tavan, silecekler
-    # On cam alt fitil citasi
-    body_cubes.append(make_cube([-17.4, 17.1, -17.4], [34.8, 1.1, 1.4], box_uv("black_trim")))
-    # Egimli A-direkleri (Bedrock: -rx = geriye +Z, -rz*side = ice tavana dogru)
+    # ---- 6. Kabin ust yapisi: tavana tam oturan egimli A/C direkleri, B diregi, tavan, silecekler
+    # On ve arka cam alt siyah fitil citasi
+    body_cubes.append(make_cube([-17.4, 17.1, -17.5], [34.8, 1.0, 1.3], box_uv("black_trim")))
+    body_cubes.append(make_cube([-17.4, 17.1, 24.4], [34.8, 1.0, 1.2], box_uv("black_trim")))
+    # Egimli A-direkleri: boy 14.5 ile 4 ust kosenin tamami tavan rayinin icine girer (bosluk/tasma sifir)
     for side in (1, -1):
-        px = 16.6 if side == 1 else -18.2
+        px = 16.45 if side == 1 else -18.10
         body_cubes.append(make_cube(
-            [px, 17.4, -17.3], [1.6, 14.5, 1.7],
+            [px, 17.5, -17.4], [1.65, 14.5, 1.6],
             box_uv("yellow_solid"),
-            pivot=[17.4 * side, 17.5, -16.8],
+            pivot=[17.25 * side, 17.5, -17.2],
             rotation=[-33.0, 0, -7.0 * side],
         ))
-    # Iki ince siyah silecek (IMG_8553, IMG_8555 — on camla ayni -33 derece egim)
-    for wx in (2.5, -9.5):
+    # Iki ince siyah silecek (on cam yuzeyine tam yapisik -33 derece egim)
+    for wx in (2.0, -9.8):
         body_cubes.append(make_cube(
-            [wx, 18.5, -17.6], [10.5, 0.65, 0.5],
+            [wx, 18.2, -17.25], [10.0, 0.55, 0.4],
             box_uv("black_trim"),
-            pivot=[wx, 18.5, -17.3],
-            rotation=[-33.0, 0, -12.0],
+            pivot=[wx, 18.2, -17.0],
+            rotation=[-33.0, 0, -6.0],
         ))
 
     # B-direkleri (on acik pencere ile arka cam arasi)
     for side in (1, -1):
-        px = 16.4 if side == 1 else -18.0
+        px = 16.5 if side == 1 else -18.1
         body_cubes.append(make_cube(
-            [px, 17.4, 1.8], [1.6, 12.4, 1.8],
+            [px, 17.5, 2.0], [1.6, 12.0, 1.6],
             box_uv("yellow_solid"),
-            pivot=[17.2 * side, 17.5, 2.7],
+            pivot=[17.3 * side, 17.5, 2.8],
             rotation=[0, 0, -7.0 * side],
         ))
-        # Arka kapi cam bolme ince dikmesi (IMG_8558'deki kelebek cami bolen cubuk)
+        # Arka kapi cam bolme ince dikmesi (kelebek cami on dikmesi)
         body_cubes.append(make_cube(
-            [px + (0.2 if side == 1 else 0.0), 17.5, 13.4], [1.2, 12.1, 1.1],
+            [px + (0.3 if side == 1 else 0.1), 17.5, 13.2], [1.1, 11.8, 0.9],
             box_uv("yellow_solid"),
-            pivot=[17.0 * side, 17.5, 14.0],
+            pivot=[17.1 * side, 17.5, 13.65],
             rotation=[0, 0, -7.0 * side],
         ))
 
-    # Egimli C-direkleri (Bedrock: +rx = one -Z tavana dogru, -rz*side = ice dogru)
+    # Egimli C-direkleri: ana 3.2px direk (boy 14.2 -> arka-ust kose tam tavan icine y=29.7, z=17.7 oturur)
+    # + on-ust koseyi tavan rayina bosluksuz kapatan ince dolgu seridi (0.05px icerde -> Z-fighting yok).
+    # Dis yuz: side==1 -> west (flip_u=True), side==-1 -> east (flip_u=False) -> siyah havalandirma DISARIDA!
     for side in (1, -1):
-        px = 16.2 if side == 1 else -18.2
-        side_face = "east" if side == 1 else "west"
-        cp_uv = box_uv("yellow_solid", **{side_face: ("c_pillar", side == -1, False)})
+        px = 16.4 if side == 1 else -18.2
+        side_face = "west" if side == 1 else "east"
+        cp_uv = box_uv("yellow_solid", **{side_face: ("c_pillar", side == 1, False)})
         body_cubes.append(make_cube(
-            [px, 17.4, 21.4], [2.0, 14.5, 4.6],
+            [px, 17.5, 21.8], [1.8, 14.2, 3.2],
             cp_uv,
-            pivot=[17.2 * side, 17.5, 25.4],
-            rotation=[33.0, 0, -7.0 * side],
+            pivot=[17.3 * side, 17.5, 25.0],
+            rotation=[31.0, 0, -7.0 * side],
+        ))
+        fx = 16.45 if side == 1 else -18.15
+        body_cubes.append(make_cube(
+            [fx, 28.5, 21.8], [1.70, 4.4, 1.8],
+            box_uv("yellow_solid"),
+            pivot=[17.3 * side, 17.5, 25.0],
+            rotation=[31.0, 0, -7.0 * side],
         ))
 
-    # Tavan (hafif bombeli: ana tavan y=29.2..30.9 + yan kavis raylari)
+    # Tavan (zarif bombeli: ana tavan y=29.2..30.8, z=-9.6..+17.8 + yan kavis raylari)
     body_cubes.append(make_cube(
-        [-15.2, 29.2, -9.2], [30.4, 1.7, 26.8],
+        [-15.4, 29.2, -9.6], [30.8, 1.6, 27.4],
         box_uv("yellow_solid", up="roof_top", down="interior"),
     ))
     for side in (1, -1):
-        rx = 14.4 if side == 1 else -16.8
+        rx = 14.8 if side == 1 else -16.6
         body_cubes.append(make_cube(
-            [rx, 28.8, -9.5], [2.4, 1.5, 27.4],
+            [rx, 28.9, -9.6], [1.8, 1.4, 27.4],
             box_uv("yellow_solid"),
-            pivot=[15.4 * side, 29.6, 4.0],
-            rotation=[0, 0, 14.0 * side],
+            pivot=[15.4 * side, 29.6, 4.1],
+            rotation=[0, 0, 12.0 * side],
         ))
-    # On ve arka cam ust header citasi
-    body_cubes.append(make_cube([-16.4, 28.8, -10.1], [32.8, 1.3, 1.5], box_uv("yellow_solid")))
-    body_cubes.append(make_cube([-16.4, 28.8, 17.0], [32.8, 1.3, 1.6], box_uv("yellow_solid")))
+    # On ve arka cam ust header citasi (tavanin on/arka kenariyla hizali, arkadan tasma yok)
+    body_cubes.append(make_cube([-16.2, 28.8, -9.7], [32.4, 1.3, 1.3], box_uv("yellow_solid")))
+    body_cubes.append(make_cube([-16.2, 28.8, 16.6], [32.4, 1.3, 1.3], box_uv("yellow_solid")))
     # Ic dikiz aynasi
     body_cubes.append(make_cube([-2.2, 26.8, -10.8], [4.4, 1.2, 0.8], box_uv("black_trim")))
 
@@ -1018,31 +1064,36 @@ def build_geometry():
 
     # ---- 8. Yari saydam cam kemigi (glass_cabin -> Material.glass = entity_alphablend)
     glass_cubes = [
-        # Egimli on cam (Bedrock: -33 derece geriye +Z tavana yatar)
+        # Egimli on cam (Bedrock: -33 derece geriye +Z; en=34.0 + yamuk maske -> A-direklerine bosluksuz oturur)
         make_cube(
-            [-16.0, 17.6, -16.9], [32.0, 13.8, 0.35],
-            box_uv("glass_wind"),
-            pivot=[0, 17.5, -16.8], rotation=[-33.0, 0, 0],
+            [-17.0, 17.5, -17.15], [34.0, 14.0, 0.35],
+            box_uv("transparent", north="glass_wind", south="glass_wind"),
+            pivot=[0, 17.5, -17.0], rotation=[-33.0, 0, 0],
         ),
-        # Egimli arka cam (Bedrock: +33 derece one -Z tavana yatar)
+        # Egimli arka cam (Bedrock: +31 derece one -Z; en=34.0 + yamuk maske -> C-direklerine bosluksuz oturur)
         make_cube(
-            [-16.0, 17.6, 25.0], [32.0, 13.8, 0.35],
-            box_uv("glass_wind"),
-            pivot=[0, 17.5, 25.4], rotation=[33.0, 0, 0],
+            [-17.0, 17.5, 24.45], [34.0, 14.0, 0.35],
+            box_uv("transparent", north="glass_wind", south="glass_wind"),
+            pivot=[0, 17.5, 24.6], rotation=[31.0, 0, 0],
         ),
     ]
-    # Sol & sag arka kapi cami + kucuk kelebek cami (C-diregi icinde tertemiz hizali!)
+    # Sol & sag arka kapi cami + 31 derece yamuk kelebek cami (C-diregine bosluksuz oturur!)
     for side in (1, -1):
-        gx = 16.8 if side == 1 else -17.2
+        gx = 16.95 if side == 1 else -17.30
         glass_cubes.append(make_cube(
-            [gx, 17.7, 3.6], [0.35, 11.4, 9.8],
-            box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 8.5], rotation=[0, 0, -7.0 * side],
+            [gx, 17.5, 3.4], [0.35, 11.7, 10.0],
+            box_uv("transparent", east="glass_side", west="glass_side"),
+            pivot=[17.1 * side, 17.5, 8.4], rotation=[0, 0, -7.0 * side],
         ))
+        # Kelebek cami: Bedrock'ta east (-X) u=0 arka (+Z), west (+X) u=0 on (-Z) ->
+        # east yatay cevrik, west duz olursa egik kenar her iki yuzde de arkaya C-diregine tam oturur!
+        q_uv = box_uv("transparent",
+                      east=("glass_quarter", True, False),
+                      west=("glass_quarter", False, False))
         glass_cubes.append(make_cube(
-            [gx, 17.7, 14.3], [0.35, 9.6, 2.8],
-            box_uv("glass_side"),
-            pivot=[17.0 * side, 17.5, 15.7], rotation=[0, 0, -7.0 * side],
+            [gx, 17.5, 13.9], [0.35, 11.7, 8.4],
+            q_uv,
+            pivot=[17.1 * side, 17.5, 18.1], rotation=[0, 0, -7.0 * side],
         ))
 
     bones = [
@@ -1072,18 +1123,22 @@ def build_geometry():
 
 
 def build_animation():
+    # Tekerlek acisi (0..360 derece) betikteki st:wheel (client_sync float)
+    # ozelliginden her tick gercek yuvarlanma hiziyla (166.7 derece/blok)
+    # surulur — anim_time_update / query.delta_time kisitlarina takilmaz,
+    # ileri ve geri yonde puruzsuz doner ve durunca oldugu acida kalir.
     return {
         "format_version": "1.8.0",
         "animations": {
             "animation.stnt_sari_araba.drive": {
                 "loop": True,
                 "bones": {
-                    "body": {"position": [0, "math.sin(query.modified_distance_moved * 26.0) * 0.16", 0]},
-                    "glass_cabin": {"position": [0, "math.sin(query.modified_distance_moved * 26.0) * 0.16", 0]},
-                    "wheel_fl": {"rotation": ["variable.wheel_rot", 0, 0]},
-                    "wheel_fr": {"rotation": ["variable.wheel_rot", 0, 0]},
-                    "wheel_rl": {"rotation": ["variable.wheel_rot", 0, 0]},
-                    "wheel_rr": {"rotation": ["variable.wheel_rot", 0, 0]},
+                    "body": {"position": [0, "math.abs(variable.wheel_spd) > 0.15 ? math.sin(query.life_time * 720.0) * 0.16 : 0", 0]},
+                    "glass_cabin": {"position": [0, "math.abs(variable.wheel_spd) > 0.15 ? math.sin(query.life_time * 720.0) * 0.16 : 0", 0]},
+                    "wheel_fl": {"rotation": ["variable.wheel_ang", 0, 0]},
+                    "wheel_fr": {"rotation": ["variable.wheel_ang", 0, 0]},
+                    "wheel_rl": {"rotation": ["variable.wheel_ang", 0, 0]},
+                    "wheel_rr": {"rotation": ["variable.wheel_ang", 0, 0]},
                 },
             }
         },
@@ -1184,8 +1239,8 @@ def render_preview(geo, atlas_cv, out_path):
             face_defs = [
                 ("north", (3, 2, 1, 0)),
                 ("south", (6, 7, 4, 5)),
-                ("east",  (2, 6, 5, 1)),
-                ("west",  (7, 3, 0, 4)),
+                ("west",  (2, 6, 5, 1)),
+                ("east",  (7, 3, 0, 4)),
                 ("up",    (7, 6, 2, 3)),
                 ("down",  (0, 1, 5, 4)),
             ]

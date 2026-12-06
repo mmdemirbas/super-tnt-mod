@@ -410,7 +410,7 @@ cp "$BAK/build.bak" bedrock/build.py
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = "    const end = Math.min(vol, i + CRAFT_AXE_PER_TICK);"
+old = "    const end = Math.min(vol, i + step);"
 assert s.count(old) == 1
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "    const end = vol;", 1))
 PYX
@@ -710,6 +710,62 @@ assert s.count(old) == 1, s.count(old)
 io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
 PYX
 run "Murat 131 binince mars sesi calmiyor" "mars sesi caliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Murat 131 mob'a carpinca hasar vermesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '    if (spd >= 0.08) {'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    if (false && spd >= 0.08) {', 1))
+PYX
+run "Murat 131 mob'a carpinca hasar vermiyor" "mob'a carpinca hasar veriyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Murat 131 giderken st:speed guncellenmesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '      try { car.setProperty("st:speed", propSpd); }'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
+PYX
+run "Murat 131 tekerlek hizi senkronlanmiyor" "st:speed pozitif"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Murat 131 giderken st:wheel guncellenmesin -> tekerlekler donmez
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '      try { car.setProperty("st:wheel", ang); }'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
+PYX
+run "Murat 131 tekerlek acisi senkronlanmiyor" "st:wheel donuyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Craft Baltasi merdiveni duvar destegi olmadan koysun -> oyunda kirilir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '            if (!d || !ladderPerms[d]) { skipped++; return false; }'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(
+    s.replace(old, '            const f = d || 2; if (!ladderPerms[f]) return false; b.setPermutation(ladderPerms[f]); return true;', 1))
+PYX
+run "Craft Baltasi bos havaya merdiven koyuyor" "bos havaya merdiven koymuyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Craft Baltasi merdiven yonunu korumasin (duz setType) -> facing_direction=0 ile kirilir
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '        if (fill === "minecraft:ladder") {'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '        if (false && fill === "minecraft:ladder") {', 1))
+PYX
+run "Craft Baltasi merdiven duvar kontrolu kapali" "komsu duvar yonune"
 cp "$BAK/build.bak" bedrock/build.py
 
 echo "yakalanan $pass / kacirilan $fail"

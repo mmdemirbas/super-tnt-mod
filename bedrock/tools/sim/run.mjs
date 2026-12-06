@@ -2074,6 +2074,120 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   __sim.tick(4);
 }
 
+// ---- 51. Murat 131 tekerlek hiz senkronu (st:speed) ve mob'a carpma hasari
+{
+  settle();
+  const p = fresh();
+  const car = __sim.addMob("stnt:sari_araba", { x: 20, y: 64, z: 20 });
+  const zmb = __sim.addMob("minecraft:zombie", { x: 20, y: 64, z: 24.5 });
+  const parkedZmb = __sim.addMob("minecraft:zombie", { x: 20, y: 64, z: 20.8 });
+  const friend = __sim.addPlayer("arkadas", { x: 20.5, y: 64, z: 24.5 });
+
+  // Park halindeyken mob hasar almaz ve st:speed / st:wheel 0 kalir
+  p.ridingOn = car;
+  __sim.tick(6);
+  eq(parkedZmb.health, 20, "Murat 131 dururken yakindaki mob hasar almiyor");
+  eq(car.getProperty("st:speed") || 0, 0, "Murat 131 dururken tekerlek hizi 0");
+  eq(car.getProperty("st:wheel") || 0, 0, "Murat 131 dururken tekerlek acisi 0");
+
+  // Ileri (+Z, yaw=0) surerken st:speed > 0 ve st:wheel ilerler; ondeki zombi carpip hasar + savurma alir
+  __sim.state.log.sounds.length = 0;
+  __sim.state.log.particles.length = 0;
+  car.velocity = { x: 0, y: 0, z: 0.38 };
+  for (let i = 0; i < 4; i++) {
+    car.location.z += 0.9;
+    __sim.tick(2);
+  }
+  const angFwd = car.getProperty("st:wheel") || 0;
+  ok((car.getProperty("st:speed") || 0) > 0.5, "Murat 131 ileri giderken st:speed pozitif");
+  ok(angFwd > 0 && angFwd < 360, "Murat 131 ileri giderken st:wheel donuyor", `ang=${angFwd}`);
+  ok(zmb.health < 20, "Murat 131 mob'a carpinca hasar veriyor");
+  ok(zmb.knockbacks.length > 0 || zmb.impulses.length > 0, "Murat 131 mob'a carpinca savuruyor");
+  ok(__sim.state.log.sounds.includes("mob.irongolem.hit"), "Murat 131 mob'a carpinca darbe sesi caliyor");
+  eq(friend.health, 20, "Murat 131 diger oyuncuya carpinca zarar vermiyor");
+
+  // Geri (-Z) giderken st:speed negatif olur ve tekerlek acisi ters yonde degisir
+  car.velocity = { x: 0, y: 0, z: -0.30 };
+  car.location.z -= 0.7;
+  __sim.tick(2);
+  const angRev = car.getProperty("st:wheel") || 0;
+  ok((car.getProperty("st:speed") || 0) < -0.3, "Murat 131 geri giderken st:speed negatif");
+  ok(angRev !== angFwd && angRev >= 0 && angRev < 360, "Murat 131 geri giderken st:wheel ters donuyor",
+     `fwd=${angFwd} rev=${angRev}`);
+
+  // Inince st:speed 0'a sifirlanir
+  p.ridingOn = null;
+  car.velocity = { x: 0, y: 0, z: 0 };
+  __sim.tick(4);
+  eq(car.getProperty("st:speed"), 0, "Murat 131 inince tekerlek hizi sifirlaniyor");
+}
+
+// ---- 52. Craft Baltasi: merdiven (ladder) duvar yonunu korur, desteksiz havaya koyup kirmaz; yonlu bloklari korur
+{
+  settle();
+  const p = fresh();
+  const dim = p.dimension;
+  const useBlock = (loc) => {
+    const blk = dim.getBlock(loc);
+    __sim.state.viewBlock = { block: blk };
+    __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:craft_axe" }, source: p });
+    __sim.tick(1);
+  };
+
+  // Tas duvar x=11 (y=64..69, z=5), kose duvar z=4 (x=9..10, y=64..66), cam duvar z=7 (gecersiz destek)
+  for (let y = 64; y <= 69; y++) __sim.setBlock(dim.id, 11, y, 5, "minecraft:stone");
+  for (let y = 64; y <= 66; y++) {
+    __sim.setBlock(dim.id, 9, y, 4, "minecraft:stone");
+    __sim.setBlock(dim.id, 10, y, 4, "minecraft:stone");
+    __sim.setBlock(dim.id, 9, y, 7, "minecraft:glass");
+  }
+  // Ilk merdiven (10,64,5) x=11 duvarina yasli -> facing_direction=4 (Bati)
+  __sim.setBlock(dim.id, 10, 64, 5, "minecraft:ladder", { facing_direction: 4 });
+
+  // 1) Dikey sutunu duvar boyunca doldur: hepsi facing_direction=4 olarak kalmali
+  useBlock({ x: 10, y: 64, z: 5 });
+  useBlock({ x: 11, y: 69, z: 5 });
+  __sim.tick(40);
+  let okCol = 0;
+  for (let y = 65; y <= 69; y++) {
+    const b = dim.getBlock({ x: 10, y, z: 5 });
+    if (b.typeId === "minecraft:ladder" && b.permutation.getState("facing_direction") === 4) okCol++;
+  }
+  eq(okCol, 5, "Craft Baltasi merdiveni duvar yonuyle (facing_direction=4) dolduruyor");
+
+  // 2) Kose duvar (z=4 -> dir=3) + bos hava / cam duvar (z=7): duvara tutunan dolar, bosluk/cam atlanir
+  __sim.state.log.actionBars.length = 0;
+  useBlock({ x: 10, y: 64, z: 5 });
+  useBlock({ x: 9, y: 66, z: 6 });
+  __sim.tick(40);
+  const corner = dim.getBlock({ x: 9, y: 65, z: 5 });
+  eq(corner.typeId, "minecraft:ladder", "Craft Baltasi komsu duvardaki bosluga merdiven koyuyor");
+  eq(corner.permutation.getState("facing_direction"), 3, "Craft Baltasi komsu duvar yonune (facing_direction=3) ceviriyor");
+  eq(dim.getBlock({ x: 9, y: 65, z: 6 }).typeId, "minecraft:air",
+     "Craft Baltasi duvarsiz / cam arkasindaki bosluga merdiven koyup kirmiyor");
+
+  // 3) Tamamen bos havada merdiven doldurma denemesi -> 0 blok, net uyari
+  __sim.setBlock(dim.id, 30, 70, 30, "minecraft:ladder", { facing_direction: 2 });
+  __sim.state.log.actionBars.length = 0;
+  useBlock({ x: 30, y: 70, z: 30 });
+  useBlock({ x: 30, y: 74, z: 30 });
+  __sim.tick(40);
+  eq(dim.getBlock({ x: 30, y: 72, z: 30 }).typeId, "minecraft:air",
+     "Craft Baltasi tamamen bos havaya merdiven koymuyor");
+  ok(bars().some((m) => m.includes("duvar bloğu")), "duvarsiz merdiven uyarisi gosteriliyor",
+     bars().join(" | "));
+
+  // 4) Yonlu blok (mese basamak) blok durumlarini korur
+  __sim.setBlock(dim.id, 40, 65, 40, "minecraft:oak_stairs", { weirdo_direction: 2, upside_down_bit: true });
+  useBlock({ x: 40, y: 65, z: 40 });
+  useBlock({ x: 40, y: 65, z: 42 });
+  __sim.tick(20);
+  const stB = dim.getBlock({ x: 40, y: 65, z: 41 });
+  eq(stB.typeId, "minecraft:oak_stairs", "Craft Baltasi yonlu blogu dolduruyor");
+  eq(stB.permutation.getState("weirdo_direction"), 2, "Craft Baltasi basamak yonunu koruyor");
+  eq(stB.permutation.getState("upside_down_bit"), true, "Craft Baltasi ters basamak durumunu koruyor");
+}
+
 report();
 
 function report() {

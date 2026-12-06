@@ -1368,12 +1368,24 @@ def check_vehicle_and_player():
         car_p = os.path.join(BP, "entities", f"{cid}.json")
         if not check(os.path.exists(car_p), f"BP/entities/{cid}.json yok"):
             continue
-        cc = jload(car_p)["minecraft:entity"]["components"]
+        car_doc = jload(car_p)["minecraft:entity"]
+        cc = car_doc["components"]
+        cprops = (car_doc.get("description") or {}).get("properties") or {}
+        spd_p = cprops.get("st:speed") or {}
+        check(spd_p.get("type") == "float" and spd_p.get("client_sync") is True,
+              f"{cid}: st:speed client_sync float ozelligi yok — surerken suspansiyon/hiz senkronu bozulur")
+        whl_p = cprops.get("st:wheel") or {}
+        check(whl_p.get("type") == "float" and whl_p.get("client_sync") is True,
+              f"{cid}: st:wheel client_sync float ozelligi yok — surerken tekerlekler donmez")
+        rp_car = jload(os.path.join(RP, "entity", f"{cid}.json"))["minecraft:client_entity"]["description"]
+        rp_pre = " ".join(rp_car.get("scripts", {}).get("pre_animation", []))
+        check("st:wheel" in rp_pre and "wheel_ang" in rp_pre and "st:speed" in rp_pre and "wheel_spd" in rp_pre,
+              f"RP/entity/{cid}.json: pre_animation st:wheel/st:speed ile wheel_ang/wheel_spd surmiyor")
         ride = cc.get("minecraft:rideable") or {}
         check(ride.get("seat_count", 0) >= 1 and "player" in (ride.get("family_types") or []),
               f"{cid}: minecraft:rideable koltuk/oyuncu tanimi eksik")
         seats = ride.get("seats") or []
-        check(bool(seats) and all(-0.25 <= s["position"][1] <= 0.15 for s in seats),
+        check(bool(seats) and all(-0.25 <= s["position"][1] <= 0.35 for s in seats),
               f"{cid}: koltuk y yuksekligi oturma araligi disinda ({[s['position'][1] for s in seats]})")
         check(f"'stnt:{cid}'" in pre_a and "riding_y_offset" in pre_a,
               f"player.json: riding_y_offset icinde stnt:{cid} yok — maden arabasi gibi oturmaz")
@@ -1411,6 +1423,13 @@ def check_vehicle_and_player():
               f"sari_araba: on cam egimi ters ({gc[0].get('rotation')})")
         check(gc[1].get("rotation", [0])[0] > 10,
               f"sari_araba: arka cam egimi ters ({gc[1].get('rotation')})")
+
+    anim = jload(os.path.join(RP, "animations", "sari_araba.animation.json"))["animations"]["animation.stnt_sari_araba.drive"]
+    abones = anim.get("bones") or {}
+    for wn in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
+        rot = (abones.get(wn) or {}).get("rotation") or []
+        check(bool(rot) and "wheel_ang" in str(rot[0]),
+              f"sari_araba.animation.json: '{wn}' wheel_ang ile donmuyor ({rot})")
 
     # Araba ses tanimlari + OGG Vorbis dosyalari
     sdef_p = os.path.join(RP, "sounds", "sound_definitions.json")

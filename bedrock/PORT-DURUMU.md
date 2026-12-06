@@ -1,7 +1,31 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.65.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.67.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.67.0 — Craft Baltası merdiven/yön koruma + Murat 131 tavan/cam hizası ve doğrudan tekerlek açısı (`st:wheel`)
+
+- **Craft Baltası yönlü blok ve merdiven düzeltmesi (`bedrock/build.py`):**
+  - Merdiven (`minecraft:ladder`) doldururken her konumun arkasındaki duvar desteğini kontrol eder (`pickLadderDir` / `LADDER_NO_SUPPORT`): duvar varsa uygun `facing_direction` ile yerleştirir, duvarsız boşlukları kırılıp yere eşya düşürmemesi için atlar ve kaç boşluğun atlandığını bildirir.
+  - Merdiven dışındaki yönlü bloklarda (basamak, kütük vb.) seçilen örnek bloğun `BlockPermutation` yönünü korur; `boxJob` artık isteğe bağlı `perTick` bütçesi alır.
+- **Murat 131 doğrudan tekerlek açısı (`st:wheel`) ve canlı tavan/cam hizası (`bedrock/tools/gen_sari_araba.py`, `169` küp):**
+  - `query.delta_time` animasyon kısıtlarına takılmaması için tekerlek açısı betikten `st:wheel` (`client_sync: true`, `0..360°`) ile doğrudan her tick sürülür (`166.7°/blok`); ileri ve geri yönde pürüzsüz döner, durunca olduğu açıda kalır.
+  - Emülatörde yan/arka karelerde yakalanan tavan–direk boşlukları kapatıldı: A-direği (`14.5px`) ve C-direği (`14.2px` ana + ön-üst `31°` dolgu şeridi) tavan rayının içine sıfır boşluk ve sıfır taşmayla oturtuldu; arka üst çıta tavan hizasına çekildi.
+  - Arka kelebek camı (`glass_quarter`) C-direğinin gerçek ön kenarına (`z = 21.27 → 14.30`) göre yeniden hesaplanıp `0.55px` direk içine bindirildi; ön ve arka camlar (`glass_wind`, `34.0px`) `7°` direk daralmasına uyan yamuk alfa maskesi ve fitille alt köşe boşluksuz hale getirildi.
+
+**Denetim:** `./ctl verify` tam kapı geçti (`14.322` statik denetim, `374` simülasyon testi, `64/64` statik + `60/60` simülasyon mutasyonu; ayrıca Ölümcül Yeşil, Ölümcül Gri ve Hepsi Benim tam kapıları yeşil). `v1.67.0` `mc_tablet` emülatöründe taze dünyada canlı açılıp 4 açıdan (sol yan, sağ yan, ön 3/4, arka 3/4) tavan/direk birleşimleri, kelebek camı ve yamuk ön/arka camlar doğrulandı.
+
+## v1.66.0 — Murat 131: dış doku eşlemesi, dönen tekerlekler ve mob'a çarpma hasarı
+
+- **Canlı emülatörde yakalanıp düzeltilen görsel hatalar (`bedrock/tools/gen_sari_araba.py`):**
+  - Bedrock `.geo.json` yan yüz eşlemesi düzeltildi (`+X = west`, `-X = east`): kapı derzleri, krom cam altı çıtası ve siyah C-direği havalandırma üçgeni artık iç kabine değil dış yüzeye basılıyor.
+  - Silecekler ön cama sıfır oturtuldu; tekerlek disklerinin 4 kenarı saydam UV'ye bağlanarak jant çevresindeki siyah kare çerçeve kaldırıldı; 5 parçalı çıkıntılı çamurluk kemeri yerine gövdeyle sıfır hizalı 7 parçalı pürüzsüz kavisli kemer yapıldı.
+  - Koltuk yüksekliği `0.02` → `0.14`'e alınarak karakterin ayaklarının taban altından sarkması giderildi.
+- **Hareket ederken dönen tekerlekler (`st:speed`):**
+  `minecraft:input_ground_controlled` araçlarda `query.modified_distance_moved` sıfır kalabildiği için 2 tick'lik betik döngüsü gerçek yönlü hızı (`st:speed`, `client_sync: true`) istemciye aktarır; jantta sibop ve yanak işaretleriyle dönüş gözle net seçilir (`v1.67.0`'da açı doğrudan `st:wheel` ile sürülür).
+- **Arabayla mob'a çarpma hasarı:** Sürüş hızında (`>= 0.08` blok/tick) önüne çıkan mob'lara hıza bağlı `5–16` hasar, ileri+yukarı savurma, darbe sesi ve kritik parçacığı uygular (diğer oyuncular ve yolcular etkilenmez).
+
+**Denetim:** `check_pack` `st:speed` ve `st:wheel` senkronunu, `sim` ileri/geri tekerlek hızı/açısı ile mob'a çarpma hasarını doğrular; statik ve simülasyon mutasyonları eklendi.
 
 ## v1.65.0 — Murat 131 motor sesi, korna ve grafik cilası
 

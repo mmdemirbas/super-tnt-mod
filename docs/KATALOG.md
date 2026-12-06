@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.65.0: 72 TNT, 51 blok, 63 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.67.0: 72 TNT, 51 blok, 63 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -158,14 +158,14 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Dev Zombi Yumurtası | Sağ tıkla — DEV bir zombi çağırır! 250 can, ağır yumruk. |
 | Dev Creeper Yumurtası | Sağ tıkla — DEV bir creeper çağırır! Yaklaşınca kocaman patlar! Patlaması blokları yıkar. |
 | Mutant Warden Yumurtası | Sağ tıkla — DEV bir Mutant Warden çağırır! 500 can, çok tehlikeli! |
-| Sarı Araba | Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Kırmızı Araba | Sağ tıkla — gerçekçi kırmızı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Mavi Araba | Sağ tıkla — gerçekçi mavi Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Beyaz Araba | Sağ tıkla — gerçekçi beyaz Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Siyah Araba | Sağ tıkla — gerçekçi siyah Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Yeşil Araba | Sağ tıkla — gerçekçi yeşil Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Pembe Araba | Sağ tıkla — gerçekçi pembe Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
-| Mor Araba | Sağ tıkla — gerçekçi mor Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar. Çömelip vurunca araba eşya olarak geri düşer. |
+| Sarı Araba | Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Kırmızı Araba | Sağ tıkla — gerçekçi kırmızı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Mavi Araba | Sağ tıkla — gerçekçi mavi Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Beyaz Araba | Sağ tıkla — gerçekçi beyaz Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Siyah Araba | Sağ tıkla — gerçekçi siyah Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Yeşil Araba | Sağ tıkla — gerçekçi yeşil Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Pembe Araba | Sağ tıkla — gerçekçi pembe Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
+| Mor Araba | Sağ tıkla — gerçekçi mor Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
 | Sahte Elmas Kılıç | TROL: Gerçek elmas kılıç gibi görünür ve öyle çalışır — ama bir canlıya vurduğun ya da bir blok kırdığın anda Tahta Kılıç'a dönüşür! |
 | Sahte Elmas Kazma | TROL: Gerçek elmas kazma gibi görünür ve öyle çalışır — ama bir canlıya vurduğun ya da bir blok kırdığın anda Tahta Kazma'ya dönüşür! |
 | Sahte Elmas Balta | TROL: Gerçek elmas balta gibi görünür ve öyle çalışır — ama bir canlıya vurduğun ya da bir blok kırdığın anda Tahta Balta'ya dönüşür! |
