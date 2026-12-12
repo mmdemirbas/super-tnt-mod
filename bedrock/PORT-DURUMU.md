@@ -1,7 +1,34 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.68.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.68.1** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.68.1 — Lego Robot: duvar kontrolü ve yumurta ipucu
+
+- **Mor lazer ve fırlatılan blok duvarı yeniden görüyor (`katiBlok()`):** üç yer
+  duvarı `Block.isSolid` ile arıyordu — lazerin duvarda durması, robotun görüş hattı
+  denetimi, fırlatılan bloğun duvara çarpınca yere oturması. `isSolid` bir ön sürüm
+  (beta) üyesi: MS Learn "pre-release" diyor, `@minecraft/server` 1.14.0, 2.0.0, 2.3.0
+  ve 2.5.0'ın kararlı tiplerinde yok. Kararlı 1.14.0 modülünde `undefined` olması
+  beklenir; o zaman lazer duvardan geçip arkadakini vurur, robot duvar arkasına ateş
+  eder, blok 35 tick sonra kaybolur. Bu bir çıkarım: tipler ve belge okundu, oyunda
+  denenmedi. Yerine `katiBlok()`: hava, sıvı ya da `gecilebilir()` (bitki, meşale)
+  olmayan blok. Simülasyonun sahte `@minecraft/server`'ı `isSolid`'i artık sunmuyor;
+  eski kod bu sahteyle 2 denetimde düşüyor.
+- **Lego Robot Yumurtası ipucu (iki dilde):** robot sana saldırır (3 kalp lazer,
+  5,5 kalp yumruk); Takım Asası ile takıma alınınca lazerini oyunculara değil öbür
+  yaratıklara atar. Robotun hedefleme davranışı değişmedi. `check_pack` iki dilde
+  ikisini de arıyor.
+
+**Denetim:** `test.sh` tam kapı geçti (`14.499` statik denetim, `411` simülasyon testi,
+`69/69` statik + `67/67` simülasyon mutasyonu). Yeni: duvar arkasındaki oyuncuya hiç
+ateş etmeme (ses yok), fırlatılan bloğun duvarın önüne oturması; üç simülasyon
+mutasyonu her yeri tek tek `isSolid`'e geri döndürüyor, bir statik mutasyon ipucundaki
+uyarıyı siliyor.
+
+**Oyunda görülmedi:** v1.68.1'in hiçbir parçası. Emülatör açılmadı: 2026-12-13
+02:09–02:46 arasında Mac'in 1 dakikalık yük ortalaması 16 ile 134 arasında kaldı,
+açılış eşiği 12. v1.68.0'ın "oyunda görülmedi" listesi aynen geçerli.
 
 ## v1.68.0 — Lego Robot: 3B boss mob'u ve dönüşüm
 

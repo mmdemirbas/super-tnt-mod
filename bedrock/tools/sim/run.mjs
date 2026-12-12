@@ -2371,8 +2371,8 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
 }
 
 // ---- 55. Lego Robot: firlatilan blok duvara carpinca onune yerlesir (kaybolmaz)
-// 1.68.0 duvari Block.isSolid ile ariyordu (1.14.0'da yok, hep undefined):
-// blok duvardan gecip 35 tick sonra yok oluyordu.
+// 1.68.0 duvari Block.isSolid ile ariyordu (on surum uyesi; kararli 1.14.0'da
+// undefined beklenir): blok duvardan gecip 35 tick sonra yok olurdu.
 {
   settle();
   const p = fresh();

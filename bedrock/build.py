@@ -6591,11 +6591,12 @@ const robotRegenActive = new Map();    // entity.id -> { pulsesLeft, step, nextT
 const robotRegenCd = new Map();        // entity.id -> tick
 const robotLaserCd = new Map();        // mob.id -> tick
 
-// Lazeri ve firlatilan blogu durduran blok. Block.isSolid @minecraft/server
-// 1.14.0'da YOK (2.5.0'a kadar hicbir kararli surumde yok), oyunda hep
-// undefined doner. 1.68.0 ona bakiyordu: lazer duvardan gecip arkadakini
-// vuruyor, robot duvar arkasina ates ediyor, firlatilan blok yere oturmadan
-// kayboluyordu. Kati = hava, sivi ya da icinden gecilen (bitki, mesale) degil.
+// Lazeri ve firlatilan blogu durduran blok. Block.isSolid on surum (beta)
+// uyesi: MS Learn "pre-release" diyor, 1.14.0/2.0.0/2.3.0/2.5.0 kararli
+// tiplerinde yok. Kararli 1.14.0 modulunde undefined olmasi beklenir (oyunda
+// denenmedi); oyleyse 1.68.0'da lazer duvarda durmuyor, robot duvar arkasina
+// ates ediyor, firlatilan blok yere oturmuyordu. Kati = hava, sivi ya da
+// icinden gecilen (bitki, mesale) degil.
 function katiBlok(b) {
   if (!b) return false;
   try { if (b.isAir || b.isLiquid) return false; } catch (e) { return false; }
