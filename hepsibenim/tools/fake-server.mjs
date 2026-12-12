@@ -47,6 +47,15 @@ class Liste {
 }
 
 const anahtar = (x, y, z) => `${x},${y},${z}`;
+// "x,y,z" -> [x, y, z], anahtar basina bir kez cozulur. Olcum: sim'in yarisi
+// #eslesen'de her taramada her anahtari yeniden split+map(Number) etmekti.
+// Anahtar degismez bir dize, cozumu de hep ayni: sonuc degismez.
+const cozulmus = new Map();
+const koordinat = (ad) => {
+  let k = cozulmus.get(ad);
+  if (k === undefined) { k = ad.split(",").map(Number); cozulmus.set(ad, k); }
+  return k;
+};
 const parcaAdi = (px, pz) => `${px},${pz}`;
 
 class Dimension {
@@ -95,7 +104,7 @@ class Dimension {
         if (!parca) continue;
         for (const [ad, tur] of parca) {
           if (!turler.has(tur)) continue;
-          const [x, y, z] = ad.split(",").map(Number);
+          const [x, y, z] = koordinat(ad);
           if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) sonuc.push({ yer: { x, y, z }, parca, ad });
         }
       }
