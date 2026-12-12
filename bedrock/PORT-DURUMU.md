@@ -1,7 +1,42 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.67.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.68.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.68.0 — Lego Robot: 3B boss mob'u ve dönüşüm
+
+- **Model ve görünüm (`bedrock/tools/gen_lego_robot.py` → `bedrock/custom/lego_robot*`):**
+  Gerçek bir Lego robottan modellenen 3B geometri, Lego çıkıntılı doku, sırt çantası ve
+  öne çıkan, karanlıkta parlayan göz (`entity_emissive_alpha`). Kol/bacak yürüyüş
+  animasyonu (`animation.stnt_lego_robot.move`) hem mob'da hem dönüşmüş oyuncuda çalışır.
+  Lazer ve can yenileme için iki ses (`stnt.robot.laser`, `stnt.robot.heal`) ve mor lazer
+  parçacığı (`stnt:purple_laser`).
+- **Mob (`stnt:lego_robot`, Lego Robot Yumurtası ile çağrılır):** 200 can, 11 hasarlı
+  (5,5 kalp) yumruk, gözünden 28 blok menzilli, 6 hasarlı (3 kalp) mor lazer. Canı yarıya
+  inince 10 adımda, her adımda en büyük canın %4'ü kadar kendini yeniler (sonra 300 tick
+bekleme).
+  Üstte ejderha tarzı can çubuğu.
+- **Dönüşüm (morph 88):** Dönüşüm Asası ile Lego Robot olunur. Pasif `jump_boost 3`
+  (4,15 blok zıplama); çömelince göz lazeri; yarı canda aynı yenilenme. Dönüşmüş oyuncunun
+  üstündeki can çubuğunu `stnt:lego_robot_hud` varlığı taşır.
+- **Boş elle blok alma ve fırlatma:** Lego Robot kılığında boş elle dokunulan blok
+  "Tutulan Blok" olarak ele gelir (`stnt:robot_blk`); boşluğa tıklayınca bakılan yöne
+  fırlar. Ana kaya ve sandık gibi bloklar `ROBOT_NO_GRAB` ile alınmaz.
+- **Test altyapısı:** Mutasyonlar artık sırayla kuyruğa alınıp 8 işçiyle paralel koşuyor.
+  `build.py`'ye kopya dizine üretim (`--out-dir`, `--no-zip`, `--script-only`,
+  `--reuse-tex`), `check_pack.py`'ye `--pack-root` eklendi. Ölümcül ve Hepsi Benim
+  mutasyonları da aynı düzene geçti. `test.sh` hâlâ 5 dakikayı aşıyor; hızlandırma sürüyor.
+
+**Denetim:** `test.sh` tam kapı geçti (`14.486` statik denetim, `408` simülasyon testi,
+`68/68` statik + `64/64` simülasyon mutasyonu). Lazer hasarı, yarı canda yenilenme, üst can
+çubuğu ve blok alma için simülasyon mutasyonları eklendi. Emülatörde (`mc_tablet`) görülen:
+3B model, kol/bacak animasyonu, üst can çubuğu, gece parlayan göz. **Oyunda görülmedi:**
+lazer, yarı canda yenilenme, dönüşüm, çömelme lazeri, blok alma/fırlatma, 4 blok zıplama —
+emülatör 2026-12-12'de Mac'in yük ortalaması 150–230 iken çöktü; bunlar yalnız simülasyonla
+sınandı.
+
+**Bilinen davranış:** Takımsız Lego Robot yalnız oyunculara lazer atar (3,5–24,5 blok);
+mob'lara ancak Takım Asası ile bir takıma alınınca (`stnt_team:` etiketi) ateş eder.
 
 ## v1.67.0 — Craft Baltası merdiven/yön koruma + Murat 131 tavan/cam hizası ve doğrudan tekerlek açısı (`st:wheel`)
 

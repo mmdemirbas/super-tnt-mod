@@ -1672,10 +1672,10 @@ ITEMS = [
     dict(id="lego_robot_yumurta", tr="Lego Robot Yumurtası", en="Lego Robot Egg", kind="spawn_egg",
          trtip="Sağ tıkla — Lego Robot çağırır! 200 can, üstte ejderha gibi can çubuğu, "
                "gözünden 3 kalp hasarlı mor lazer, 5,5 kalp yumruk, 4 blok zıplama ve canı yarıya inince yenilenir. "
-               "Dönüşüm Asası ile Lego Robot ol: boş elle bloğa dokun al, boşluğa tıkla fırlat!",
+               "Dönüşüm Asası ile Lego Robot ol: çömelince mor lazer at, boş elle bloğa dokun al, boşluğa tıkla fırlat!",
          entip="Right-click - summons the Lego Robot! 200 HP, dragon-style top boss bar, "
                "3-heart purple eye laser, 5.5-heart punch, 4-block jump, and regenerates at half health. "
-               "Become the Lego Robot with the Morph Wand: tap a block empty-handed to grab, click air to throw!",
+               "Become the Lego Robot with the Morph Wand: crouch to fire the purple laser, tap a block empty-handed to grab, click air to throw!",
          color=(104, 26, 26), spawn="stnt:lego_robot"),
     dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast",
          trtip="Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! "
