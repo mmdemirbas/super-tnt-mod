@@ -47,53 +47,83 @@ JOB_N=0
 NEED_BUILD=0
 mut_build() { NEED_BUILD=1; }
 
-run() {   # run <ad> <beklenen metin parcasi> — paralel kuyruga al
-  JOB_N=$((JOB_N + 1))
-  local jdir
-  jdir=$(printf "%s/jobs/%03d" "$BAK" "$JOB_N")
-  mkdir -p "$jdir"
-  python3 - "$BAK/base_snap.json" "$BAK/build.bak" "$BAK/check_pack.bak" "$jdir" "$1" "$2" "$NEED_BUILD" <<'PYQ'
+# Kuyruga alma: o anki build.py/check_pack.py/paket durumunu is klasorune
+# yazar. Eskiden her run() ayri bir python baslatip ayni yedekleri yeniden
+# okuyordu (68 kez); bu evre tek is parcacikli ve kritik yolda. Simdi TEK bir
+# python sureci iki FIFO uzerinden istek aliyor.
+#   istek: "<is klasoru>\t<ad>\t<beklenen>\t<0|1>"   yanit: "tamam"
+# Iki uc da bash tarafinda okuma-yazma acilir, acilis beklemez. Surec olurse
+# read -t zaman asimiyla duser ve betik hata verir (sessizce takilmaz).
+# Python 3/4'u miras ALMAZ (3>&- 4>&-): alsaydi istek ucunun yazari kendisi
+# de olurdu ve hic EOF gormezdi. bash istek ucunu kapatinca (kuyruk sonu ya
+# da yarida cikis) surec EOF gorup kendiliginden biter.
+mkfifo "$BAK/istek" "$BAK/yanit" || exit 1
+exec 3<>"$BAK/istek" 4<>"$BAK/yanit"
+python3 - "$BAK/base_snap.json" "$BAK/build.bak" "$BAK/check_pack.bak" "$BAK/istek" "$BAK/yanit" <<'PYQ' 3>&- 4>&- &
 import hashlib, json, os, shutil, sys
 snap = json.load(open(sys.argv[1], encoding="utf-8"))
 build_bak = open(sys.argv[2], "rb").read()
 chk_bak = open(sys.argv[3], "rb").read()
-jdir, name, expect, need_build = sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1"
-cur_build = open("bedrock/build.py", "rb").read()
-build_changed = (cur_build != build_bak)
-if build_changed:
-    open(os.path.join(jdir, "build.py"), "wb").write(cur_build)
-cur_chk = open("bedrock/tools/check_pack.py", "rb").read()
-chk_changed = (cur_chk != chk_bak)
-if chk_changed:
-    open(os.path.join(jdir, "check_pack.py"), "wb").write(cur_chk)
 
-changed, deleted = [], []
-if not need_build:
-    seen = set()
-    for root_rel in ("bedrock/super_tnt_BP", "bedrock/super_tnt_RP", "bedrock/custom"):
-        for dp, _, fs in os.walk(root_rel):
-            for fn in fs:
-                fp = os.path.join(dp, fn)
-                seen.add(fp)
-                st = os.stat(fp)
-                old = snap.get(fp)
-                if old and old[0] == st.st_size and old[1] == st.st_mtime_ns:
-                    continue
-                h = hashlib.blake2b(open(fp, "rb").read(), digest_size=16).hexdigest()
-                if not old or old[2] != h:
-                    dst = os.path.join(jdir, "overlay", fp)
-                    os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    shutil.copy2(fp, dst)
-                    changed.append(fp)
-    for fp in snap:
-        if fp not in seen:
-            deleted.append(fp)
-json.dump({
-    "name": name, "expect": expect, "need_build": need_build,
-    "build_changed": build_changed, "chk_changed": chk_changed,
-    "changed": changed, "deleted": deleted,
-}, open(os.path.join(jdir, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+def kuyruga_al(jdir, name, expect, need_build):
+    cur_build = open("bedrock/build.py", "rb").read()
+    build_changed = (cur_build != build_bak)
+    if build_changed:
+        open(os.path.join(jdir, "build.py"), "wb").write(cur_build)
+    cur_chk = open("bedrock/tools/check_pack.py", "rb").read()
+    chk_changed = (cur_chk != chk_bak)
+    if chk_changed:
+        open(os.path.join(jdir, "check_pack.py"), "wb").write(cur_chk)
+
+    changed, deleted = [], []
+    if not need_build:
+        seen = set()
+        for root_rel in ("bedrock/super_tnt_BP", "bedrock/super_tnt_RP", "bedrock/custom"):
+            for dp, _, fs in os.walk(root_rel):
+                for fn in fs:
+                    fp = os.path.join(dp, fn)
+                    seen.add(fp)
+                    st = os.stat(fp)
+                    old = snap.get(fp)
+                    if old and old[0] == st.st_size and old[1] == st.st_mtime_ns:
+                        continue
+                    h = hashlib.blake2b(open(fp, "rb").read(), digest_size=16).hexdigest()
+                    if not old or old[2] != h:
+                        dst = os.path.join(jdir, "overlay", fp)
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        shutil.copy2(fp, dst)
+                        changed.append(fp)
+        for fp in snap:
+            if fp not in seen:
+                deleted.append(fp)
+    json.dump({
+        "name": name, "expect": expect, "need_build": need_build,
+        "build_changed": build_changed, "chk_changed": chk_changed,
+        "changed": changed, "deleted": deleted,
+    }, open(os.path.join(jdir, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+
+yanit = open(sys.argv[5], "w", encoding="utf-8")
+for line in open(sys.argv[4], encoding="utf-8"):
+    jdir, name, expect, need = line.rstrip("\n").split("\t")
+    kuyruga_al(jdir, name, expect, need == "1")
+    yanit.write("tamam\n")
+    yanit.flush()
 PYQ
+QPID=$!
+
+run() {   # run <ad> <beklenen metin parcasi> — paralel kuyruga al
+  JOB_N=$((JOB_N + 1))
+  local jdir ack=""
+  jdir=$(printf "%s/jobs/%03d" "$BAK" "$JOB_N")
+  mkdir -p "$jdir"
+  printf '%s\t%s\t%s\t%s\n' "$jdir" "$1" "$2" "$NEED_BUILD" >&3
+  read -r -t 120 ack <&4
+  if [ "$ack" != tamam ]; then
+    echo "kuyruk sureci yanit vermedi: $1" >&2
+    exit 1
+  fi
   NEED_BUILD=0
 }
 
@@ -883,6 +913,8 @@ run "Lego Robot robot_blogu eylemi bozuk" "robot_blogu esyasi veya robot_throw e
 cp "$BAK/b68.bak" bedrock/build.py
 
 cp "$BAK/build.bak" bedrock/build.py
+exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
+wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }
 
 # Kuyruktaki tum statik mutasyonlari paralel kos (hardlink + --no-zip + --reuse-tex)
 python3 - "$BAK/jobs" "$BAK/build.bak" "$BAK/ref" <<'PYRUN'
