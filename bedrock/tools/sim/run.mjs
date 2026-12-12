@@ -2221,11 +2221,16 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   ok(__sim.state.log.particles.includes("stnt:purple_laser"), "Lego Robot mob'u mor lazer parcacigi uretiyor");
   ok(__sim.state.log.sounds.includes("stnt.robot.laser"), "Lego Robot mob'u lazer sesi caliyor");
 
-  // (b) Duvar arkasindaki oyuncuya ates etmez
+  // (b) Duvar arkasindaki oyuncuya ates etmez: ne hasar ne lazer sesi. Ses
+  // kontrolu gorus hatti denetimini ayri yakalar (lazer duvarda dursa da
+  // robot bos yere ates ediyor olurdu).
   for (let y = 64; y <= 68; y++) __sim.setBlock(dim.id, 0, y, 5, "minecraft:stone");
   p.health = 20;
+  __sim.tick(10);
+  __sim.state.log.sounds.length = 0;
   __sim.tick(70);
   eq(p.health, 20, "Lego Robot mob'u duvar arkasina lazer atmiyor");
+  ok(!__sim.state.log.sounds.includes("stnt.robot.laser"), "Lego Robot mob'u duvar arkasindaki oyuncuya hic ates etmiyor");
   for (let y = 64; y <= 68; y++) __sim.setBlock(dim.id, 0, y, 5, "minecraft:air");
 
   // (c) Bagimsiz Lego Robot can yariya inince (<=100/200) yenilenir
@@ -2363,6 +2368,36 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   p.triggerEvent("st:morph_human");
   __sim.tick(6);
   eq(con.getItem(p.selectedSlotIndex), undefined, "insana donunce tutulan blok esyasi temizleniyor");
+}
+
+// ---- 55. Lego Robot: firlatilan blok duvara carpinca onune yerlesir (kaybolmaz)
+// 1.68.0 duvari Block.isSolid ile ariyordu (1.14.0'da yok, hep undefined):
+// blok duvardan gecip 35 tick sonra yok oluyordu.
+{
+  settle();
+  const p = fresh();
+  const dim = p.dimension;
+  p.location = { x: 120, y: 64, z: 120 };
+  p.triggerEvent("st:morph_lego_robot");
+  __sim.tick(6);
+  __sim.setBlock(dim.id, 120, 64, 122, "minecraft:emerald_block");
+  __sim.fire("after", "entityHitBlock", {
+    damagingEntity: p, hitBlock: dim.getBlock({ x: 120, y: 64, z: 122 }),
+    hitBlockPermutation: dim.getBlock({ x: 120, y: 64, z: 122 }).permutation,
+  });
+  __sim.tick(2);
+  for (let y = 60; y <= 72; y++) __sim.setBlock(dim.id, 120, y, 127, "minecraft:stone");
+  __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
+  __sim.tick(40);
+  let onde = 0, arkada = 0;
+  for (let z = 121; z <= 140; z++) {
+    for (let y = 60; y <= 72; y++) {
+      if (dim.getBlock({ x: 120, y, z }).typeId !== "minecraft:emerald_block") continue;
+      if (z < 127) onde++; else arkada++;
+    }
+  }
+  eq(onde, 1, "firlatilan blok duvara carpinca onune yerlesiyor");
+  eq(arkada, 0, "firlatilan blok duvarin icinden gecmiyor");
 }
 
 report();

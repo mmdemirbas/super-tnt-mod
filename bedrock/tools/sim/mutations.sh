@@ -755,6 +755,38 @@ io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 
 PYX
 run "Lego Robot bos elle blok almiyor" "dokundugu blogu yerden aliyor"
 
+# Block.isSolid 1.14.0'da yok (oyunda undefined). Uc yerin her biri ona geri
+# donerse: lazer duvardan gecer / robot duvar arkasina ates eder / firlatilan
+# blok duvardan gecip kaybolur (1.68.0'da oyunda boyleydi).
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = """      const b = dim.getBlock(pt);
+      if (katiBlok(b)) {"""
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, old.replace("katiBlok(b)", "b && b.isSolid"), 1))
+PYX
+run "mor lazer isSolid ile duvar ariyor" "duvar arkasindaki mob'a hasar vermiyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = "          if (katiBlok(b)) { blocked = true; break; }"
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, old.replace("katiBlok(b)", "b && b.isSolid"), 1))
+PYX
+run "Lego Robot gorus hatti isSolid ile" "hic ates etmiyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = """        if (katiBlok(b)) {
+          placeLand(lastAir);"""
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, old.replace("katiBlok(b)", "b.isSolid"), 1))
+PYX
+run "firlatilan blok isSolid ile duvar ariyor" "duvara carpinca onune yerlesiyor"
+
 # Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
 python3 - "$BAK/jobs" <<'PYRUN'
 import concurrent.futures, os, subprocess, sys

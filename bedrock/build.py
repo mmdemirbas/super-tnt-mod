@@ -6581,6 +6581,18 @@ const robotRegenActive = new Map();    // entity.id -> { pulsesLeft, step, nextT
 const robotRegenCd = new Map();        // entity.id -> tick
 const robotLaserCd = new Map();        // mob.id -> tick
 
+// Lazeri ve firlatilan blogu durduran blok. Block.isSolid @minecraft/server
+// 1.14.0'da YOK (2.5.0'a kadar hicbir kararli surumde yok), oyunda hep
+// undefined doner. 1.68.0 ona bakiyordu: lazer duvardan gecip arkadakini
+// vuruyor, robot duvar arkasina ates ediyor, firlatilan blok yere oturmadan
+// kayboluyordu. Kati = hava, sivi ya da icinden gecilen (bitki, mesale) degil.
+function katiBlok(b) {
+  if (!b) return false;
+  try { if (b.isAir || b.isLiquid) return false; } catch (e) { return false; }
+  const id = b.typeId;
+  return !!id && !gecilebilir(id);
+}
+
 function firePurpleLaser(shooter, origin, rawDir, opts) {
   const dim = shooter.dimension;
   const range = (opts && opts.range) || 28;
@@ -6595,7 +6607,7 @@ function firePurpleLaser(shooter, origin, rawDir, opts) {
     const pt = { x: origin.x + dir.x * d, y: origin.y + dir.y * d, z: origin.z + dir.z * d };
     try {
       const b = dim.getBlock(pt);
-      if (b && b.isSolid) {
+      if (katiBlok(b)) {
         endDist = d;
         impactPt = pt;
         break;
@@ -6822,7 +6834,7 @@ system.runInterval(() => {
         let blocked = false;
         for (let s = 1.0; s < dist - 0.8; s += 1.0) {
           const b = dim.getBlock({ x: eye.x + (dx / dist) * s, y: eye.y + (dy / dist) * s, z: eye.z + (dz / dist) * s });
-          if (b && b.isSolid) { blocked = true; break; }
+          if (katiBlok(b)) { blocked = true; break; }
         }
         if (blocked) continue;
         robotLaserCd.set(r.id, now + 60);
@@ -7124,7 +7136,7 @@ function robotThrowBlock(pl) {
         const cell = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
         const b = dim.getBlock(cell);
         if (!b) { done = true; break; }
-        if (b.isSolid) {
+        if (katiBlok(b)) {
           placeLand(lastAir);
           let near = [];
           try { near = dim.getEntities({ location: pos, maxDistance: 2.2 }) || []; } catch (e) {}
