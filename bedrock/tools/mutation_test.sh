@@ -899,13 +899,27 @@ ref_custom = os.path.join(ref_root, "custom")
 
 TEX_RE = re.compile(r'tex|png|icon|GLYPH|SYMBOL|color|PORTAL|FIRE|DISGUISES|pack_icon|tnt_face|compose|BLOCK_FACES|decor_texture|flipbook|araba|frame|phase|faz|nabiz|flicker|vortex|spark', re.I)
 
-def link_tree(src, dst):
-    for dp, ds, fs in os.walk(src):
-        rel = os.path.relpath(dp, src)
-        td = dst if rel == "." else os.path.join(dst, rel)
-        os.makedirs(td, exist_ok=True)
-        for fn in fs:
-            os.link(os.path.join(dp, fn), os.path.join(td, fn))
+def overlay_tree(src, dst, rels):
+    """dst'yi src'nin gorunumu olarak kur. Dokunulan yollarin (rels, src'ye
+    gore) uzerindeki klasorler gercek klasor, geri kalan her girdi src'ye
+    symlink. Dokunulan dosyanin kendisi baglanmaz: cagiran onu ya yazar ya da
+    silinmis birakir. Eskiden butun BP ya da RP agaci dosya dosya hardlink
+    ediliyordu (~500 baglanti/mutasyon, sonunda da ~500 silme); simdi yalniz
+    yol uzerindeki klasorlerin girdileri. check_pack os.walk'u followlinks ile
+    yapar, ayni dosya kumesini gorur."""
+    os.makedirs(dst, exist_ok=True)
+    alt = {}
+    for r in rels:
+        bas, _, kalan = r.partition("/")
+        alt.setdefault(bas, []).append(kalan)
+    for ad in os.listdir(src):
+        s, d = os.path.join(src, ad), os.path.join(dst, ad)
+        if ad not in alt:
+            os.symlink(s, d)
+        elif os.path.isdir(s) and not os.path.islink(s):
+            overlay_tree(s, d, [k for k in alt[ad] if k])
+        # else: dokunulan dosya — cagiran yazar ya da silinmis birakir.
+    # src'de olmayan (yeni) bir yolun klasorlerini cagiran makedirs ile kurar.
 
 def can_reuse_tex(mut_build_path):
     cur = open(mut_build_path, encoding="utf-8").read().splitlines()
@@ -946,21 +960,13 @@ def run_one(jdir):
             out = (b.stdout or "") + (b.stderr or "")
     else:
         all_touch = meta["changed"] + meta["deleted"]
-        bp_touched = any(p.startswith("bedrock/super_tnt_BP/") for p in all_touch)
-        rp_touched = any(p.startswith("bedrock/super_tnt_RP/") for p in all_touch)
-        custom_touched = any(p.startswith("bedrock/custom/") for p in all_touch)
-        if bp_touched:
-            link_tree(ref_bp, os.path.join(pack, "super_tnt_BP"))
-        else:
-            os.symlink(ref_bp, os.path.join(pack, "super_tnt_BP"))
-        if rp_touched:
-            link_tree(ref_rp, os.path.join(pack, "super_tnt_RP"))
-        else:
-            os.symlink(ref_rp, os.path.join(pack, "super_tnt_RP"))
-        if custom_touched:
-            link_tree(ref_custom, os.path.join(pack, "custom"))
-        else:
-            os.symlink(ref_custom, os.path.join(pack, "custom"))
+        for side, ref_side in (("super_tnt_BP", ref_bp), ("super_tnt_RP", ref_rp), ("custom", ref_custom)):
+            pre = f"bedrock/{side}/"
+            rels = [p[len(pre):] for p in all_touch if p.startswith(pre)]
+            if rels:
+                overlay_tree(ref_side, os.path.join(pack, side), rels)
+            else:
+                os.symlink(ref_side, os.path.join(pack, side))
         for fp in meta["deleted"]:
             rel = fp[len("bedrock/"):]
             tp = os.path.join(pack, rel)
@@ -981,6 +987,10 @@ def run_one(jdir):
             capture_output=True, text=True, env=env_base,
         )
         out = (r.stdout or "") + (r.stderr or "")
+    # Is paketini isci hemen silsin: yeniden uretilen paket ~1000 dosya.
+    # Eskiden hepsi en sonda, cikis trap'inin tek bir rm -rf'inde siliniyordu
+    # (yuklu makinede ~7 s, tek is parcacigi). symlink'ler izlenmez.
+    shutil.rmtree(pack, ignore_errors=True)
     ok = bool(re.search(meta["expect"], out))
     return meta["name"], meta["expect"], ok, out
 

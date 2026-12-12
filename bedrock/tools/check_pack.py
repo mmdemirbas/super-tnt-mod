@@ -115,7 +115,9 @@ def lang(code):
 def check_parse():
     bad = []
     for root in (BP, RP):
-        for dirpath, _dirs, files in os.walk(root):
+        # followlinks: mutasyon testi is paketini klasor symlink'leriyle kurar
+        # (mutation_test.sh, overlay_tree). Gercek pakette symlink yok.
+        for dirpath, _dirs, files in os.walk(root, followlinks=True):
             for f in files:
                 if f.endswith(".json"):
                     p = os.path.join(dirpath, f)
