@@ -1670,11 +1670,16 @@ ITEMS = [
          entip="Right-click - summons a GIANT Mutant Warden! 500 HP, very dangerous!",
          color=(40, 70, 82), spawn="stnt:mutant_warden"),
     dict(id="lego_robot_yumurta", tr="Lego Robot Yumurtası", en="Lego Robot Egg", kind="spawn_egg",
-         trtip="Sağ tıkla — Lego Robot çağırır! 200 can, üstte ejderha gibi can çubuğu, "
-               "gözünden 3 kalp hasarlı mor lazer, 5,5 kalp yumruk, 4 blok zıplama ve canı yarıya inince yenilenir. "
+         # Robot takimsizken OYUNCULARI hedefler (lazer + yumruk); Takim Asasi
+         # etiketi lazeri yaratiklara cevirir. Ipucu ikisini de soylemeli —
+         # check_pack bunu denetler (1.68.0'da "sana saldirir" eksikti).
+         trtip="Sağ tıkla — Lego Robot çağırır! DİKKAT: sana saldırır — gözünden 3 kalp mor lazer atar, 5,5 kalp yumruk vurur. "
+               "Takım Asası ile takımına al: lazerini oyunculara değil, öbür yaratıklara atar! "
+               "200 can, üstte ejderha gibi can çubuğu, 4 blok zıplama, canı yarıya inince yenilenir. "
                "Dönüşüm Asası ile Lego Robot ol: çömelince mor lazer at, boş elle bloğa dokun al, boşluğa tıkla fırlat!",
-         entip="Right-click - summons the Lego Robot! 200 HP, dragon-style top boss bar, "
-               "3-heart purple eye laser, 5.5-heart punch, 4-block jump, and regenerates at half health. "
+         entip="Right-click - summons the Lego Robot! WARNING: it attacks you - a 3-heart purple eye laser and a 5.5-heart punch. "
+               "Recruit it with the Team Wand: it then lasers other mobs instead of players! "
+               "200 HP, dragon-style top boss bar, 4-block jump, regenerates at half health. "
                "Become the Lego Robot with the Morph Wand: crouch to fire the purple laser, tap a block empty-handed to grab, click air to throw!",
          color=(104, 26, 26), spawn="stnt:lego_robot"),
     dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast",

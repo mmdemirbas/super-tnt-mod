@@ -912,6 +912,20 @@ mut_build
 run "Lego Robot robot_blogu eylemi bozuk" "robot_blogu esyasi veya robot_throw eylemi eksik"
 cp "$BAK/b68.bak" bedrock/build.py
 
+# 69) Lego Robot Yumurtasi ipucu robotun oyunculara saldirdigini soylemesin (1.68.0'daki eksik)
+cp bedrock/build.py "$BAK/b69.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = 'DİKKAT: sana saldırır — gözünden 3 kalp mor lazer atar, 5,5 kalp yumruk vurur. '
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, 'Gözünden 3 kalp mor lazer, 5,5 kalp yumruk. ', 1))
+PYX
+mut_build
+run "Lego Robot ipucu saldiriyi soylemiyor" "robotun sana saldirdigini"
+cp "$BAK/b69.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }

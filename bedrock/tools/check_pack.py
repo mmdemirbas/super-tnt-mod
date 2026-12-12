@@ -872,6 +872,17 @@ def check_tooltip_contract(js):
             check(int(m.group(1)) == spec.get("radius"),
                   f"{row['id']}: ipucu {m.group(1)} blok yaricap diyor, kod {spec.get('radius')}")
 
+    # Lego Robot takimsizken oyunculara lazer atar ve yumruk vurur; Takim Asasi
+    # lazeri yaratiklara cevirir. 1.68.0'in ipucu saldiriyi hic soylemiyordu;
+    # ipucu sozlesmesinde eksik soz de hatadir. Iki dilde ikisi de yazmali.
+    for it in build.ITEMS:
+        if it.get("spawn") != "stnt:lego_robot":
+            continue
+        check("sana saldırır" in it["trtip"] and "Takım Asası" in it["trtip"],
+              f"{it['id']}: ipucu robotun sana saldirdigini ya da Takim Asasi'ni soylemiyor")
+        check("attacks you" in it["entip"] and "Team Wand" in it["entip"],
+              f"{it['id']}: ingilizce ipucu saldiriyi ya da Team Wand'i soylemiyor")
+
     # --- 2026-08-26 denetimi: 70 TNT'nin ipucu ile kodu karsilastirildi, dokuz
     #     yerde ayrildilar. Her bulgu tek TNT'ye degil, GENEL bir kurala
     #     cevrildi ki ayni tuzaga yeni bir TNT dusmesin.
