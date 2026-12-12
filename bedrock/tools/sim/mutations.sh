@@ -780,8 +780,12 @@ def run_one(jdir):
     if b.returncode != 0:
         out = (b.stdout or "") + (b.stderr or "")
     else:
+        # --single-threaded: V8 derleme ve cop toplama yardimci is parcaciklarini
+        # acmaz. Havuz zaten her cekirdege bir node koyuyor; yardimcilar ayni
+        # isi daha pahaliya yapiyordu (olculen: havuzun CPU'su 103 s -> 90 s,
+        # duvar degismedi). JS davranisini degistirmez.
         r = subprocess.run(
-            ["node", os.path.join(repo_root, "bedrock/tools/sim/run.mjs"),
+            ["node", "--single-threaded", os.path.join(repo_root, "bedrock/tools/sim/run.mjs"),
              "--bp", os.path.join(jdir, "super_tnt_BP"),
              "--stop-on", meta["expect"]],
             capture_output=True, text=True, env=env_base,
