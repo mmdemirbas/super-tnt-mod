@@ -235,6 +235,7 @@ def check_side_distance():
     Kilik ciftleri (DISGUISES) disarida: onlarin ayni gorunmesi ISTENEN sey.
     """
     import itertools
+    import operator
     _rp = build.read_png
     faces = {}
     for t in build.TNTS:
@@ -242,14 +243,27 @@ def check_side_distance():
         if not os.path.exists(p):
             continue
         _w, _h, px = _rp(p)
-        faces[t["id"]] = [c[:3] for row in px for c in row]
+        faces[t["id"]] = bytes(v for row in px for c in row for v in c[:3])
+    # Hiz: 2500'u askin ciftin her birinde 768 baytlik tam fark pahaliydi
+    # (check_pack'in yarisi; her mutasyonda bir kez daha). Once bir ALT SINIR:
+    # baytlari gruplara bol (48 baytlik dilim x 3 kanal), grup toplamlarinin
+    # farkini topla. |Σa − Σb| <= Σ|a − b| oldugundan sinir tam farki asamaz:
+    # sinir esigi geciyorsa cift kesin geciyor. Gecmeyen (ya da boyu farkli)
+    # ciftte tam fark hesaplanir. Karar ve denetim sayisi eskisiyle ayni.
+    esik_toplam = 10 * 256 * 3
+    grup = {}
+    for k, f in faces.items():
+        grup[k] = [sum(f[i + c:i + 48:3]) for i in range(0, len(f), 48) for c in range(3)]
     kilik = [{n[len("stnt_"):] for n in d} for d in DISGUISES]
     for a, b_ in itertools.combinations(sorted(faces), 2):
         if any({a, b_} <= d for d in kilik):
             continue
         fa, fb = faces[a], faces[b_]
-        fark = sum(abs(x - y) for pa, pb in zip(fa, fb)
-                   for x, y in zip(pa, pb)) / (256 * 3)
+        if (len(fa) == len(fb)
+                and sum(map(abs, map(operator.sub, grup[a], grup[b_]))) >= esik_toplam):
+            check(True, "")
+            continue
+        fark = sum(map(abs, map(operator.sub, fa, fb))) / (256 * 3)
         check(fark >= 10,
               f"{a} ile {b_} yan yuzu ayirt edilemeyecek kadar benzer "
               f"(fark {fark:.1f}, en az 10 olmali)")
@@ -340,9 +354,10 @@ def check_pack_icon():
               f"{ad}: pack_icon {w}x{h} — listede bulanik gorunur, en az 64x64 olmali")
         renk = {c[:3] for row in px for c in row}
         check(len(renk) >= 4, f"{ad}: pack_icon neredeyse tek renk ({len(renk)} renk)")
+        simge = open(p, "rb").read()
         ikiz = [os.path.basename(q) for q in
                 glob.glob(os.path.join(RP, "textures", "blocks", "*.png"))
-                if open(q, "rb").read() == open(p, "rb").read()]
+                if open(q, "rb").read() == simge]
         check(not ikiz, f"{ad}: pack_icon bir blok dokusunun kopyasi ({ikiz})")
 
 
@@ -1289,15 +1304,14 @@ def check_player_control(js):
 # hicbir denetimde gorunmez — ancak envanterde bakinca anlasilir.
 # Gozle bakmak icin: python3 bedrock/tools/icon_sheet.py
 def check_icons():
-    spec = importlib.util.spec_from_file_location(
-        "icon_sheet", os.path.join(HERE, "icon_sheet.py"))
-    ico = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ico)
+    # Okuyucu build.read_png; icon_sheet.py'nin read_png'si de odur. Eskiden
+    # icon_sheet yukleniyordu, o da build.py'yi IKINCI kez derleyip
+    # calistiriyordu (her check_pack kosusunda ~0.06 s).
     for it in build.ITEMS:
         p = os.path.join(RP, "textures", "items", f"stnt_{it['id']}.png")
         if not check(os.path.exists(p), f"ikon: {it['id']} dosyasi yok"):
             continue
-        w, h, px = ico.read_png(p)
+        w, h, px = build.read_png(p)
         cizili = sum(1 for row in px for c in row if c[3] > 0)
         # Bos ikon = SYMBOL_IDS'e id eklenip ciziminin unutulmasi. En seyrek
         # gercek ikon 27 piksel; 10 esigi ikisini de rahatca ayirir.
