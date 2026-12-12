@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 68, 0]
+VERSION = [1, 68, 1]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,11 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.68.1": [
+        "Lego Robot'un mor lazeri artık duvarda duruyor; robot duvarın arkasına saklanana ateş etmiyor.",
+        "Lego Robot kılığında fırlattığın blok artık çarptığı yere oturuyor, havada kaybolmuyor.",
+        "Lego Robot Yumurtası uyarıyor: robot sana saldırır; Takım Asası ile takımına alırsan yaratıklara lazer atar.",
+    ],
     "1.68.0": [
         "Yeni: Lego Robot! Hareketli kol/bacaklı 3B model, üstte ejderha gibi can çubuğu ve 4 blok zıplama!",
         "Gözünden 3 kalp mor lazer atar, 5,5 kalp vurur, canı yarıya inince kendini yeniler.",
