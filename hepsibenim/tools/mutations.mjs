@@ -125,7 +125,7 @@ async function calistir(i) {
   const f = join(gecici, `m_${i}.js`);
   writeFileSync(f, js.replace(aranan, yerine));
   const code = await new Promise((res) => {
-    const p = spawn("node", [simPath, f], { stdio: "ignore" });
+    const p = spawn("node", [simPath, f, "--ilk-hatada-dur"], { stdio: "ignore" });
     p.on("close", (c) => res(c));
   });
   if (code === 0) sonuclar[i] = `  KACTI: "${ad}" — sim bozuk betigi fark etmedi`;

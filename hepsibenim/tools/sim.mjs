@@ -11,6 +11,10 @@ import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = process.argv[2] ?? join(HERE, "..", "hepsi_benim_BP", "scripts", "main.js");
+// --ilk-hatada-dur: ilk GECMEDI'de raporla ve cik. mutations.mjs kullanir;
+// onun karari yalniz "sim dustu mu" (cikis kodu), ilk hata o karari verir.
+// Eskiden her mutant 126 denetimin hepsini kosuyordu.
+const ILK_HATADA_DUR = process.argv.includes("--ilk-hatada-dur");
 const SAHTE = pathToFileURL(join(HERE, "fake-server.mjs")).href;
 
 // Betik iki modulu ice aktarir; kopyada ikisini de taklide yonlendir.
@@ -30,6 +34,7 @@ let gecen = 0;
 const kalan = [];
 function ok(kosul, ad, ayrinti = "") {
   if (kosul) gecen++; else kalan.push(ad + (ayrinti !== "" ? " — " + ayrinti : ""));
+  if (!kosul && ILK_HATADA_DUR) rapor();
 }
 function rapor() {
   rmSync(gecici, { recursive: true, force: true });
