@@ -3486,7 +3486,9 @@ def read_png(path):
         pos += 1
         line = bytearray(raw[pos:pos + stride])
         pos += stride
-        for x in range(stride):            # PNG satir filtreleri
+        # Filtre 0 satiri oldugu gibi birakir; bayt bayt dongu o satirda hicbir
+        # sey degistirmez. build.py'nin yazdigi her PNG filtre 0 kullanir.
+        for x in range(stride if f else 0):  # PNG satir filtreleri
             a = line[x - bpp] if x >= bpp else 0
             b = prev[x]
             c = prev[x - bpp] if x >= bpp else 0
@@ -3501,6 +3503,13 @@ def read_png(path):
                 pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - c)
                 line[x] = (line[x] + (a if pa <= pb and pa <= pc
                                       else b if pb <= pc else c)) & 255
+        if bd == 8 and ct in (2, 6):       # RGB/RGBA: pikselleri dilimle ac
+            if ct == 6:
+                rows.append(list(zip(line[0::4], line[1::4], line[2::4], line[3::4])))
+            else:
+                rows.append(list(zip(line[0::3], line[1::3], line[2::3], [255] * w)))
+            prev = line
+            continue
         if bd == 8:
             samples = list(line)
         elif bd == 16:                     # 16 bit: ust bayt yeterli (8 bite in)
