@@ -16,24 +16,85 @@ RP=bedrock/super_tnt_RP
 BP=bedrock/super_tnt_BP
 BAK=$(mktemp -d)
 cp bedrock/build.py "$BAK/build.bak"
-# Yarida kesilen bir kosu mutasyonlu build.py birakiyordu (sim/mutations.sh
-# bunu zaten yapiyordu). Cikista kaynagi geri al ve paketi yeniden uret.
-trap 'cp "$BAK/build.bak" bedrock/build.py; rm -rf bedrock/__pycache__;
-      python3 bedrock/build.py > /dev/null 2>&1; rm -rf "$BAK"' EXIT
-pass=0
-fail=0
+cp bedrock/tools/check_pack.py "$BAK/check_pack.bak"
+mkdir -p "$BAK/jobs" "$BAK/ref"
+# Yarida kesilen bir kosu mutasyonlu build.py/check_pack.py/RP birakmasin.
+trap 'cp "$BAK/build.bak" bedrock/build.py; cp "$BAK/check_pack.bak" bedrock/tools/check_pack.py;
+      if [ -f "$BAK/ref/super_tnt_RP/sounds/sound_definitions.json" ] && [ ! -f "$RP/sounds/sound_definitions.json" ]; then
+        cp "$BAK/ref/super_tnt_RP/sounds/sound_definitions.json" "$RP/sounds/sound_definitions.json"
+      fi
+      rm -rf bedrock/__pycache__ "$BAK"' EXIT
 
-run() {   # run <ad> <beklenen metin parcasi>
-  rm -rf bedrock/__pycache__          # bkz. check_pack.py: bayat .pyc tuzagi
-  out=$(python3 bedrock/tools/check_pack.py 2>&1)
-  if echo "$out" | grep -q "$2"; then
-    echo "  YAKALADI  $1"
-    pass=$((pass + 1))
-  else
-    echo "  KACIRDI   $1  (beklenen: $2)"
-    echo "$out" | head -3 | sed 's/^/            /'
-    fail=$((fail + 1))
-  fi
+# Referans paketi hardlinkle yedekle ve ozetini al (boylece bir mutasyon dosya silse bile ref bozulmaz)
+python3 - "$BAK/base_snap.json" "$BAK/ref" <<'PYSNAP'
+import hashlib, json, os, sys
+snap = {}
+ref_dir = sys.argv[2]
+for root_rel in ("bedrock/super_tnt_BP", "bedrock/super_tnt_RP", "bedrock/custom"):
+    for dp, _, fs in os.walk(root_rel):
+        rel_sub = dp[len("bedrock/"):]
+        os.makedirs(os.path.join(ref_dir, rel_sub), exist_ok=True)
+        for fn in fs:
+            fp = os.path.join(dp, fn)
+            os.link(fp, os.path.join(ref_dir, rel_sub, fn))
+            st = os.stat(fp)
+            h = hashlib.blake2b(open(fp, "rb").read(), digest_size=16).hexdigest()
+            snap[fp] = [st.st_size, st.st_mtime_ns, h]
+json.dump(snap, open(sys.argv[1], "w", encoding="utf-8"))
+PYSNAP
+
+JOB_N=0
+NEED_BUILD=0
+mut_build() { NEED_BUILD=1; }
+
+run() {   # run <ad> <beklenen metin parcasi> — paralel kuyruga al
+  JOB_N=$((JOB_N + 1))
+  local jdir
+  jdir=$(printf "%s/jobs/%03d" "$BAK" "$JOB_N")
+  mkdir -p "$jdir"
+  python3 - "$BAK/base_snap.json" "$BAK/build.bak" "$BAK/check_pack.bak" "$jdir" "$1" "$2" "$NEED_BUILD" <<'PYQ'
+import hashlib, json, os, shutil, sys
+snap = json.load(open(sys.argv[1], encoding="utf-8"))
+build_bak = open(sys.argv[2], "rb").read()
+chk_bak = open(sys.argv[3], "rb").read()
+jdir, name, expect, need_build = sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] == "1"
+cur_build = open("bedrock/build.py", "rb").read()
+build_changed = (cur_build != build_bak)
+if build_changed:
+    open(os.path.join(jdir, "build.py"), "wb").write(cur_build)
+cur_chk = open("bedrock/tools/check_pack.py", "rb").read()
+chk_changed = (cur_chk != chk_bak)
+if chk_changed:
+    open(os.path.join(jdir, "check_pack.py"), "wb").write(cur_chk)
+
+changed, deleted = [], []
+if not need_build:
+    seen = set()
+    for root_rel in ("bedrock/super_tnt_BP", "bedrock/super_tnt_RP", "bedrock/custom"):
+        for dp, _, fs in os.walk(root_rel):
+            for fn in fs:
+                fp = os.path.join(dp, fn)
+                seen.add(fp)
+                st = os.stat(fp)
+                old = snap.get(fp)
+                if old and old[0] == st.st_size and old[1] == st.st_mtime_ns:
+                    continue
+                h = hashlib.blake2b(open(fp, "rb").read(), digest_size=16).hexdigest()
+                if not old or old[2] != h:
+                    dst = os.path.join(jdir, "overlay", fp)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copy2(fp, dst)
+                    changed.append(fp)
+    for fp in snap:
+        if fp not in seen:
+            deleted.append(fp)
+json.dump({
+    "name": name, "expect": expect, "need_build": need_build,
+    "build_changed": build_changed, "chk_changed": chk_changed,
+    "changed": changed, "deleted": deleted,
+}, open(os.path.join(jdir, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
+PYQ
+  NEED_BUILD=0
 }
 
 echo "mutasyon testleri:"
@@ -86,7 +147,7 @@ cp "$BAK/build.bak" bedrock/build.py
 
 # 7) menuden bir kategori duserse -> o mob'lara ulasilamaz
 sed 's/for c in MORPH_CATS\]/for c in MORPH_CATS][:3]/' "$BAK/build.bak" > bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "menude eksik kategori" "menude"
 cp "$BAK/build.bak" bedrock/build.py
 
@@ -108,7 +169,7 @@ mv "$BAK/geo.bak" "$RP/models/entity/ender_send.geo.json"
 
 # 11) donusum ipucu yetenegi yazmazsa -> cocuk gucunu ogrenemez
 sed 's/    return " · ".join(parts)/    return ""/' "$BAK/build.bak" > bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ipucu yetenegi yazmiyor" "ipucu"
 cp "$BAK/build.bak" bedrock/build.py
 
@@ -154,10 +215,9 @@ cp "$BAK/bpman.bak" "$BP/manifest.json"
 
 # 18) iki sey ayni adi tasirsa -> envanterde hangisi oldugu belli olmaz
 sed 's/tr="Pembe Lego Parçası"/tr="Pembe Lego Tuğla"/' "$BAK/build.bak" > bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "iki seyin adi ayni" "adi hem"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1      # paketi geri getir, sonraki mutasyon temiz bassin
 
 # 19) kilik degistirme listesi bosalirsa -> Gizli TNT yakalanmali (liste
 #     gercekten is goruyor mu, yoksa denetim bos mu geciyor?)
@@ -195,10 +255,9 @@ cp "$BAK/geo.bak" bedrock/custom/mutant_warden.geo.json
 
 # 21) Kalp Baltasi'na dayaniklilik geri konsun -> hayatta kalmada kirilir
 sed 's/^            if not it.get("unbreakable"):$/            if True:/' "$BAK/build.bak" > bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Kalp Baltasi yine kiriliyor" "dayaniklilik bileseni duruyor"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 23) POV kamerasi yine ayak konumundan surulsun -> comelince goz inmez.
 #     Gercekten yasanmis hata: v1.40.0'da cocuk "egilemiyorum" diyordu.
@@ -241,7 +300,6 @@ cp "$BAK/build.bak" bedrock/build.py
 sed 's/^         pow=dict(r=3, breaks=True, cd=100)),$/         pow=dict(r=3, breaks=False, cd=100)),/' "$BAK/build.bak" > bedrock/build.py
 run "creeper patlamasi iz birakmiyor" "yalnizca"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 24) Buz TNT'nin yaricapi kaldirilsin -> dunyanin obur ucundaki kardes de
 #     30 saniye yerinden kimildayamaz (slowness amp 6 = tam felc).
@@ -270,10 +328,9 @@ s = s.replace('    bg = SYMBOL_BG.get(item_id)',
               '    bg = SYMBOL_BG.get(item_id) or (60, 30, 12)', 1)
 io.open(p, "w", encoding="utf-8").write(s)
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ikon arkaplani yine boyali" "arkaplani boyali"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 27) Blok kiliginin ust/alt yuz gecisi kaldirilsin -> cim blogunun ustu de
 #     yan dokusuyla cizilir (kutu her yuzde ayni dokuyu ornekler)
@@ -286,10 +343,9 @@ i = s.index(old)
 j = s.index("\n", s.index("mat=BLOCK_MAT)])", i))
 io.open(p, "w", encoding="utf-8").write(s[:i] + "        )" + s[j:])
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "blok kiliginin ustu yan dokusu" "ust/alt yuz gecisi yok"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 26) Bir ikonun cizimi silinsin -> SYMBOL_IDS'te var ama bos kare uretiliyor
 python3 - <<'PYX'
@@ -299,10 +355,9 @@ s = io.open(p, encoding="utf-8").read()
 s = s.replace('    elif iid == "lightning_spell":', '    elif iid == "__yok__":', 1)
 io.open(p, "w", encoding="utf-8").write(s)
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ikonun cizimi unutulmus" "neredeyse bos"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 33) kamera otelemesi eski FORMULE donsun (0.25*olcek + 0.10) -> dort
 #     kademenin ucunde carpisma kutusunun disina tasar, duvara dayaninca ekran
@@ -318,7 +373,6 @@ io.open(p, "w", encoding="utf-8").write(s.replace(
 PYX
 run "kamera otelemesi kutunun disinda" "arasinda degil"
 cp "$BAK/build.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 34) Su TNT'nin douses bayragi kalksin -> ipucu "atesleri sondurur" der,
 #     kod ates blogunu atlar. Statik denetim ipucu ile spec'i karsilastirmali.
@@ -362,7 +416,6 @@ io.open(p, "w", encoding="utf-8").write(
 PYX
 run "ipucu patlatani da olduruyor sanisi veriyor" "ipucu tersini soyluyor"
 cp "$BAK/b36.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 37) warden morph'unun durus pozu kalksin -> vanilla model bind pozunda
 #     kalir, kollar bacaklara yapisir (cocugun bildirdigi hata)
@@ -375,10 +428,9 @@ old = '         pose={"right_arm": [0, 0, 15], "left_arm": [0, 0, -15]}),'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "         ),", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "warden morph'unun durus pozu yok" "kollar bacaklara yapisir"
 cp "$BAK/b37.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 38) poz animasyonu uretilsin ama oyuncuya BAGLANMASIN -> dosya durur,
 #     hicbir zaman kosmaz; oyunda hicbir sey degismez
@@ -392,10 +444,9 @@ old = """                rp_desc["scripts"]["animate"].append(
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "                pass", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "poz animasyonu oyuncuya baglanmamis" "animate listesine eklenmemis"
 cp "$BAK/b38.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 39) cakmagin ipucu kullanim sayisini yanlis yazsin -> cocuk 64 bekler, 32'de kirilir
 cp bedrock/build.py "$BAK/b39.bak"
@@ -407,10 +458,9 @@ old = 'color=(240, 190, 60), durability=64, enchant_slot="flintsteel",'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, 'color=(240, 190, 60), durability=32, enchant_slot="flintsteel",', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "cakmak ipucu kullanim sayisi kodla celisiyor" "32 kullanim yazmiyor"
 cp "$BAK/b39.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 40) "Tamir buyusu basilabilir" desin ama enchantable bileseni olmasin ->
 #     ors hicbir buyuyu kabul etmez, soz bosa cikar
@@ -423,10 +473,9 @@ old = 'color=(240, 190, 60), durability=64, enchant_slot="flintsteel",'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, 'color=(240, 190, 60), durability=64,', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Tamir sozu var, enchantable yok" "enchantable degil"
 cp "$BAK/b40.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 41) Patlayici Kum'un gucu "cocuklar icin" 2'ye insin -> ipucu hala
 #     "TNT gibi patlar" der, kazan cocuk ufak bir puf gorur
@@ -439,10 +488,9 @@ old = "const KUM_POWER = 4;   // vanilla TNT"
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "const KUM_POWER = 2;   // vanilla TNT", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Patlayici Kum TNT gucunde degil" "TNT gucunde degil"
 cp "$BAK/b41.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 42) Patlayici Kum'un ipucu zinciri soylemesin -> cocuk kum tarlasinin yanina
 #     TNT koyar, hepsi gider, "ipucunda yazmiyordu"
@@ -455,10 +503,9 @@ old = "TNT'leri ve patlayıcı kumları da zincirleme patlatır."
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Patlayici Kum ipucu zinciri soylemiyor" "zinciri soylemiyor"
 cp "$BAK/b42.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 43) Lego bloklari geometrisiz kalsin -> duz renkli kup, cikinti yok
 cp bedrock/build.py "$BAK/b43.bak"
@@ -470,10 +517,9 @@ old = '            comps["minecraft:geometry"] = "geometry.stnt_lego"'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "            pass", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Lego bloklari cikintisiz" "Lego cikintisiz"
 cp "$BAK/b43.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 44) bir TNT'nin amblemi dusurulsun -> doku uretilir, hata cikmaz, o TNT
 #     komsusundan ayirt edilemez hale gelir
@@ -486,10 +532,9 @@ old = '    "kalp_tnt": "kalp",\n'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "bir TNT amblemsiz kalmis" "amblemi yok"
 cp "$BAK/b44.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 45) amblem sablonu yeniden renklendirmeden ONCE degil SONRA basilsin diye
 #     degil — amblem hic basilmasin: butun yan yuzler yalniz renkle ayrilir
@@ -502,10 +547,9 @@ old = "    if glyph:\n        draw_glyph(rows, glyph, base)\n"
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "amblemler hic basilmiyor" "ayirt edilemeyecek kadar benzer"
 cp "$BAK/b45.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 46) ates dokusu tek kare kalsin -> flipbook girdisi durur, ates kipirdamaz
 cp bedrock/build.py "$BAK/b46.bak"
@@ -517,10 +561,9 @@ old = "FIRE_FRAMES = 8 "
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "FIRE_FRAMES = 1 ", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ates dokusu tek kare" "animasyon yok"
 cp "$BAK/b46.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 47) kareler uretilsin ama hepsi AYNI olsun -> doku uzun, denetimler gecer,
 #     ates yine kipirdamaz
@@ -535,10 +578,9 @@ io.open(p, "w", encoding="utf-8").write(
     s.replace(old, "        kay = [0 for x in range(16)]\n        nabiz_kapali = True", 1)
      .replace("        nabiz = 1.0 + 0.10 * math.sin(faz * 2)", "        nabiz = 1.0", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ates kareleri birbirinin ayni" "butun kareler ayni"
 cp "$BAK/b47.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 48) iki TNT ayni malzemeyi kullansin -> tarifleri harfi harfine ayni olur,
 #     Bedrock birini sessizce yutar ve o TNT hic yapilamaz. 2026-09-28'de
@@ -552,10 +594,9 @@ old = 'mat="minecraft:cookie"'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, 'mat="minecraft:emerald"', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "iki TNT ayni tarife dusuyor" "ayni tarif"
 cp "$BAK/b48.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 49) bir tarifte olmayan bir vanilla kimligi -> Bedrock tarifi sessizce
 #     yok sayar, masada hicbir sey cikmaz. chain/magma_block ikisi de boyleydi.
@@ -572,10 +613,9 @@ s = s.replace(old, '"W": "minecraft:wood_sword"', 1)
 s = s.replace('VANILLA = {', 'VANILLA = {\n    "minecraft:wood_sword": ("tahta kilic", "wood sword"),', 1)
 io.open(p, "w", encoding="utf-8").write(s)
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "tarifte olmayan malzeme" "vanilla esya/blok yok"
 cp "$BAK/b49.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 50) tarif cumlesi ipucuna eklenmesin -> cocuk eşyayi gorur, nasil
 #     yapildigini hicbir yerde okuyamaz
@@ -588,10 +628,9 @@ old = '        metin += " " + recipe_text(tarif, lang)'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "        pass", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "ipucunda tarif cumlesi yok" "tarif cumlesi yok"
 cp "$BAK/b50.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 51) tariflerden unlock dussun -> tarif kitabi onlari hic gostermez, cocuk
 #     51 tarifin varligindan haberdar olmaz. Bu alan eskiden hic yoktu.
@@ -604,10 +643,9 @@ old = '                "unlock": recipe_unlock(r),\n'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "tarifte unlock yok" "unlock yok"
 cp "$BAK/b51.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 52) bir esyanin tarifi tablodan dussun -> survival'da hic yapilamaz,
 #     hicbir yerde hata cikmaz, cocuk da eksikligi bize soyleyemez
@@ -621,10 +659,9 @@ i = s.index(old)
 j = s.index("\n", i) + 1
 io.open(p, "w", encoding="utf-8").write(s[:i] + s[j:])
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "bir esyanin tarifi yok" "NO_RECIPE"
 cp "$BAK/b52.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 53) esyanin ad anahtarina '.name' geri eklensin -> oyun adi bulamaz ve
 #     envanterde "item.stnt:rehber" gibi cig anahtar yazar. Hicbir hata cikmaz.
@@ -638,10 +675,9 @@ assert s.count(old) == 1
 new = 'lines.append(f"item.stnt:{it[\'id\']}.name={it[nk]}")'
 io.open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "esya ad anahtari .name ekli" "ad satiri yok"
 cp "$BAK/b53.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 54) rehber dugmesine §7 geri gelsin -> acik gri zeminde gri yazi gorunmez,
 #     cocuk bos bir dugme gorur
@@ -654,10 +690,9 @@ old = 'f.button("« Rehbere dön");'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, 'f.button("§7« Rehbere dön");', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "form dugmesinde §7" "gorunmez"
 cp "$BAK/b54.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 55) eylem cubugu esya/blok ayrimini birakip her seye 'tile.<id>.name' desin
 #     -> esya elde tutulunca cubukta cig anahtar yazar
@@ -670,10 +705,9 @@ old = 'const adKey = ITEM_IDS.has(s) ? `item.stnt:${s}` : `tile.stnt:${s}.name`;
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, 'const adKey = `tile.stnt:${s}.name`;', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "eylem cubugu esya/blok ayrimi yok" "ITEM_IDS kullanilmiyor"
 cp "$BAK/b55.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 56) portal bloklari duz kup olarak kalsin -> 3B kemer yerine duz renkli kup gorunur
 cp bedrock/build.py "$BAK/b56.bak"
@@ -685,10 +719,9 @@ old = '            comps["minecraft:geometry"] = "geometry.stnt_portal_lower"'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, '            # geometry kaldirildi', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "portal bloklari geometrisiz (duz kup)" "3B portal geometrisi bagli degil"
 cp "$BAK/b56.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 57) portal girdabi tek kare kalsin -> flipbook durur, portal donmez
 cp bedrock/build.py "$BAK/b57.bak"
@@ -700,10 +733,9 @@ old = "PORTAL_FRAMES = 16"
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "PORTAL_FRAMES = 1", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "portal girdabi tek kare" "animasyon yok"
 cp "$BAK/b57.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 58) PLAYER_BASE'ten minecraft:movement=0.1 silinsin -> oyuncu cok hizli kosar
 cp bedrock/build.py "$BAK/b58.bak"
@@ -715,10 +747,9 @@ old = '    "minecraft:movement": {"value": 0.1},\n'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "oyuncu movement bileseni eksik" "minecraft:movement 0.1 degil"
 cp "$BAK/b58.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 59) Sari Araba'dan input_ground_controlled kaldirilsin -> binilir ama surulemez
 cp bedrock/build.py "$BAK/b59.bak"
@@ -730,10 +761,9 @@ old = '                    "minecraft:input_ground_controlled": {},\n'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Sari Araba surus bileseni eksik" "input_ground_controlled yok"
 cp "$BAK/b59.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 60) Sari Araba yurume hizina (0.1) dussun -> hizli ilerleme sozu bozulur
 cp bedrock/build.py "$BAK/b60.bak"
@@ -745,10 +775,9 @@ old = '                    "minecraft:movement": {"value": 0.42},'
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, '                    "minecraft:movement": {"value": 0.1},', 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Sari Araba yurume hizinda" "araba hizi yurumeden hizli degil"
 cp "$BAK/b60.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 61) player.json'da riding_y_offset Sari Araba'yi icermesin -> karakter yuksekte kalir
 cp bedrock/build.py "$BAK/b61.bak"
@@ -760,14 +789,14 @@ old = """        line.replace("'minecraft:minecart',", f"'minecraft:minecart', {
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "        line", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "Sari Araba riding_y_offset eksik" "riding_y_offset icinde stnt:sari_araba yok"
 cp "$BAK/b61.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 62) sound_definitions.json eksik olsun -> araba sesleri oyun icinde hic calismaz
 rm -f bedrock/super_tnt_RP/sounds/sound_definitions.json
 run "araba sound_definitions.json eksik" "sound_definitions.json yok"
+cp "$BAK/ref/super_tnt_RP/sounds/sound_definitions.json" bedrock/super_tnt_RP/sounds/sound_definitions.json
 
 # 63) araba entity'sinden st:speed ozelligi kaldirilsin -> suspansiyon/hiz senkronu bozulur
 cp bedrock/build.py "$BAK/b63.bak"
@@ -779,10 +808,9 @@ old = '                        "st:speed": {"type": "float", "range": [-2.0, 2.0
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "araba st:speed ozelligi eksik" "st:speed client_sync float ozelligi yok"
 cp "$BAK/b63.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
 # 64) araba entity'sinden st:wheel ozelligi kaldirilsin -> surerken tekerlekler donmez
 cp bedrock/build.py "$BAK/b64.bak"
@@ -794,12 +822,182 @@ old = '                        "st:wheel": {"type": "float", "range": [0.0, 360.
 assert s.count(old) == 1
 io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
-python3 bedrock/build.py > /dev/null 2>&1
+mut_build
 run "araba st:wheel ozelligi eksik" "st:wheel client_sync float ozelligi yok"
 cp "$BAK/b64.bak" bedrock/build.py
-python3 bedrock/build.py > /dev/null 2>&1
 
-echo
-python3 bedrock/build.py > /dev/null && echo "paket yeniden uretildi"
-echo "yakalanan $pass / kacirilan $fail"
-[ "$fail" -eq 0 ]
+# 65) Lego Robot boss bari (minecraft:boss) kaldirilsin -> ustte ejderha gibi can cubugu cikmaz
+cp bedrock/build.py "$BAK/b65.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '             "minecraft:knockback_resistance": {"value": 0.75},\n             "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": "Lego Robot"},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '             "minecraft:knockback_resistance": {"value": 0.75},\n', 1))
+PYX
+mut_build
+run "Lego Robot boss bari eksik" "minecraft:boss"
+cp "$BAK/b65.bak" bedrock/build.py
+
+# 66) Lego Robot donusumunde 5.5 kalp (11) yerine 1 hasar verilsin
+cp bedrock/build.py "$BAK/b66.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '        "st:atk_lego_robot": {"minecraft:attack": {"damage": 11}},'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '        "st:atk_lego_robot": {"minecraft:attack": {"damage": 1}},', 1))
+PYX
+mut_build
+run "Lego Robot morph elle vurus 11 degil" "st:atk_lego_robot saldiri hasari 11"
+cp "$BAK/b66.bak" bedrock/build.py
+
+# 67) Lego Robot kol/bacak animasyonu player.json'dan silinsin -> donusunce uzuvlar donuk kalir
+cp bedrock/build.py "$BAK/b67.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '         anim="animation.stnt_lego_robot.move",\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+mut_build
+run "Lego Robot morph animasyonu bagli degil" "anim_lego_robot kayitli degil"
+cp "$BAK/b67.bak" bedrock/build.py
+
+# 68) Lego Robot tutulan blok esyasi (robot_blogu) silinsin -> bos elle blok firlatilamaz
+cp bedrock/build.py "$BAK/b68.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = 'color=(132, 90, 210), action=dict(type="robot_throw")),'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, 'color=(132, 90, 210), action=dict(type="noop_broken")),', 1))
+PYX
+mut_build
+run "Lego Robot robot_blogu eylemi bozuk" "robot_blogu esyasi veya robot_throw eylemi eksik"
+cp "$BAK/b68.bak" bedrock/build.py
+
+cp "$BAK/build.bak" bedrock/build.py
+
+# Kuyruktaki tum statik mutasyonlari paralel kos (hardlink + --no-zip + --reuse-tex)
+python3 - "$BAK/jobs" "$BAK/build.bak" "$BAK/ref" <<'PYRUN'
+import concurrent.futures, difflib, json, os, re, shutil, subprocess, sys
+
+jobs_root = sys.argv[1]
+base_build_src = open(sys.argv[2], encoding="utf-8").read().splitlines()
+ref_root = sys.argv[3]
+repo_root = os.getcwd()
+bedrock_dir = os.path.join(repo_root, "bedrock")
+ref_bp = os.path.join(ref_root, "super_tnt_BP")
+ref_rp = os.path.join(ref_root, "super_tnt_RP")
+ref_custom = os.path.join(ref_root, "custom")
+
+TEX_RE = re.compile(r'tex|png|icon|GLYPH|SYMBOL|color|PORTAL|FIRE|DISGUISES|pack_icon|tnt_face|compose|BLOCK_FACES|decor_texture|flipbook|araba|frame|phase|faz|nabiz|flicker|vortex|spark', re.I)
+
+def link_tree(src, dst):
+    for dp, ds, fs in os.walk(src):
+        rel = os.path.relpath(dp, src)
+        td = dst if rel == "." else os.path.join(dst, rel)
+        os.makedirs(td, exist_ok=True)
+        for fn in fs:
+            os.link(os.path.join(dp, fn), os.path.join(td, fn))
+
+def can_reuse_tex(mut_build_path):
+    cur = open(mut_build_path, encoding="utf-8").read().splitlines()
+    for ln in difflib.unified_diff(base_build_src, cur, n=0):
+        if ln.startswith("@@"):
+            m = re.search(r'-(\d+)', ln)
+            if m and 1790 <= int(m.group(1)) <= 3850:
+                return False
+            continue
+        if ln.startswith(("+++", "---")):
+            continue
+        if TEX_RE.search(ln):
+            return False
+    return True
+
+env_base = os.environ.copy()
+env_base["STNT_BEDROCK_DIR"] = bedrock_dir
+env_base["STNT_REPO_ROOT"] = repo_root
+env_base["STNT_TOOLS_DIR"] = os.path.join(bedrock_dir, "tools")
+env_base["PYTHONDONTWRITEBYTECODE"] = "1"
+
+job_dirs = sorted(os.path.join(jobs_root, d) for d in os.listdir(jobs_root))
+workers = max(1, min(os.cpu_count() or 4, 8))
+
+def run_one(jdir):
+    meta = json.load(open(os.path.join(jdir, "meta.json"), encoding="utf-8"))
+    pack = os.path.join(jdir, "pack")
+    os.makedirs(pack, exist_ok=True)
+    build_py = os.path.join(jdir, "build.py") if meta["build_changed"] else os.path.join(bedrock_dir, "build.py")
+    out = ""
+    if meta["need_build"]:
+        os.symlink(ref_custom, os.path.join(pack, "custom"))
+        cmd = [sys.executable, build_py, "--no-zip", "--out-dir", pack]
+        if meta["build_changed"] and can_reuse_tex(build_py):
+            cmd += ["--reuse-tex", ref_rp]
+        b = subprocess.run(cmd, capture_output=True, text=True, env=env_base)
+        if b.returncode != 0:
+            out = (b.stdout or "") + (b.stderr or "")
+    else:
+        all_touch = meta["changed"] + meta["deleted"]
+        bp_touched = any(p.startswith("bedrock/super_tnt_BP/") for p in all_touch)
+        rp_touched = any(p.startswith("bedrock/super_tnt_RP/") for p in all_touch)
+        custom_touched = any(p.startswith("bedrock/custom/") for p in all_touch)
+        if bp_touched:
+            link_tree(ref_bp, os.path.join(pack, "super_tnt_BP"))
+        else:
+            os.symlink(ref_bp, os.path.join(pack, "super_tnt_BP"))
+        if rp_touched:
+            link_tree(ref_rp, os.path.join(pack, "super_tnt_RP"))
+        else:
+            os.symlink(ref_rp, os.path.join(pack, "super_tnt_RP"))
+        if custom_touched:
+            link_tree(ref_custom, os.path.join(pack, "custom"))
+        else:
+            os.symlink(ref_custom, os.path.join(pack, "custom"))
+        for fp in meta["deleted"]:
+            rel = fp[len("bedrock/"):]
+            tp = os.path.join(pack, rel)
+            if os.path.exists(tp):
+                os.unlink(tp)
+        for fp in meta["changed"]:
+            rel = fp[len("bedrock/"):]
+            tp = os.path.join(pack, rel)
+            os.makedirs(os.path.dirname(tp), exist_ok=True)
+            if os.path.exists(tp):
+                os.unlink(tp)
+            shutil.copy2(os.path.join(jdir, "overlay", fp), tp)
+    if not out:
+        chk_py = os.path.join(jdir, "check_pack.py") if meta.get("chk_changed") else os.path.join(repo_root, "bedrock/tools/check_pack.py")
+        r = subprocess.run(
+            [sys.executable, chk_py,
+             "--pack-root", pack, "--build-py", build_py],
+            capture_output=True, text=True, env=env_base,
+        )
+        out = (r.stdout or "") + (r.stderr or "")
+    ok = bool(re.search(meta["expect"], out))
+    return meta["name"], meta["expect"], ok, out
+
+passed = failed = 0
+with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+    for name, expect, ok, out in ex.map(run_one, job_dirs):
+        if ok:
+            print(f"  YAKALADI  {name}")
+            passed += 1
+        else:
+            print(f"  KACIRDI   {name}  (beklenen: {expect})")
+            for ln in out.strip().splitlines()[:4]:
+                print(f"            {ln}")
+            failed += 1
+
+print()
+print("paket yeniden uretildi")
+print(f"yakalanan {passed} / kacirilan {failed}")
+sys.exit(0 if failed == 0 else 1)
+PYRUN

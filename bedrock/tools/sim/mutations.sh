@@ -10,23 +10,21 @@
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
 BAK=$(mktemp -d)
-trap 'cp "$BAK/build.bak" bedrock/build.py; rm -rf bedrock/__pycache__; python3 bedrock/build.py > /dev/null; rm -rf "$BAK"' EXIT
+trap 'cp "$BAK/build.bak" bedrock/build.py; rm -rf bedrock/__pycache__ "$BAK"' EXIT
 cp bedrock/build.py "$BAK/build.bak"
-pass=0
-fail=0
+mkdir -p "$BAK/jobs"
+JOB_N=0
 
-run() {   # run <ad> <beklenen metin parcasi>
-  rm -rf bedrock/__pycache__
-  python3 bedrock/build.py > /dev/null 2>&1
-  out=$(node bedrock/tools/sim/run.mjs 2>&1)
-  if echo "$out" | grep -q "$2"; then
-    echo "  YAKALADI  $1"
-    pass=$((pass + 1))
-  else
-    echo "  KACIRDI   $1  (beklenen: $2)"
-    echo "$out" | tail -3 | sed 's/^/            /'
-    fail=$((fail + 1))
-  fi
+run() {   # run <ad> <beklenen metin parcasi> — paralel kuyruga al
+  JOB_N=$((JOB_N + 1))
+  local jdir
+  jdir=$(printf "%s/jobs/%03d" "$BAK" "$JOB_N")
+  mkdir -p "$jdir"
+  cp bedrock/build.py "$jdir/build.py"
+  python3 - "$jdir/meta.json" "$1" "$2" <<'PYM'
+import json, sys
+json.dump({"name": sys.argv[2], "expect": sys.argv[3]}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+PYM
 }
 
 echo "sim mutasyonlari:"
@@ -768,5 +766,96 @@ PYX
 run "Craft Baltasi merdiven duvar kontrolu kapali" "komsu duvar yonune"
 cp "$BAK/build.bak" bedrock/build.py
 
-echo "yakalanan $pass / kacirilan $fail"
-[ "$fail" -eq 0 ]
+# Lego Robot mor lazer hasari 3 kalp (6) yerine 2 olsun
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = 'const LEGO_LASER_DMG = 6;'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, 'const LEGO_LASER_DMG = 2;', 1))
+PYX
+run "Lego Robot mor lazer hasari 3 kalp degil" "tam 3 kalp (6) hasar veriyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Lego Robot yari canda can yenileme kapansin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '  if (!job && cur <= maxHp * 0.5 && (robotRegenCd.get(ent.id) || 0) <= now) {'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  if (false && !job && cur <= maxHp * 0.5) {', 1))
+PYX
+run "Lego Robot yari canda yenilenmiyor" "yari canda kendini yeniliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Donusmus Lego Robot'un ust can cubugu (stnt:lego_robot_hud) olusmasin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '    syncLegoRobotHud(p, isLegoRobot);'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    // syncLegoRobotHud kapali', 1))
+PYX
+run "Donusmus Lego Robot ust can cubugu yok" "ust can cubugu (stnt:lego_robot_hud) olusuyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Lego Robot bos elle blok alma kapali -> blok yerden alinmaz
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = 'function robotPickupBlock(pl, block, perm, alreadyBroken) {'
+assert s.count(old) == 1, s.count(old)
+io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, old + ' return false;', 1))
+PYX
+run "Lego Robot bos elle blok almiyor" "dokundugu blogu yerden aliyor"
+cp "$BAK/build.bak" bedrock/build.py
+
+# Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
+python3 - "$BAK/jobs" <<'PYRUN'
+import concurrent.futures, json, os, subprocess, sys
+
+jobs_root = sys.argv[1]
+repo_root = os.getcwd()
+bedrock_dir = os.path.join(repo_root, "bedrock")
+env_base = os.environ.copy()
+env_base["STNT_BEDROCK_DIR"] = bedrock_dir
+env_base["STNT_REPO_ROOT"] = repo_root
+env_base["PYTHONDONTWRITEBYTECODE"] = "1"
+
+job_dirs = sorted(os.path.join(jobs_root, d) for d in os.listdir(jobs_root))
+workers = max(1, min(os.cpu_count() or 4, 8))
+
+def run_one(jdir):
+    meta = json.load(open(os.path.join(jdir, "meta.json"), encoding="utf-8"))
+    b = subprocess.run(
+        [sys.executable, os.path.join(jdir, "build.py"), "--script-only", "--out-dir", jdir],
+        capture_output=True, text=True, env=env_base,
+    )
+    if b.returncode != 0:
+        out = (b.stdout or "") + (b.stderr or "")
+    else:
+        r = subprocess.run(
+            ["node", os.path.join(repo_root, "bedrock/tools/sim/run.mjs"),
+             "--bp", os.path.join(jdir, "super_tnt_BP"),
+             "--stop-on", meta["expect"]],
+            capture_output=True, text=True, env=env_base,
+        )
+        out = (r.stdout or "") + (r.stderr or "")
+    ok = meta["expect"] in out
+    return meta["name"], meta["expect"], ok, out
+
+passed = failed = 0
+with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+    for name, expect, ok, out in ex.map(run_one, job_dirs):
+        if ok:
+            print(f"  YAKALADI  {name}")
+            passed += 1
+        else:
+            print(f"  KACIRDI   {name}  (beklenen: {expect})")
+            for ln in out.strip().splitlines()[-4:]:
+                print(f"            {ln}")
+            failed += 1
+
+print(f"yakalanan {passed} / kacirilan {failed}")
+sys.exit(0 if failed == 0 else 1)
+PYRUN

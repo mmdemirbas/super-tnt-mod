@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.67.0: 72 TNT, 51 blok, 63 eşya, 4 canavar, 135 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.68.0: 72 TNT, 51 blok, 65 eşya, 5 canavar, 136 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -158,6 +158,8 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Dev Zombi Yumurtası | Sağ tıkla — DEV bir zombi çağırır! 250 can, ağır yumruk. |
 | Dev Creeper Yumurtası | Sağ tıkla — DEV bir creeper çağırır! Yaklaşınca kocaman patlar! Patlaması blokları yıkar. |
 | Mutant Warden Yumurtası | Sağ tıkla — DEV bir Mutant Warden çağırır! 500 can, çok tehlikeli! |
+| Lego Robot Yumurtası | Sağ tıkla — Lego Robot çağırır! 200 can, üstte ejderha gibi can çubuğu, gözünden 3 kalp hasarlı mor lazer, 5,5 kalp yumruk, 4 blok zıplama ve canı yarıya inince yenilenir. Dönüşüm Asası ile Lego Robot ol: boş elle bloğa dokun al, boşluğa tıkla fırlat! |
+| Tutulan Blok | Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! Ana kaya ve sandık gibi blokları almaz. |
 | Sarı Araba | Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
 | Kırmızı Araba | Sağ tıkla — gerçekçi kırmızı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
 | Mavi Araba | Sağ tıkla — gerçekçi mavi Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
@@ -182,6 +184,7 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Dev Zombi | 250 | 12 |
 | Dev Creeper | 180 | 8 |
 | Mutant Warden | 500 | 22 |
+| Lego Robot | 200 | 11 |
 
 ## Kılıklar
 
@@ -193,5 +196,5 @@ Dönüşüm Asası ile girilen kılıklar; her biri o canlının hareketini ve g
 | Su | Axolotl, Balon Balığı, Işıklı Mürekkep Balığı, Kaplumbağa, Morina Balığı, Muhafız, Mürekkep Balığı, Somon, Tropikal Balık, Yaşlı Muhafız, Yunus, İribaş |
 | Canavarlar | Creeper, Zombi, İskelet, Enderman, Örümcek, Piglin, Wither İskeleti, Ghast, Slime, Bataklık İskeleti, Blaze, Boğulmuş, Buz İskeleti, Cadı, Endermit, Esinti, Evoker, Gümüş Balığı, Gıcırdak, Hayalet Kuş, Hoglin, Magma Küpü, Mağara Örümceği, Piglin Kabadayı, Ravager, Shulker, Vex, Vindicator, Yağmacı, Zoglin, Zombi At, Zombi Köylü, Zombi Piglin, Çöl Zombisi, İskelet At |
 | Devler | Ender Ejderha, Mutlu Ghast, Warden, Wither |
-| Süper TNT | Dev Creeper, Dev Zombi, Mutant Warden, Ender Send |
+| Süper TNT | Dev Creeper, Dev Zombi, Mutant Warden, Ender Send, Lego Robot |
 | Bloklar | Taş, Kaldırım Taşı, Toprak, Çim, Kum, Çakıl, Meşe Tahtası, Meşe Kütüğü, Yaprak, Cam, Tuğla, Obsidyen, Elmas Bloku, Altın Bloku, Demir Bloku, Zümrüt Bloku, Lapis Bloku, Kömür Bloku, Redstone Bloku, Ametist, Netherrack, Buz, Kar, Balkabağı, Kabak Feneri, Karpuz, Kitaplık, Çalışma Tezgahı, Fırın, TNT, Saman Balyası, Sünger, Kil, Kuvars Bloku, Sakız Bloku, Bal Bloku, Mercan, Sculk, Kaya Katmanı, Beyaz Yün, Kırmızı Yün, Mavi Yün, Sarı Yün, Yeşil Yün, Zeynep TNT, Elmas TNT, Kalp TNT, Nükleer TNT |

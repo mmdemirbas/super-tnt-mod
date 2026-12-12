@@ -33,9 +33,11 @@ step "3/4  betigi calistir" node bedrock/tools/sim/run.mjs
 # Iki betik de kosar; biri bile kacirirsa adim GECMEDI. Eskiden bash -c'nin
 # cikis kodu yalniz son betigin (ve tail'in) kodu idi: mutation_test.sh'daki
 # bir kacirma "hepsi gecti" altinda gizleniyordu — bir kez oldu.
-step "4/4  mutasyonlar" bash -c 'set -o pipefail
-  bash bedrock/tools/mutation_test.sh | tail -2; r1=$?
-  bash bedrock/tools/sim/mutations.sh | tail -2; r2=$?
+step "4/4  mutasyonlar" bash -c '
+  o1=$(bash bedrock/tools/mutation_test.sh 2>&1); r1=$?
+  echo "$o1" | grep -E "KACIRDI|yakalanan|paket yeniden" || echo "$o1" | tail -4
+  o2=$(bash bedrock/tools/sim/mutations.sh 2>&1); r2=$?
+  echo "$o2" | grep -E "KACIRDI|yakalanan" || echo "$o2" | tail -4
   [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]'
 
 printf '\n'

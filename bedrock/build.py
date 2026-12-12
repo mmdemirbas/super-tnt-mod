@@ -44,8 +44,8 @@ K8. Zincirleme taramasi tick'lere yayilir. Tek tick'te (2R+1)^3 blok
 """
 import colorsys, json, math, os, re, shutil, struct, zlib, zipfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+HERE = os.environ.get("STNT_BEDROCK_DIR") or os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get("STNT_REPO_ROOT") or os.path.dirname(HERE)
 JAVA_TEX = os.path.join(ROOT, "src/main/resources/assets/supertntmod/textures/block")
 JAVA_ITEM_TEX = os.path.join(ROOT, "src/main/resources/assets/supertntmod/textures/item")
 
@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 67, 0]
+VERSION = [1, 68, 0]
 MIN_ENGINE = [1, 21, 0]
 
 # ---- Yenilikler ekrani ----------------------------------------------------
@@ -89,6 +89,11 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.68.0": [
+        "Yeni: Lego Robot! Hareketli kol/bacaklı 3B model, üstte ejderha gibi can çubuğu ve 4 blok zıplama!",
+        "Gözünden 3 kalp mor lazer atar, 5,5 kalp vurur, canı yarıya inince kendini yeniler.",
+        "Dönüşüm Asası ile Lego Robot ol: çömelince mor lazer at; boş elle bloğa dokun al, boşluğa tıkla fırlat!",
+    ],
     "1.67.0": [
         "Craft Baltası ile merdiven (ladder) doldururken merdivenler artık kırılmıyor; duvar yönünü koruyup duvara tutunuyor.",
         "Craft Baltası merdiven, basamak ve kütük gibi yönlü blokların baktığı yönü de artık koruyor.",
@@ -545,6 +550,16 @@ MORPHS_OWN = [
          geo="geometry.ender_send", tex="textures/entity/ender_send",
          mat="entity_emissive_alpha", scale=1.4, pas=["resistance", 1], act="teleport",
          pow=dict(range=96, cd=30)),
+    # Gercek Lego robottan modellenen 3B boss + morph. Kol/bacak yuruyus animasyonu
+    # hem mob'da hem donusmus oyuncuda calisir; pasif 4 blok ziplama (jump_boost 3 -> 4.15 blok),
+    # comelince gozden 3 kalp (6 hasar) mor lazer, elle vurus 5.5 kalp (11 hasar),
+    # ustte ejderha tarzi can cubugu ve yari canda can yenileme.
+    dict(key="lego_robot", n=88, tr="Lego Robot", cat="Süper TNT", ns="stnt",
+         geo="geometry.stnt_lego_robot", tex="textures/entity/lego_robot",
+         mat="entity_emissive_alpha", scale=1.15,
+         anim="animation.stnt_lego_robot.move",
+         pas=["jump_boost", 3], act="purple_laser",
+         pow=dict(range=28, damage=6, cd=20)),
 ]
 # ------------------------------------------------------------- BLOK KILIGI
 # Oyuncuyu bir BLOGA benzetir. Mob morph'lariyla ayni makine: tek fark geometry
@@ -667,6 +682,7 @@ ACT_TIP = {
     "sonic": "çömel → ses saldırısı",
     "smash": "çömel → yer sarsıntısı",
     "float": "çömel → havaya süzül",
+    "purple_laser": "çömel → gözden mor lazer",
 }
 PAS_TIP = {
     "resistance": "dayanıklılık",
@@ -1653,6 +1669,20 @@ ITEMS = [
          trtip="Sağ tıkla — DEV bir Mutant Warden çağırır! 500 can, çok tehlikeli!",
          entip="Right-click - summons a GIANT Mutant Warden! 500 HP, very dangerous!",
          color=(40, 70, 82), spawn="stnt:mutant_warden"),
+    dict(id="lego_robot_yumurta", tr="Lego Robot Yumurtası", en="Lego Robot Egg", kind="spawn_egg",
+         trtip="Sağ tıkla — Lego Robot çağırır! 200 can, üstte ejderha gibi can çubuğu, "
+               "gözünden 3 kalp hasarlı mor lazer, 5,5 kalp yumruk, 4 blok zıplama ve canı yarıya inince yenilenir. "
+               "Dönüşüm Asası ile Lego Robot ol: boş elle bloğa dokun al, boşluğa tıkla fırlat!",
+         entip="Right-click - summons the Lego Robot! 200 HP, dragon-style top boss bar, "
+               "3-heart purple eye laser, 5.5-heart punch, 4-block jump, and regenerates at half health. "
+               "Become the Lego Robot with the Morph Wand: tap a block empty-handed to grab, click air to throw!",
+         color=(104, 26, 26), spawn="stnt:lego_robot"),
+    dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast",
+         trtip="Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! "
+               "Ana kaya ve sandık gibi blokları almaz.",
+         entip="Picked up empty-handed while morphed as the Lego Robot; click air to hurl it where you look! "
+               "Does not grab bedrock or containers.",
+         color=(132, 90, 210), action=dict(type="robot_throw")),
 ]
 
 # ---- Murat 131 Araba serisi (8 renk; ortak 3B geometri ve animasyon)
@@ -1787,6 +1817,17 @@ MONSTERS = [
     # 7,4 bloka cikip kapali alanda tavana girerdi.
     dict(id="mutant_warden", mirror="mutant_warden", hp=500, scale=1.6, dmg=22, cw=1.7, ch=8.5,
          extra={"minecraft:knockback_resistance": {"value": 0.9}}),
+    # Gercek Lego robot 3B modeli (bedrock/tools/gen_lego_robot.py): hareketli
+    # kol/bacak, 200 can + ejderha tarzi ust can cubugu, 5.5 kalp (11) yumruk,
+    # 4 blok ziplama (jump_power 0.82 + dusme hasari yok), gozden 3 kalp (6)
+    # mor lazer ve yari canda can yenileme (betikte).
+    dict(id="lego_robot", custom_dir="lego_robot", hp=200, scale=1.5, dmg=11, cw=1.5, ch=3.0,
+         extra={
+             "minecraft:knockback_resistance": {"value": 0.75},
+             "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": "Lego Robot"},
+             "minecraft:jump.static": {"jump_power": 0.82},
+             "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
+         }),
 ]
 
 
@@ -2161,6 +2202,8 @@ FIRE_TICKS_PER_FRAME = 2      # kare basina tick (20 tick = 1 sn)
 
 
 def fire_texture(path, base, src=None):
+    if _try_reuse_png(path):
+        return
     """Ates bloklari icin ANIMASYONLU alev dokusu (16 x 16*N, RGBA).
 
     Elle cizilmis alev BOZULMAZ: kaynak doku varsa kareler ondan turetilir.
@@ -2267,6 +2310,8 @@ def _portal_vortex_grid(frames):
 
 
 def portal_vortex_texture(path, base):
+    if _try_reuse_png(path):
+        return
     """Portal Silahi kapilari icin 32x32xN animasyonlu saydam girdap dokusu.
 
     Oval disi tam saydam; kenarda canli neon plazma halkasi, icinde kesintisiz
@@ -2310,6 +2355,8 @@ def portal_vortex_texture(path, base):
 
 
 def portal_frame_texture(path, base):
+    if _try_reuse_png(path):
+        return
     """Portal kemeri cercevesi (16x16 opak): koyu obsidyen-titanyum govde,
     ortada portal renginde parlak enerji hatti.
 
@@ -2353,6 +2400,8 @@ def portal_frame_texture(path, base):
 
 
 def decor_texture(path, base, kind):
+    if _try_reuse_png(path):
+        return
     """TNT-olmayan blok dokusu. glow=parlak, plate=cizgili, anvil=ors.
     Lego duz govdedir: cikintilar dokuda degil geometride (geometry.stnt_lego)."""
     rows = []
@@ -3082,6 +3131,10 @@ RECIPES = {
     "dev_zombi_yumurta":     dict(pattern=["RRR", "RER", "RRR"], key={"R": "minecraft:rotten_flesh", "E": "minecraft:egg"}),
     "dev_creeper_yumurta":   dict(pattern=["GGG", "GEG", "GGG"], key={"G": "minecraft:gunpowder", "E": "minecraft:egg"}),
     "mutant_warden_yumurta": dict(pattern=["SSS", "SES", "SSS"], key={"S": "minecraft:echo_shard", "E": "minecraft:egg"}),
+    "lego_robot_yumurta":    dict(pattern=["GAG", "IEI", "RBR"],
+                                  key={"G": "minecraft:green_wool", "A": "minecraft:amethyst_shard",
+                                       "I": "minecraft:iron_ingot", "E": "minecraft:egg",
+                                       "R": "minecraft:red_wool", "B": "minecraft:blue_wool"}),
     # --- sahte elmas takimi: tahta aleti camgobegi boyayla "elmas" gosteriyoruz
     "sahte_elmas_kilic":  dict(pattern=["WC"], key={"W": "minecraft:wooden_sword", "C": "minecraft:cyan_dye"}),
     "sahte_elmas_kazma":  dict(pattern=["WC"], key={"W": "minecraft:wooden_pickaxe", "C": "minecraft:cyan_dye"}),
@@ -3149,6 +3202,7 @@ NO_RECIPE = {
     "iki_yuz_tl": "para; patlamadan dusuyor, yapilmiyor",
     "ender_atesi": "Ender Cakmagi yakiyor, elde yapilmiyor",
     "altin_atesi": "Altin Flint yakiyor, elde yapilmiyor",
+    "robot_blogu": "Lego Robot yerden blok alinca eline gelir, elle yapilmaz",
     **{f"portal_{i}": "Portal Silahi aciyor, elde yapilmiyor" for i in range(8)},
 }
 
@@ -3559,6 +3613,8 @@ def draw_glyph(rows, glyph, base):
 
 
 def tnt_face(path, base, face="side", glyph=None):
+    if _try_reuse_png(path):
+        return
     """TNT sablonunu hedef renge boyar; yan yuze amblemini basar."""
     rows = recolor(template_face(face), base)
     if glyph:
@@ -3639,6 +3695,8 @@ def pack_icon(path, base):
 
 
 def compose_entity_texture(t, dst):
+    if _try_reuse_png(dst):
+        return
     """Blok yuzlerinden varlik dokusu (64x32) uretir.
 
     MC kutu-UV duzeni, 16x16x16 kup, uv [0,0]:
@@ -3804,8 +3862,158 @@ def check_uuids():
         raise SystemExit("UUID'ler benzersiz olmali: " + str(all_ids))
 
 
-def build():
+_REUSE_TEX = None
+
+
+def _try_reuse_png(dst):
+    """Paralel mutasyonlarda dokusu degismeyen PNG'leri referans RP'den hardlinkle."""
+    if not _REUSE_TEX:
+        return False
+    try:
+        rel = os.path.relpath(dst, RP)
+    except ValueError:
+        return False
+    if rel.startswith(".."):
+        return False
+    src = os.path.join(_REUSE_TEX, rel)
+    if os.path.exists(src):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.exists(dst):
+            os.unlink(dst)
+        os.link(src, dst)
+        return True
+    return False
+
+
+def build(out_dir=None, no_zip=False, script_only=False, reuse_tex=None):
+    global BP, RP, OUT, _REUSE_TEX
+    old_dirs = (BP, RP, OUT, _REUSE_TEX)
+    if out_dir:
+        BP = os.path.join(out_dir, "super_tnt_BP")
+        RP = os.path.join(out_dir, "super_tnt_RP")
+        OUT = os.path.join(out_dir, "out")
+    _REUSE_TEX = reuse_tex
+    try:
+        return _build_impl(no_zip=no_zip, script_only=script_only)
+    finally:
+        BP, RP, OUT, _REUSE_TEX = old_dirs
+
+
+def _write_player_bp():
+    all_groups = [f"st:size_{i}" for i in SIZE_TABLE]
+    size_groups, size_events = {}, {}
+    for i, (scale, cw, ch) in SIZE_TABLE.items():
+        size_groups[f"st:size_{i}"] = {"minecraft:collision_box": {"width": cw, "height": ch}}
+        size_events[f"st:size_{i}"] = {
+            "set_property": {"st:size": i},
+            "add": {"component_groups": [f"st:size_{i}"]},
+            "remove": {"component_groups": [g for g in all_groups if g != f"st:size_{i}"]}}
+    atk_groups = {
+        "st:atk_default": {"minecraft:attack": {"damage": 1}},
+        "st:atk_lego_robot": {"minecraft:attack": {"damage": 11}},
+    }
+    morph_events = {}
+    if MORPHS:
+        morph_events["st:morph_human"] = {
+            "set_property": {"st:morph": 0},
+            "add": {"component_groups": ["st:atk_default"]},
+            "remove": {"component_groups": ["st:atk_lego_robot"]},
+        }
+        for mo in MORPHS:
+            if mo["key"] == "lego_robot":
+                morph_events[f"st:morph_{mo['key']}"] = {
+                    "set_property": {"st:morph": mo['n']},
+                    "add": {"component_groups": ["st:atk_lego_robot"]},
+                    "remove": {"component_groups": ["st:atk_default"]},
+                }
+            else:
+                morph_events[f"st:morph_{mo['key']}"] = {
+                    "set_property": {"st:morph": mo['n']},
+                    "add": {"component_groups": ["st:atk_default"]},
+                    "remove": {"component_groups": ["st:atk_lego_robot"]},
+                }
+    _, def_cw, def_ch = SIZE_TABLE[SIZE_DEFAULT]
+    w(os.path.join(BP, "entities/player.json"), {
+        "format_version": "1.21.0",
+        "minecraft:entity": {
+            "description": {
+                "identifier": "minecraft:player",
+                "is_spawnable": False, "is_summonable": False, "is_experimental": False,
+                "properties": {
+                    "st:size": {"type": "int", "range": [0, 4],
+                                "default": SIZE_DEFAULT, "client_sync": True},
+                    **({"st:morph": {"type": "int", "range": [0, len(MORPHS)],
+                                     "default": 0, "client_sync": True}} if MORPHS else {})}},
+            "components": {**PLAYER_BASE,
+                           "minecraft:collision_box": {"width": def_cw, "height": def_ch}},
+            "component_groups": {**size_groups, **atk_groups},
+            "events": {**size_events, **morph_events},
+        },
+    })
+
+
+def _write_main_js():
+    spec = {t['id']: t['effect'] for t in TNTS}
+    tips = {r['id']: r['tr'] for r in TNTS + ITEMS + BLOCKS}
+    tiptext = {r['id']: tooltip(r, "tr") for r in TNTS + ITEMS + BLOCKS}
+    guide = [{"cat": "TNT'ler", "ids": [t['id'] for t in TNTS]},
+             {"cat": "Eşyalar", "ids": [i['id'] for i in ITEMS]},
+             {"cat": "Bloklar", "ids": [b['id'] for b in BLOCKS]}]
+    item_actions = {it['id']: it['action'] for it in ITEMS if it.get('action')}
+    fake_tools = {f"stnt:{f['id']}": f['wood'] for f in FAKE_TOOLS}
+    fake_names = {f"stnt:{f['id']}": f['woodtr'] for f in FAKE_TOOLS}
+    script = SCRIPT_TEMPLATE.replace("__SPEC__", json.dumps(spec, indent=2)) \
+                            .replace("__NAMES__", json.dumps(tips, ensure_ascii=False)) \
+                            .replace("__TIPS__", json.dumps(tiptext, ensure_ascii=False)) \
+                            .replace("__ITEM_IDS__", json.dumps([i['id'] for i in ITEMS])) \
+                            .replace("__CAR_IDS__", json.dumps([f"stnt:{c['id']}" for c in CARS])) \
+                            .replace("__ITEM_ACTIONS__", json.dumps(item_actions)) \
+                            .replace("__FAKE_TOOLS__", json.dumps(fake_tools)) \
+                            .replace("__FAKE_NAMES__", json.dumps(fake_names, ensure_ascii=False)) \
+                            .replace("__GUIDE__", json.dumps(guide, ensure_ascii=False)) \
+                            .replace("__MORPH_FORMS__", json.dumps(
+                                [{"cat": c, "items": [{"ev": f"st:morph_{mo['key']}", "name": mo['tr']}
+                                                      for mo in MORPHS if mo['cat'] == c]}
+                                 for c in MORPH_CATS],
+                                ensure_ascii=False)) \
+                            .replace("__TREE_WOOD__", json.dumps(TREE_WOOD)) \
+                            .replace("__SIZE_DEFAULT__", str(SIZE_DEFAULT)) \
+                            .replace("__MORPH_HINT__", json.dumps(MORPH_HINT, ensure_ascii=False)) \
+                            .replace("__BLOCK_MORPH_MAP__", json.dumps(BLOCK_MORPH_MAP, ensure_ascii=False)) \
+                            .replace("__FOREVER_TICKS__", str(FOREVER_TICKS)) \
+                            .replace("__FOREVER_EVERY__", str(FOREVER_EVERY)) \
+                            .replace("__BOOST_AMP__", str(BOOST_AMP)) \
+                            .replace("__BOOST_HP__", str(BOOST_HP)) \
+                            .replace("__MORPH_ABIL__", json.dumps(
+                                {mo['n']: {k: mo[k] for k in ("pas", "act", "pow") if k in mo}
+                                 for mo in MORPHS if 'pas' in mo or 'act' in mo},
+                                ensure_ascii=False)) \
+                            .replace("__FUSE__", str(FUSE_TICKS)) \
+                            .replace("__VER_STR__", VER_STR) \
+                            .replace("__CHANGES__", json.dumps(CHANGES, ensure_ascii=False)) \
+                            .replace("__CREDITS__", CREDITS) \
+                            .replace("__ENDER_FIRE__", json.dumps(ENDER_FIRE)) \
+                            .replace("__GOLD_FIRE__", json.dumps(GOLD_FIRE)) \
+                            .replace("__UNENDING__", json.dumps(UNENDING, ensure_ascii=False)) \
+                            .replace("__PORTAL_N__", str(len(PORTAL_COLORS))) \
+                            .replace("__PORTAL_NAMES__", json.dumps([n for n, _ in PORTAL_COLORS], ensure_ascii=False)) \
+                            .replace("__SIZE_SCALES__", json.dumps({i: SIZE_TABLE[i][0] for i in SIZE_TABLE})) \
+                            .replace("__SIZE_CAM_FWD__", json.dumps(SIZE_CAM_FWD)) \
+                            .replace("__SIZE_H__", json.dumps({i: SIZE_TABLE[i][2] for i in SIZE_TABLE})) \
+                            .replace("__BLOCK_MORPH_BY_N__", json.dumps(
+                                {m["n"]: f"st:morph_{m['key']}" for m in BLOCK_MORPHS}, ensure_ascii=False)) \
+                            .replace("__LEGO_ROBOT_N__", str(next(m["n"] for m in MORPHS_OWN if m["key"] == "lego_robot"))) \
+                            .replace("__MORPH_MAP__", json.dumps(MORPH_MAP, ensure_ascii=False))
+    os.makedirs(os.path.join(BP, "scripts"), exist_ok=True)
+    open(os.path.join(BP, "scripts/main.js"), 'w', encoding='utf-8').write(script)
+
+
+def _build_impl(no_zip=False, script_only=False):
     check_uuids()
+    if script_only:
+        _write_player_bp()
+        _write_main_js()
+        return None
     for d in (BP, RP, OUT):
         if os.path.exists(d):
             shutil.rmtree(d)
@@ -3941,6 +4149,7 @@ def build():
         src = os.path.join(JAVA_ITEM_TEX, f"{jtex}.png")
         custom_icon = next(
             (p for p in (os.path.join(HERE, f"custom/araba/{it['id']}_icon.png"),
+                         os.path.join(HERE, f"custom/lego_robot/{it['id'].replace('_yumurta', '')}_icon.png"),
                          os.path.join(HERE, f"custom/{it['id']}_icon.png"))
              if os.path.exists(p)),
             None,
@@ -4426,6 +4635,32 @@ def build():
                 os.makedirs(tex_dst, exist_ok=True)
                 for tf in sorted(os.listdir(tex_src)):
                     shutil.copy(os.path.join(tex_src, tf), os.path.join(tex_dst, tf))
+        elif m.get('custom_dir'):
+            # OZGUN yuksek ayrintili 3B model + doku + animasyon (gen_lego_robot.py).
+            cdir = os.path.join(HERE, "custom", m['custom_dir'])
+            os.makedirs(os.path.join(RP, "models/entity"), exist_ok=True)
+            os.makedirs(os.path.join(RP, "animations"), exist_ok=True)
+            os.makedirs(os.path.join(RP, "textures/entity"), exist_ok=True)
+            shutil.copy(os.path.join(HERE, f"custom/{m['id']}.geo.json"),
+                        os.path.join(RP, f"models/entity/{m['id']}.geo.json"))
+            shutil.copy(os.path.join(HERE, f"custom/{m['id']}.animation.json"),
+                        os.path.join(RP, f"animations/{m['id']}.animation.json"))
+            shutil.copy(os.path.join(cdir, f"{m['id']}.png"),
+                        os.path.join(RP, f"textures/entity/{m['id']}.png"))
+            w(os.path.join(RP, f"entity/{m['id']}.json"), {
+                "format_version": "1.10.0",
+                "minecraft:client_entity": {
+                    "description": {
+                        "identifier": f"stnt:{m['id']}",
+                        "materials": {"default": "entity_emissive_alpha"},
+                        "textures": {"default": f"textures/entity/{m['id']}"},
+                        "geometry": {"default": f"geometry.stnt_{m['id']}"},
+                        "animations": {"move": f"animation.stnt_{m['id']}.move"},
+                        "scripts": {"animate": ["move"]},
+                        "render_controllers": ["controller.render.default"],
+                    },
+                },
+            })
         elif m.get('custom'):
             # OZGUN model + OZGUN doku, ama animasyon VANILLA MOB TEKNIGIYLE:
             # scripts.pre_animation query.modified_distance_moved'dan bacak/kol
@@ -4477,6 +4712,53 @@ def build():
                 },
             })
 
+    # ---------- Lego Robot yardimci varlik (morphed oyuncunun ejderha-tarzi can cubugu)
+    # + mor lazer parcacigi + robot lazer/yenilenme sesleri.
+    os.makedirs(os.path.join(RP, "particles"), exist_ok=True)
+    os.makedirs(os.path.join(RP, "textures/particle"), exist_ok=True)
+    os.makedirs(os.path.join(RP, "sounds/stnt"), exist_ok=True)
+    shutil.copy(os.path.join(HERE, "custom/lego_robot_hud.geo.json"),
+                os.path.join(RP, "models/entity/lego_robot_hud.geo.json"))
+    shutil.copy(os.path.join(HERE, "custom/lego_robot/purple_laser.particle.json"),
+                os.path.join(RP, "particles/purple_laser.particle.json"))
+    shutil.copy(os.path.join(HERE, "custom/lego_robot/stnt_purple_laser.png"),
+                os.path.join(RP, "textures/particle/stnt_purple_laser.png"))
+    for snd in ("robot_laser", "robot_heal"):
+        shutil.copy(os.path.join(HERE, f"custom/lego_robot/{snd}.ogg"),
+                    os.path.join(RP, f"sounds/stnt/{snd}.ogg"))
+    w(os.path.join(BP, "entities/lego_robot_hud.json"), {
+        "format_version": "1.21.0",
+        "minecraft:entity": {
+            "description": {
+                "identifier": "stnt:lego_robot_hud",
+                "is_spawnable": False,
+                "is_summonable": True,
+                "is_experimental": False,
+            },
+            "components": {
+                "minecraft:type_family": {"family": ["inanimate", "lego_robot_hud"]},
+                "minecraft:health": {"value": 1000, "max": 1000},
+                "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": "Lego Robot"},
+                "minecraft:collision_box": {"width": 0.0, "height": 0.0},
+                "minecraft:physics": {"has_gravity": False, "has_collision": False},
+                "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+                "minecraft:damage_sensor": {"triggers": [{"deals_damage": False}]},
+            },
+        },
+    })
+    w(os.path.join(RP, "entity/lego_robot_hud.json"), {
+        "format_version": "1.10.0",
+        "minecraft:client_entity": {
+            "description": {
+                "identifier": "stnt:lego_robot_hud",
+                "materials": {"default": "entity_alphatest"},
+                "textures": {"default": "textures/entity/lego_robot"},
+                "geometry": {"default": "geometry.stnt_lego_robot_hud"},
+                "render_controllers": ["controller.render.default"],
+            },
+        },
+    })
+
     # ---------- araclar: Murat 131 (8 renk, ortak 3B geometri ve animasyon)
     # Gercekci 3B model + 1024x1024 puruzsuz dokular (bedrock/tools/gen_sari_araba.py).
     # Icine binince oyuncu koltuga oturur (vanilla riding.* + riding_y_offset -3px)
@@ -4510,6 +4792,14 @@ def build():
             "stnt.car.horn": {
                 "category": "neutral",
                 "sounds": [{"name": "sounds/stnt/car_horn", "volume": 1.0, "pitch": 1.0}],
+            },
+            "stnt.robot.laser": {
+                "category": "hostile",
+                "sounds": [{"name": "sounds/stnt/robot_laser", "volume": 1.0, "pitch": 1.0}],
+            },
+            "stnt.robot.heal": {
+                "category": "neutral",
+                "sounds": [{"name": "sounds/stnt/robot_heal", "volume": 1.0, "pitch": 1.0}],
             },
         },
     })
@@ -4671,50 +4961,14 @@ def build():
             for car in CARS:
                 lines.append(f"entity.stnt:{car['id']}.name=" + (f"{car['tr']} (Murat 131)" if lang == "tr_TR" else car["en"]))
                 lines.append(f"action.hint.exit.stnt:{car['id']}=" + ("İnmek için eğil" if lang == "tr_TR" else "Sneak to exit"))
+            lines.append("entity.stnt:lego_robot.name=Lego Robot")
+            lines.append("entity.stnt:lego_robot_hud.name=Lego Robot")
             open(os.path.join(pack, f"texts/{lang}.lang"), 'w',
                  encoding='utf-8').write("\n".join(lines) + "\n")
 
     # ---------- oyuncu boyutu (kucultme/buyutme altyapisi)
-    # BP: st:size ozelligi + her kademe icin collision_box component_group +
-    #     olaylar (triggerEvent ile kademe secilir).
-    # RP: VANILLA client_entity (Mojang bedrock-samples) + kademe olcegi.
-    #     Vanilla alt-varliklar (humanoid geometry, 72 animasyon, render
-    #     controller'lari) MC tarafindan saglanir; sadece client_entity
-    #     override edilir, boylece oyuncu bozulmaz — yalniz gorsel olcek eklenir.
-    # player.json paketler arasi BIRLESMEZ: bu ozellik MorphX ile ayni dunyada
-    #     cakisir (ustteki paket kazanir), ayri dunyalarda ikisi de calisir.
-    all_groups = [f"st:size_{i}" for i in SIZE_TABLE]
-    size_groups, size_events = {}, {}
-    for i, (scale, cw, ch) in SIZE_TABLE.items():
-        size_groups[f"st:size_{i}"] = {"minecraft:collision_box": {"width": cw, "height": ch}}
-        size_events[f"st:size_{i}"] = {
-            "set_property": {"st:size": i},
-            "add": {"component_groups": [f"st:size_{i}"]},
-            "remove": {"component_groups": [g for g in all_groups if g != f"st:size_{i}"]}}
-    # morph olaylari (MORPHS bossa hic uretilmez -> morph tamamen kapali).
-    morph_events = {}
-    if MORPHS:
-        morph_events["st:morph_human"] = {"set_property": {"st:morph": 0}}
-        for mo in MORPHS:
-            morph_events[f"st:morph_{mo['key']}"] = {"set_property": {"st:morph": mo['n']}}
-    _, def_cw, def_ch = SIZE_TABLE[SIZE_DEFAULT]
-    w(os.path.join(BP, "entities/player.json"), {
-        "format_version": "1.21.0",
-        "minecraft:entity": {
-            "description": {
-                "identifier": "minecraft:player",
-                "is_spawnable": False, "is_summonable": False, "is_experimental": False,
-                "properties": {
-                    "st:size": {"type": "int", "range": [0, 4],
-                                "default": SIZE_DEFAULT, "client_sync": True},
-                    **({"st:morph": {"type": "int", "range": [0, len(MORPHS)],
-                                     "default": 0, "client_sync": True}} if MORPHS else {})}},
-            "components": {**PLAYER_BASE,
-                           "minecraft:collision_box": {"width": def_cw, "height": def_ch}},
-            "component_groups": size_groups,
-            "events": {**size_events, **morph_events},
-        },
-    })
+    # BP: st:size + st:morph + Lego Robot 5.5 kalp (11) saldiri grubu (_write_player_bp).
+    _write_player_bp()
     # MorphX ile ayni bos loot (oyuncu olunce ekstra drop olmasin)
     w(os.path.join(BP, "loot_tables/empty.json"), {"pools": []})
     # RP: vanilla client_entity + kademe olcek carpani (render-Molang).
@@ -4785,6 +5039,13 @@ def build():
                 rp_desc["animations"][f"pose_{mo['key']}"] = f"animation.stnt.pose.{mo['key']}"
                 rp_desc["scripts"]["animate"].append(
                     {f"pose_{mo['key']}": f"query.property('st:morph') == {mo['n']}"})
+        # Ozel yuruyus/saldiri animasyonlu morph'lar (ornek: Lego Robot kol/bacak hareketi)
+        for mo in MORPHS:
+            if mo.get('anim'):
+                akey = f"anim_{mo['key']}"
+                rp_desc["animations"][akey] = mo['anim']
+                rp_desc["scripts"]["animate"].append(
+                    {akey: f"query.property('st:morph') == {mo['n']}"})
     w(os.path.join(RP, "entity/player.json"), rp_player)
 
     # ---- morph render controller dosyasi (SADECE MORPHS doluysa)
@@ -4804,62 +5065,7 @@ def build():
           {"format_version": "1.10.0", "render_controllers": morph_rc})
 
     # ---------- script
-    spec = {t['id']: t['effect'] for t in TNTS}
-    # NAMES/TIPS eskiden yalniz TNT'leri tasiyordu: cocuk elinde bir esya ya da
-    # blok tutunca eylem cubuginda HICBIR sey gormuyordu. Bedrock'ta ozel
-    # esyanin baska bir ipucu yeri de yok, yani o esyalarin aciklamasi oyunda
-    # hic okunamiyordu. Artik ucu de burada.
-    tips = {r['id']: r['tr'] for r in TNTS + ITEMS + BLOCKS}
-    tiptext = {r['id']: tooltip(r, "tr") for r in TNTS + ITEMS + BLOCKS}
-    guide = [{"cat": "TNT'ler", "ids": [t['id'] for t in TNTS]},
-             {"cat": "Eşyalar", "ids": [i['id'] for i in ITEMS]},
-             {"cat": "Bloklar", "ids": [b['id'] for b in BLOCKS]}]
-    item_actions = {it['id']: it['action'] for it in ITEMS if it.get('action')}
-    fake_tools = {f"stnt:{f['id']}": f['wood'] for f in FAKE_TOOLS}
-    fake_names = {f"stnt:{f['id']}": f['woodtr'] for f in FAKE_TOOLS}
-    script = SCRIPT_TEMPLATE.replace("__SPEC__", json.dumps(spec, indent=2)) \
-                            .replace("__NAMES__", json.dumps(tips, ensure_ascii=False)) \
-                            .replace("__TIPS__", json.dumps(tiptext, ensure_ascii=False)) \
-                            .replace("__ITEM_IDS__", json.dumps([i['id'] for i in ITEMS])) \
-                            .replace("__CAR_IDS__", json.dumps([f"stnt:{c['id']}" for c in CARS])) \
-                            .replace("__ITEM_ACTIONS__", json.dumps(item_actions)) \
-                            .replace("__FAKE_TOOLS__", json.dumps(fake_tools)) \
-                            .replace("__FAKE_NAMES__", json.dumps(fake_names, ensure_ascii=False)) \
-                            .replace("__GUIDE__", json.dumps(guide, ensure_ascii=False)) \
-                            .replace("__MORPH_FORMS__", json.dumps(
-                                [{"cat": c, "items": [{"ev": f"st:morph_{mo['key']}", "name": mo['tr']}
-                                                      for mo in MORPHS if mo['cat'] == c]}
-                                 for c in MORPH_CATS],
-                                ensure_ascii=False)) \
-                            .replace("__TREE_WOOD__", json.dumps(TREE_WOOD)) \
-                            .replace("__SIZE_DEFAULT__", str(SIZE_DEFAULT)) \
-                            .replace("__MORPH_HINT__", json.dumps(MORPH_HINT, ensure_ascii=False)) \
-                            .replace("__BLOCK_MORPH_MAP__", json.dumps(BLOCK_MORPH_MAP, ensure_ascii=False)) \
-                            .replace("__FOREVER_TICKS__", str(FOREVER_TICKS)) \
-                            .replace("__FOREVER_EVERY__", str(FOREVER_EVERY)) \
-                            .replace("__BOOST_AMP__", str(BOOST_AMP)) \
-                            .replace("__BOOST_HP__", str(BOOST_HP)) \
-                            .replace("__MORPH_ABIL__", json.dumps(
-                                {mo['n']: {k: mo[k] for k in ("pas", "act", "pow") if k in mo}
-                                 for mo in MORPHS if 'pas' in mo or 'act' in mo},
-                                ensure_ascii=False)) \
-                            .replace("__FUSE__", str(FUSE_TICKS)) \
-                            .replace("__VER_STR__", VER_STR) \
-                            .replace("__CHANGES__", json.dumps(CHANGES, ensure_ascii=False)) \
-                            .replace("__CREDITS__", CREDITS) \
-                            .replace("__ENDER_FIRE__", json.dumps(ENDER_FIRE)) \
-                            .replace("__GOLD_FIRE__", json.dumps(GOLD_FIRE)) \
-                            .replace("__UNENDING__", json.dumps(UNENDING, ensure_ascii=False)) \
-                            .replace("__PORTAL_N__", str(len(PORTAL_COLORS))) \
-                            .replace("__PORTAL_NAMES__", json.dumps([n for n, _ in PORTAL_COLORS], ensure_ascii=False)) \
-                            .replace("__SIZE_SCALES__", json.dumps({i: SIZE_TABLE[i][0] for i in SIZE_TABLE})) \
-                            .replace("__SIZE_CAM_FWD__", json.dumps(SIZE_CAM_FWD)) \
-                            .replace("__SIZE_H__", json.dumps({i: SIZE_TABLE[i][2] for i in SIZE_TABLE})) \
-                            .replace("__BLOCK_MORPH_BY_N__", json.dumps(
-                                {m["n"]: f"st:morph_{m['key']}" for m in BLOCK_MORPHS}, ensure_ascii=False)) \
-                            .replace("__MORPH_MAP__", json.dumps(MORPH_MAP, ensure_ascii=False))
-    os.makedirs(os.path.join(BP, "scripts"), exist_ok=True)
-    open(os.path.join(BP, "scripts/main.js"), 'w', encoding='utf-8').write(script)
+    _write_main_js()
 
     # ---------- manifest son kontrol
     # Bir kez script modulunde "language" eksikti ve MC tum davranis paketini
@@ -4877,6 +5083,8 @@ def build():
     print("manifest kontrol: gecti")
 
     # ---------- paketle
+    if no_zip:
+        return None
     os.makedirs(OUT, exist_ok=True)
     target = os.path.join(OUT, "SuperTNT.mcaddon")
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -4913,6 +5121,7 @@ const MORPH_HINT = __MORPH_HINT__;     // st:morph_<mob> olayi -> eylem cubugu m
 const BLOCK_MORPH_MAP = __BLOCK_MORPH_MAP__;   // kirilan blok -> blok kiligi olayi
 const BLOCK_MORPH_EVENTS = new Set(Object.values(BLOCK_MORPH_MAP));
 const MORPH_MAP = __MORPH_MAP__;   // mob typeId -> st:morph_<key> olayi
+const LEGO_ROBOT_N = __LEGO_ROBOT_N__; // Lego Robot morph numarasi
 const SIZE_SCALES = __SIZE_SCALES__;   // st:size kademe -> gorsel olcek
 const FUSE = __FUSE__;
 
@@ -5003,7 +5212,7 @@ system.runInterval(() => {
 const sonicCd = new Map();
 const CRAFT_AXE_MAX = 20000;        // ~27x27x27; kabul edilen en buyuk alan
 const CRAFT_AXE_PER_TICK = 700;     // tick basina BAKILAN konum (paketin deseni)
-const SONIC_SKIP = { "minecraft:item": 1, "minecraft:xp_orb": 1, "minecraft:xp_bottle": 1 };
+const SONIC_SKIP = { "minecraft:item": 1, "minecraft:xp_orb": 1, "minecraft:xp_bottle": 1, "stnt:lego_robot_hud": 1 };
 
 function sonicBoom(player, a) {
   const dim = player.dimension, v = player.getViewDirection(), s = player.getHeadLocation();
@@ -5372,6 +5581,10 @@ function itemAction(player, a) {
   const dim = player.dimension;
   try {
     switch (a.type) {
+      case "robot_throw": {
+        robotThrowBlock(player);
+        break;
+      }
       case "morph_reset": {
         // Bir moba BAKIYORSAN dogrudan ona donus, yoksa menuyu ac (insana
         // donmek menunun ilk maddesi). Eskiden bu dal moba bakarken hicbir sey
@@ -6123,7 +6336,7 @@ system.runInterval(() => {
       let near = [];
       try { near = dim.getEntities({ location: hitCenter, maxDistance: 2.8 }) || []; } catch (e) {}
       for (const e of near) {
-        if (!e || e.id === car.id || e.typeId === "minecraft:player") continue;
+        if (!e || e.id === car.id || e.typeId === "minecraft:player" || e.typeId === "stnt:lego_robot_hud") continue;
         if (CAR_IDS.has(e.typeId) || riderIds.has(e.id)) continue;
         if ((carHitCd.get(e.id) || 0) > now) continue;
         let hp;
@@ -6350,9 +6563,156 @@ world.afterEvents.entityHitEntity.subscribe((ev) => {
 // Tablo build.py'de MORPHS'tan uretilir; yetenekler st:morph SAYISINA elle
 // yazilmaz — mob listesi buyudukce sayilar kayar ve yanlis moba yanlis guc
 // baglanirdi.
+// ---- Lego Robot: mor goz lazeri (3 kalp = 6 hasar), yari canda can yenileme,
+// donusmus oyuncu icin ejderha tarzi ust can cubugu (stnt:lego_robot_hud) ve
+// bagimsiz Lego Robot mob'unun goz lazeri + yenilenme dongusu.
+const LEGO_LASER_DMG = 6;              // 3 kalp
+const robotHudMap = new Map();         // player.id -> stnt:lego_robot_hud entity
+const robotRegenActive = new Map();    // entity.id -> { pulsesLeft, step, nextTick }
+const robotRegenCd = new Map();        // entity.id -> tick
+const robotLaserCd = new Map();        // mob.id -> tick
+
+function firePurpleLaser(shooter, origin, rawDir, opts) {
+  const dim = shooter.dimension;
+  const range = (opts && opts.range) || 28;
+  const dmg = (opts && opts.damage) || LEGO_LASER_DMG;
+  const dl = Math.hypot(rawDir.x, rawDir.y, rawDir.z) || 1;
+  const dir = { x: rawDir.x / dl, y: rawDir.y / dl, z: rawDir.z / dl };
+  try { dim.playSound("stnt.robot.laser", origin, { volume: 1.1, pitch: 1.0 }); } catch (e) {}
+
+  let endDist = range;
+  let impactPt = null;
+  for (let d = 0.5; d <= range; d += 0.45) {
+    const pt = { x: origin.x + dir.x * d, y: origin.y + dir.y * d, z: origin.z + dir.z * d };
+    try {
+      const b = dim.getBlock(pt);
+      if (b && b.isSolid) {
+        endDist = d;
+        impactPt = pt;
+        break;
+      }
+    } catch (e) {}
+    try { dim.spawnParticle("stnt:purple_laser", pt); } catch (e) {}
+  }
+  if (impactPt) {
+    try { dim.spawnParticle("minecraft:dragon_breath_trail", impactPt); } catch (e) {}
+    try { dim.spawnParticle("stnt:purple_laser", impactPt); } catch (e) {}
+  }
+
+  const mid = {
+    x: origin.x + dir.x * (endDist * 0.5),
+    y: origin.y + dir.y * (endDist * 0.5),
+    z: origin.z + dir.z * (endDist * 0.5),
+  };
+  let cands = [];
+  try { cands = dim.getEntities({ location: mid, maxDistance: endDist * 0.5 + 2.5 }) || []; } catch (e) {}
+  const st = teamOf(shooter);
+  const ownerId = st ? st.slice(TEAM_PREFIX.length) : null;
+  let hits = 0;
+  for (const e of cands) {
+    if (!e || e.id === shooter.id || SONIC_SKIP[e.typeId]) continue;
+    if (st) {
+      if (teamOf(e) === st) continue;
+      if (e.typeId === "minecraft:player" && e.id === ownerId) continue;
+    }
+    const p = { x: e.location.x, y: e.location.y + 0.9, z: e.location.z };
+    const vx = p.x - origin.x, vy = p.y - origin.y, vz = p.z - origin.z;
+    const t = vx * dir.x + vy * dir.y + vz * dir.z;
+    if (t < 0.25 || t > endDist + 0.7) continue;
+    const qx = origin.x + dir.x * t, qy = origin.y + dir.y * t, qz = origin.z + dir.z * t;
+    if (Math.hypot(p.x - qx, p.y - qy, p.z - qz) > 1.15) continue;
+    try { e.applyDamage(dmg, { cause: "magic", damagingEntity: shooter }); }
+    catch (err) { try { e.applyDamage(dmg); } catch (err2) {} }
+    try { dim.spawnParticle("minecraft:dragon_breath_trail", p); } catch (err) {}
+    try { dim.spawnParticle("stnt:purple_laser", p); } catch (err) {}
+    hits++;
+  }
+  return hits;
+}
+
+function checkRobotRegen(ent, now, isPlayer) {
+  let h;
+  try { h = ent.getComponent("minecraft:health"); } catch (e) { return false; }
+  if (!h) return false;
+  const cur = h.currentValue;
+  const maxHp = h.effectiveMax || h.defaultValue || (isPlayer ? 20 : 200);
+  if (cur <= 0) { robotRegenActive.delete(ent.id); return false; }
+
+  let job = robotRegenActive.get(ent.id);
+  if (!job && cur <= maxHp * 0.5 && (robotRegenCd.get(ent.id) || 0) <= now) {
+    const step = Math.max(1, Math.round(maxHp * 0.04));
+    job = { pulsesLeft: 10, step, nextTick: now };
+    robotRegenActive.set(ent.id, job);
+    robotRegenCd.set(ent.id, now + 300);
+    try { ent.dimension.playSound("stnt.robot.heal", ent.location, { volume: 1.0, pitch: 1.0 }); } catch (e) {}
+    if (isPlayer) {
+      try { ent.onScreenDisplay.setActionBar("§d✦ Lego Robot can yeniliyor!"); } catch (e) {}
+    }
+  }
+  if (!job) return false;
+  if (now < job.nextTick) return true;
+  if (job.pulsesLeft <= 0 || cur >= maxHp) {
+    robotRegenActive.delete(ent.id);
+    return false;
+  }
+  try { h.setCurrentValue(Math.min(maxHp, cur + job.step)); } catch (e) {}
+  try {
+    const loc = ent.location;
+    spray(ent.dimension, { x: loc.x, y: loc.y + 1.2, z: loc.z }, "minecraft:villager_happy", 6, 0.8);
+    spray(ent.dimension, { x: loc.x, y: loc.y + 1.5, z: loc.z }, "minecraft:heart_particle", 3, 0.6);
+  } catch (e) {}
+  job.pulsesLeft--;
+  job.nextTick = now + 10;
+  if (job.pulsesLeft <= 0) robotRegenActive.delete(ent.id);
+  return true;
+}
+
+function dropLegoRobotHud(pid) {
+  const hud = robotHudMap.get(pid);
+  robotHudMap.delete(pid);
+  if (!hud) return;
+  try { hud.remove(); } catch (e) {}
+}
+
+function syncLegoRobotHud(pl, isRobot) {
+  if (!isRobot) {
+    dropLegoRobotHud(pl.id);
+    robotRegenActive.delete(pl.id);
+    clearRobotCarry(pl);
+    return;
+  }
+  let h;
+  try { h = pl.getComponent("minecraft:health"); } catch (e) { return; }
+  if (!h || h.currentValue <= 0) { dropLegoRobotHud(pl.id); return; }
+  const maxHp = h.effectiveMax || h.defaultValue || 20;
+  const ratio = Math.max(0.01, Math.min(1.0, h.currentValue / maxHp));
+  const pos = { x: pl.location.x, y: pl.location.y + 3.6, z: pl.location.z };
+  const tag = "stnt_lrhud:" + pl.id;
+  let hud = robotHudMap.get(pl.id);
+  let alive = false;
+  if (hud) {
+    try { alive = (hud.dimension && hud.dimension.id === pl.dimension.id && hud.typeId === "stnt:lego_robot_hud"); }
+    catch (e) { alive = false; }
+  }
+  if (!alive) {
+    if (hud) { try { hud.remove(); } catch (e) {} }
+    try {
+      hud = pl.dimension.spawnEntity("stnt:lego_robot_hud", pos);
+      hud.addTag(tag);
+      robotHudMap.set(pl.id, hud);
+    } catch (e) { return; }
+  }
+  try { hud.teleport(pos); } catch (e) {}
+  try {
+    const hh = hud.getComponent("minecraft:health");
+    if (hh) hh.setCurrentValue(Math.max(1, Math.round(ratio * 1000)));
+  } catch (e) {}
+}
+
 const morphCd = new Map();
 system.runInterval(() => {
   const now = system.currentTick;
+  const activeRobotPids = new Set();
   for (const p of world.getPlayers()) {
     let m;
     try { m = p.getProperty("st:morph"); } catch (e) { continue; }
@@ -6361,6 +6721,10 @@ system.runInterval(() => {
     // oyuncu donusmusken cikip girse de kendini toparlar.
     const wantTag = (typeof m === "number" && m !== 0) ? "" : (nickOf(p) || p.name);
     try { if (p.nameTag !== wantTag) p.nameTag = wantTag; } catch (e) {}
+    const isLegoRobot = (m === LEGO_ROBOT_N);
+    if (isLegoRobot) activeRobotPids.add(p.id);
+    syncLegoRobotHud(p, isLegoRobot);
+    if (isLegoRobot) checkRobotRegen(p, now, true);
     if (typeof m !== "number" || m === 0) continue;
     const ab = MORPH_ABIL[m];
     if (!ab) continue;
@@ -6371,7 +6735,94 @@ system.runInterval(() => {
       try { morphCd.set(p.id, now + morphAct(p, ab.act, ab.pow || {})); } catch (e) {}
     }
   }
+  // Oyundan cikan / donusumden cikan oyuncularin can cubugunu temizle
+  for (const pid of Array.from(robotHudMap.keys())) {
+    if (!activeRobotPids.has(pid)) dropLegoRobotHud(pid);
+  }
 }, 5);
+
+// Bagimsiz Lego Robot mob dongusu (her 10 tick = 0.5 sn):
+//  1) Yari cana inince yenilenme (200 -> <=100 HP)
+//  2) Gozunden hedefe mor lazer (3 kalp = 6 hasar, 3 sn bekleme, duvar arkasi atmaz)
+//  3) Sahipsiz kalan stnt:lego_robot_hud varliklarini temizle (reload sonrasi)
+system.runInterval(() => {
+  const now = system.currentTick;
+  const players = world.getPlayers();
+  const dims = new Map();
+  const morphedPids = new Set();
+  for (const p of players) {
+    try {
+      dims.set(p.dimension.id, p.dimension);
+      if (p.getProperty("st:morph") === LEGO_ROBOT_N) morphedPids.add(p.id);
+    } catch (e) {}
+  }
+  for (const dim of dims.values()) {
+    // Sahipsiz HUD temizligi
+    let huds = [];
+    try { huds = dim.getEntities({ type: "stnt:lego_robot_hud" }) || []; } catch (e) {}
+    for (const hud of huds) {
+      try {
+        const tag = (hud.getTags() || []).find((t) => t.startsWith("stnt_lrhud:"));
+        const pid = tag ? tag.slice(11) : "";
+        if (!pid || !morphedPids.has(pid) || robotHudMap.get(pid) !== hud) {
+          hud.remove();
+        }
+      } catch (e) {}
+    }
+    // Bagimsiz Lego Robot'lar
+    let robots = [];
+    try { robots = dim.getEntities({ type: "stnt:lego_robot" }) || []; } catch (e) {}
+    for (const r of robots) {
+      try {
+        checkRobotRegen(r, now, false);
+        if ((robotLaserCd.get(r.id) || 0) > now) continue;
+        const rTeam = teamOf(r);
+        const ownerId = rTeam ? rTeam.slice(TEAM_PREFIX.length) : null;
+        let target = null, bestDist = 24.5;
+        if (!rTeam) {
+          let pls = [];
+          try { pls = dim.getPlayers({ location: r.location, maxDistance: 24 }) || []; } catch (e) {}
+          for (const pl of pls) {
+            const d = Math.hypot(pl.location.x - r.location.x, pl.location.y - r.location.y, pl.location.z - r.location.z);
+            if (d < 3.5 || d >= bestDist) continue;
+            const ph = pl.getComponent("minecraft:health");
+            if (ph && ph.currentValue <= 0) continue;
+            bestDist = d;
+            target = pl;
+          }
+        } else {
+          let mobs = [];
+          try { mobs = dim.getEntities({ location: r.location, maxDistance: 24 }) || []; } catch (e) {}
+          for (const m of mobs) {
+            if (!m || m.id === r.id || m.typeId === "minecraft:player" || SONIC_SKIP[m.typeId] || CAR_IDS.has(m.typeId)) continue;
+            if (teamOf(m) === rTeam || m.id === ownerId) continue;
+            const mh = m.getComponent("minecraft:health");
+            if (!mh || mh.currentValue <= 0) continue;
+            const d = Math.hypot(m.location.x - r.location.x, m.location.y - r.location.y, m.location.z - r.location.z);
+            if (d < 3.5 || d >= bestDist) continue;
+            bestDist = d;
+            target = m;
+          }
+        }
+        if (!target) continue;
+        const eye = { x: r.location.x, y: r.location.y + 2.45, z: r.location.z };
+        const aim = { x: target.location.x, y: target.location.y + 1.0, z: target.location.z };
+        const dx = aim.x - eye.x, dy = aim.y - eye.y, dz = aim.z - eye.z;
+        const dist = Math.hypot(dx, dy, dz) || 1;
+        // Gorus hatti kontrolu: hedef ile goz arasinda duvar varsa ates etme
+        let blocked = false;
+        for (let s = 1.0; s < dist - 0.8; s += 1.0) {
+          const b = dim.getBlock({ x: eye.x + (dx / dist) * s, y: eye.y + (dy / dist) * s, z: eye.z + (dz / dist) * s });
+          if (b && b.isSolid) { blocked = true; break; }
+        }
+        if (blocked) continue;
+        robotLaserCd.set(r.id, now + 60);
+        firePurpleLaser(r, eye, { x: dx / dist, y: dy / dist, z: dz / dist },
+                        { range: Math.min(26, dist + 2), damage: LEGO_LASER_DMG });
+      } catch (e) {}
+    }
+  }
+}, 10);
 
 // Aktif morph yetenegi. Donen deger = bir sonraki kullanima kadar bekleme (tick).
 // pw = MORPH_ABIL[n].pow — paketin KENDI boss'lari vanilla esinden daha sert
@@ -6454,8 +6905,298 @@ function morphAct(p, act, pw) {
     p.applyKnockback(0, 0, 0, 1.0);
     return pw.cd || 20;
   }
+  if (act === "purple_laser") {               // Lego Robot: comel -> baktigin yere gozden mor lazer (3 kalp)
+    const dir = p.getViewDirection();
+    const eye = p.getHeadLocation();
+    const origin = { x: eye.x + dir.x * 0.55, y: eye.y + dir.y * 0.55, z: eye.z + dir.z * 0.55 };
+    firePurpleLaser(p, origin, dir, { range: pw.range || 28, damage: pw.damage || LEGO_LASER_DMG });
+    return pw.cd || 20;
+  }
   return 20;
 }
+
+// ---- Lego Robot: bos elle bloga dokununca al, bosluga tiklayinca baktigin yere firlat!
+// Bedrock 1.14'te tamamen bos elle havaya tiklamak itemUse tetiklemez; blogu
+// alinca eldeki bos yuvaya stnt:robot_blogu ("Tutulan Blok") konur, bosluga
+// tiklayinca (itemUse) o blok havada ucup baktigin yere firlatilir ve el
+// tekrar bos kalir. Hem dokunma (playerInteractWithBlock) hem vurma
+// (entityHitBlock) hem yaratici tek dokunus (playerBreakBlock) desteklenir.
+const ROBOT_NO_GRAB = new Set([
+  "minecraft:air", "minecraft:cave_air", "minecraft:void_air",
+  "minecraft:bedrock", "minecraft:barrier",
+  "minecraft:command_block", "minecraft:repeating_command_block", "minecraft:chain_command_block",
+  "minecraft:structure_block", "minecraft:structure_void",
+  "minecraft:end_portal", "minecraft:end_portal_frame", "minecraft:portal",
+  "minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest",
+  "minecraft:barrel", "minecraft:hopper", "minecraft:furnace", "minecraft:lit_furnace",
+  "minecraft:blast_furnace", "minecraft:smoker", "minecraft:dispenser", "minecraft:dropper",
+  "minecraft:shulker_box", "minecraft:undyed_shulker_box",
+  "stnt:blocker_sandik", "stnt:sifreli_sandik", "stnt:sahip_kapi", "stnt:portal_end",
+]);
+const ROBOT_BLK_PROP = "stnt:robot_blk";
+const robotCarried = new Map();     // player.id -> { typeId, perm }
+const robotGrabCd = new Map();      // player.id -> tick (cift tetik engeli)
+let robotFlyingCount = 0;
+
+function isLegoRobotPlayer(pl) {
+  try { return pl && pl.typeId === "minecraft:player" && pl.getProperty("st:morph") === LEGO_ROBOT_N; }
+  catch (e) { return false; }
+}
+
+function canRobotGrabId(bid) {
+  if (!bid || ROBOT_NO_GRAB.has(bid)) return false;
+  if (bid.startsWith("stnt:portal_")) return false;
+  if (/^minecraft:(?:flowing_)?(?:water|lava)$/.test(bid)) return false;
+  return true;
+}
+
+function isEmptyMainhand(pl) {
+  try {
+    const inv = pl.getComponent("minecraft:inventory");
+    const con = inv && inv.container;
+    if (con) {
+      const it = con.getItem(pl.selectedSlotIndex);
+      if (it && it.typeId && it.typeId !== "minecraft:air") return false;
+    }
+    const eq = pl.getComponent("minecraft:equippable");
+    if (eq) {
+      const h = eq.getEquipment(EquipmentSlot.Mainhand);
+      if (h && h.typeId && h.typeId !== "minecraft:air") return false;
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+function clearRobotCarry(pl) {
+  robotCarried.delete(pl.id);
+  try { pl.setDynamicProperty(ROBOT_BLK_PROP, undefined); } catch (e) {}
+  try {
+    const inv = pl.getComponent("minecraft:inventory");
+    const con = inv && inv.container;
+    if (!con) return;
+    for (let i = 0; i < con.size; i++) {
+      const it = con.getItem(i);
+      if (it && it.typeId === "stnt:robot_blogu") con.setItem(i, undefined);
+    }
+  } catch (e) {}
+}
+
+function robotPickupBlock(pl, block, perm, alreadyBroken) {
+  const now = system.currentTick;
+  if (!isLegoRobotPlayer(pl)) return false;
+  if ((robotGrabCd.get(pl.id) || 0) > now) return false;
+  if (robotCarried.has(pl.id)) return false;
+  if (!alreadyBroken && !isEmptyMainhand(pl)) return false;
+  let bid = null;
+  try { bid = (perm && perm.type && perm.type.id) || (block && block.typeId) || null; } catch (e) {}
+  if (!canRobotGrabId(bid)) return false;
+  if (!alreadyBroken && block) {
+    try { if (block.isAir || block.isLiquid) return false; } catch (e) {}
+  }
+  let pObj = perm;
+  if (!pObj) {
+    try { pObj = block.permutation; } catch (e) {}
+  }
+  if (!pObj) {
+    try { pObj = BlockPermutation.resolve(bid); } catch (e) { return false; }
+  }
+  robotGrabCd.set(pl.id, now + 4);
+  if (!alreadyBroken && block) {
+    try { block.setType("minecraft:air"); } catch (e) { return false; }
+  }
+  robotCarried.set(pl.id, { typeId: bid, perm: pObj });
+  try { pl.setDynamicProperty(ROBOT_BLK_PROP, bid); } catch (e) {}
+  const kisa = bid.replace(/^(?:minecraft|stnt):/, "").replace(/_/g, " ");
+  try {
+    const inv = pl.getComponent("minecraft:inventory");
+    const con = inv && inv.container;
+    if (con) {
+      const st = new ItemStack("stnt:robot_blogu", 1);
+      try { st.setLore(["§dBlok: §f" + kisa, "§7Boşluğa tıkla → fırlat"]); } catch (e) {}
+      con.setItem(pl.selectedSlotIndex, st);
+    }
+  } catch (e) {}
+  try {
+    const loc = (block && block.location) || pl.location;
+    pl.dimension.playSound("dig.stone", loc, { volume: 1.0, pitch: 0.85 });
+    pl.dimension.spawnParticle("stnt:purple_laser", { x: loc.x + 0.5, y: loc.y + 0.5, z: loc.z + 0.5 });
+  } catch (e) {}
+  try { pl.onScreenDisplay.setActionBar(`§dBlok alındı: §f${kisa} §7— boşluğa tıkla fırlat!`); } catch (e) {}
+  return true;
+}
+
+function robotThrowBlock(pl) {
+  consumeHeld(pl, "stnt:robot_blogu");
+  if (!isLegoRobotPlayer(pl)) {
+    clearRobotCarry(pl);
+    try { pl.onScreenDisplay.setActionBar("§7Önce Lego Robot'a dönüşüp boş elle bir bloğa dokun"); } catch (e) {}
+    return;
+  }
+  let rec = robotCarried.get(pl.id);
+  if (!rec) {
+    try {
+      const saved = pl.getDynamicProperty(ROBOT_BLK_PROP);
+      if (typeof saved === "string" && canRobotGrabId(saved)) {
+        rec = { typeId: saved, perm: BlockPermutation.resolve(saved) };
+      }
+    } catch (e) {}
+  }
+  robotCarried.delete(pl.id);
+  try { pl.setDynamicProperty(ROBOT_BLK_PROP, undefined); } catch (e) {}
+  if (!rec) {
+    try { pl.onScreenDisplay.setActionBar("§7Önce boş elle bir bloğa dokunup al"); } catch (e) {}
+    return;
+  }
+  if (robotFlyingCount >= 8) {
+    try { pl.onScreenDisplay.setActionBar("§7Aynı anda en fazla 8 blok uçabilir"); } catch (e) {}
+    return;
+  }
+  const dim = pl.dimension;
+  const dir = pl.getViewDirection();
+  const eye = pl.getHeadLocation();
+  const dl = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  const ux = dir.x / dl, uy = dir.y / dl, uz = dir.z / dl;
+  const pos = { x: eye.x + ux * 1.4, y: eye.y + uy * 1.4, z: eye.z + uz * 1.4 };
+  const vel = { x: ux * 1.35, y: uy * 1.35 + 0.16, z: uz * 1.35 };
+  try { dim.playSound("random.bow", pos, { volume: 1.0, pitch: 0.72 }); } catch (e) {}
+  robotFlyingCount++;
+  let ticks = 0;
+  let tempCell = null;
+  let lastAir = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
+
+  const clearTemp = () => {
+    if (!tempCell) return;
+    try {
+      const tb = dim.getBlock(tempCell);
+      if (tb && tb.typeId === rec.typeId) tb.setType("minecraft:air");
+    } catch (e) {}
+    tempCell = null;
+  };
+  const placeLand = (cell) => {
+    try {
+      const b = dim.getBlock(cell);
+      if (b && (b.isAir || gecilebilir(b.typeId))) {
+        if (rec.perm && typeof b.setPermutation === "function") b.setPermutation(rec.perm);
+        else b.setType(rec.typeId);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  };
+
+  const job = system.runInterval(() => {
+    ticks++;
+    clearTemp();
+    let done = false;
+    try {
+      for (let sub = 0; sub < 2 && !done; sub++) {
+        pos.x += vel.x * 0.5;
+        pos.y += vel.y * 0.5;
+        pos.z += vel.z * 0.5;
+        // Canliya carpti mi?
+        let ents = [];
+        try { ents = dim.getEntities({ location: pos, maxDistance: 1.45 }) || []; } catch (e) {}
+        for (const e of ents) {
+          if (!e || e.id === pl.id || SONIC_SKIP[e.typeId]) continue;
+          try { e.applyDamage(8, { cause: "entityAttack", damagingEntity: pl }); }
+          catch (err) { try { e.applyDamage(8); } catch (err2) {} }
+          const kl = Math.hypot(vel.x, vel.z) || 1;
+          try { e.applyKnockback(vel.x / kl, vel.z / kl, 1.5, 0.45); }
+          catch (err) { try { e.applyImpulse({ x: (vel.x / kl) * 0.7, y: 0.4, z: (vel.z / kl) * 0.7 }); } catch (err2) {} }
+          placeLand(lastAir);
+          try { dim.playSound("mob.irongolem.hit", pos, { volume: 1.0, pitch: 0.95 }); } catch (err) {}
+          try { dim.playSound("dig.stone", pos, { volume: 1.0, pitch: 0.85 }); } catch (err) {}
+          try { dim.spawnParticle("minecraft:smash_ground_particle", pos); } catch (err) {}
+          try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+          done = true;
+          break;
+        }
+        if (done) break;
+        const cell = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
+        const b = dim.getBlock(cell);
+        if (!b) { done = true; break; }
+        if (b.isSolid) {
+          placeLand(lastAir);
+          let near = [];
+          try { near = dim.getEntities({ location: pos, maxDistance: 2.2 }) || []; } catch (e) {}
+          for (const e of near) {
+            if (!e || e.id === pl.id || SONIC_SKIP[e.typeId]) continue;
+            try { e.applyDamage(6, { cause: "entityAttack", damagingEntity: pl }); }
+            catch (err) { try { e.applyDamage(6); } catch (err2) {} }
+          }
+          try { dim.playSound("dig.stone", pos, { volume: 1.0, pitch: 0.8 }); } catch (err) {}
+          try { dim.spawnParticle("minecraft:smash_ground_particle", pos); } catch (err) {}
+          try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+          done = true;
+          break;
+        }
+        if (b.isAir) lastAir = cell;
+      }
+      vel.y -= 0.055;
+      vel.x *= 0.99;
+      vel.z *= 0.99;
+      if (!done && ticks < 35) {
+        const tb = dim.getBlock(lastAir);
+        if (tb && tb.isAir) {
+          if (rec.perm && typeof tb.setPermutation === "function") tb.setPermutation(rec.perm);
+          else tb.setType(rec.typeId);
+          tempCell = { ...lastAir };
+        }
+        try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+      } else if (!done) {
+        done = true;
+      }
+    } catch (e) { done = true; }
+    if (done) {
+      clearTemp();
+      robotFlyingCount = Math.max(0, robotFlyingCount - 1);
+      system.clearRun(job);
+    }
+  }, 1);
+}
+
+// (1) Bos elle bloga sag tik / dokunma (interact)
+try {
+  world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
+    try {
+      const pl = ev.player;
+      if (!isLegoRobotPlayer(pl)) return;
+      if (ev.itemStack && ev.itemStack.typeId && ev.itemStack.typeId !== "minecraft:air") return;
+      if (robotCarried.has(pl.id)) return;
+      const b = ev.block;
+      if (!b || !canRobotGrabId(b.typeId)) return;
+      const perm = b.permutation;
+      ev.cancel = true;
+      system.run(() => robotPickupBlock(pl, b, perm, false));
+    } catch (e) {}
+  });
+} catch (e) {}
+// (2) Bos elle bloga dokunma / vurma (mobil dokunus & PC sol tik)
+try {
+  world.afterEvents.entityHitBlock.subscribe((ev) => {
+    try {
+      const pl = ev.damagingEntity;
+      if (!isLegoRobotPlayer(pl)) return;
+      if (robotCarried.has(pl.id) || !isEmptyMainhand(pl)) return;
+      const b = ev.hitBlock;
+      if (!b || !canRobotGrabId(b.typeId)) return;
+      robotPickupBlock(pl, b, ev.hitBlockPermutation || b.permutation, false);
+    } catch (e) {}
+  });
+} catch (e) {}
+// (3) Yaratici modda tek dokunusta blok hemen kirilirsa da ele al
+world.afterEvents.playerBreakBlock.subscribe((ev) => {
+  try {
+    const pl = ev.player;
+    if (!isLegoRobotPlayer(pl)) return;
+    if (ev.itemStackBeforeBreak && ev.itemStackBeforeBreak.typeId && ev.itemStackBeforeBreak.typeId !== "minecraft:air") return;
+    if (robotCarried.has(pl.id)) return;
+    const perm = ev.brokenBlockPermutation;
+    const bid = perm && perm.type && perm.type.id;
+    if (!canRobotGrabId(bid)) return;
+    system.run(() => robotPickupBlock(pl, ev.block, perm, true));
+  } catch (e) {}
+});
 
 
 // KRITIK: world.beforeEvents.entityHurt @minecraft/server 1.x'te YOKTUR (2.x'te
@@ -8537,4 +9278,11 @@ system.runInterval(() => {
 '''
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out-dir", help="BP/RP/out ciktilarini farkli klasore yaz (paralel testler icin)")
+    ap.add_argument("--no-zip", action="store_true", help=".mcaddon zip paketlemeyi atla")
+    ap.add_argument("--script-only", action="store_true", help="Yalniz main.js ve player.json uret (sim mutasyonlari icin)")
+    ap.add_argument("--reuse-tex", help="Degismeyen PNG'leri bu referans RP klasorunden hardlinkle")
+    _a = ap.parse_args()
+    build(out_dir=_a.out_dir, no_zip=_a.no_zip, script_only=_a.script_only, reuse_tex=_a.reuse_tex)

@@ -18,7 +18,8 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONSTER_TR = {"ender_send": "Ender Send", "dev_zombi": "Dev Zombi",
-              "dev_creeper": "Dev Creeper", "mutant_warden": "Mutant Warden"}
+              "dev_creeper": "Dev Creeper", "mutant_warden": "Mutant Warden",
+              "lego_robot": "Lego Robot"}
 
 
 def load_build():

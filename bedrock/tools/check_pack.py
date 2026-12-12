@@ -14,6 +14,7 @@ fark edilir. Bu betik onlari build zamaninda yakalar.
 Vanilla kimlikleri bedrock/tools/vanilla_ids.json'dan okunur
 (fetch_vanilla_ids.py ile yenilenir).
 """
+import argparse
 import importlib.util
 import json
 import glob
@@ -23,10 +24,15 @@ import shutil
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-BEDROCK = os.path.normpath(os.path.join(HERE, ".."))
+HERE = os.environ.get("STNT_TOOLS_DIR") or os.path.dirname(os.path.abspath(__file__))
+_AP = argparse.ArgumentParser(add_help=False)
+_AP.add_argument("--pack-root", default=None)
+_AP.add_argument("--build-py", default=None)
+_ARGS, _ = _AP.parse_known_args()
+BEDROCK = os.path.normpath(_ARGS.pack_root) if _ARGS.pack_root else os.path.normpath(os.path.join(HERE, ".."))
 BP = os.path.join(BEDROCK, "super_tnt_BP")
 RP = os.path.join(BEDROCK, "super_tnt_RP")
+BUILD_PY = _ARGS.build_py or os.path.normpath(os.path.join(HERE, "..", "build.py"))
 
 # .pyc YAZMA. build.py'yi disaridan yukluyoruz ve bedrock/__pycache__/ olusuyor;
 # onbellek gecerliligi (mtime saniyesi + BOYUT) ile kararlastiriliyor. Mutasyon
@@ -35,7 +41,7 @@ RP = os.path.join(BEDROCK, "super_tnt_RP")
 # diskteki dosyayi degil MUTASYONU dogruluyor. Sessiz ve yapiskan: bir sonraki
 # calistirmada da surer.
 sys.dont_write_bytecode = True
-_spec = importlib.util.spec_from_file_location("stnt_build", os.path.join(BEDROCK, "build.py"))
+_spec = importlib.util.spec_from_file_location("stnt_build", BUILD_PY)
 build = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build)          # build() sadece __main__'de calisir
 
@@ -56,7 +62,11 @@ BLOCK_TEXS = set(VAN["block_textures"])
 
 # Paketin KENDI varliklari ve modelleri: morph tablosunda bunlar da gecebilir,
 # vanilla listelerinde aranmamali.
-OWN_ENTITIES = {f"stnt:{m['id']}" for m in build.MONSTERS} | {f"stnt:{c['id']}" for c in build.CARS}
+OWN_ENTITIES = ({f"stnt:{m['id']}" for m in build.MONSTERS}
+                | {f"stnt:{c['id']}" for c in build.CARS}
+                | {"stnt:lego_robot_hud"})
+OWN_PARTICLES = {json.load(open(p, encoding="utf-8"))["particle_effect"]["description"]["identifier"]
+                 for p in glob.glob(os.path.join(RP, "particles", "*.json"))}
 OWN_BLOCKS = {"stnt:" + os.path.basename(p)[:-5]
               for p in glob.glob(os.path.join(BP, "blocks", "*.json"))}
 # Ad kalibi degil, DOSYA: RP'de gercekten duran geometry kimlikleri ve doku
@@ -486,7 +496,7 @@ def check_ids(js):
     # spray'e gecirilenler bir sure denetlenmiyordu: minecraft:portal_particle ve
     # minecraft:end_rod diye parcacik yok, dokuz cagri sessizce bos donuyordu.
     for pid in used(r'spawnParticle\(\s*"([^"]+)"') | used(r'spray\([^;]*?"(minecraft:[a-z_0-9]+)"'):
-        check(pid in PARTICLES, f"main.js: '{pid}' diye bir parcacik yok")
+        check(pid in PARTICLES or pid in OWN_PARTICLES, f"main.js: '{pid}' diye bir parcacik yok")
     sdef_p = os.path.join(RP, "sounds", "sound_definitions.json")
     custom_sounds = set((jload(sdef_p).get("sound_definitions") or {}).keys()) if os.path.exists(sdef_p) else set()
     valid_sounds = SOUNDS | custom_sounds
@@ -1448,6 +1458,101 @@ def check_vehicle_and_player():
                     check(hdr == b"OggS", f"gecersiz OGG basligi: RP/{rel}")
 
 
+def check_lego_robot():
+    """Lego Robot: hareketli kol/bacak, ejderha tarzi can cubugu, 5.5 kalp vurus,
+    3 kalp mor goz lazeri, 4 blok ziplama, yari canda yenilenme, bos elle blok al/firlat."""
+    lr_p = os.path.join(BP, "entities", "lego_robot.json")
+    if not check(os.path.exists(lr_p), "BP/entities/lego_robot.json yok"):
+        return
+    lrc = jload(lr_p)["minecraft:entity"]["components"]
+    check((lrc.get("minecraft:health") or {}).get("max") == 200, "lego_robot: can 200 degil")
+    check((lrc.get("minecraft:attack") or {}).get("damage") == 11,
+          "lego_robot: elle vurus 11 (5.5 kalp) degil")
+    boss = lrc.get("minecraft:boss") or {}
+    check(bool(boss.get("name")) and boss.get("hud_range", 0) >= 32,
+          "lego_robot: minecraft:boss (ust can cubugu) eksik")
+    check((lrc.get("minecraft:jump.static") or {}).get("jump_power", 0) >= 0.80,
+          "lego_robot: 4 blok ziplama icin jump_power >= 0.80 degil")
+
+    # Morphed oyuncunun ust can cubugu yardimci varligi (gorunmez, carpisma 0x0, boss barli)
+    hud_p = os.path.join(BP, "entities", "lego_robot_hud.json")
+    if check(os.path.exists(hud_p), "BP/entities/lego_robot_hud.json yok"):
+        hc = jload(hud_p)["minecraft:entity"]["components"]
+        check(bool((hc.get("minecraft:boss") or {}).get("name")),
+              "lego_robot_hud: minecraft:boss yok — donusmus oyuncuda ust can cubugu cikmaz")
+        cb = hc.get("minecraft:collision_box") or {}
+        check(cb.get("width") == 0.0 and cb.get("height") == 0.0,
+              "lego_robot_hud: carpisma kutusu 0x0 degil")
+
+    # Geometri + animasyon (hem mob'da hem donusmus oyuncuda 4 uzuv hareketli)
+    geo = jload(os.path.join(RP, "models", "entity", "lego_robot.geo.json"))["minecraft:geometry"][0]
+    bones = {b["name"]: b for b in geo.get("bones", [])}
+    limbs = ("robot_right_leg", "robot_left_leg", "robot_right_arm", "robot_left_arm")
+    for bname in limbs:
+        check(bname in bones and len(bones[bname].get("cubes", [])) > 0,
+              f"lego_robot.geo.json: '{bname}' kemigi/kupu yok")
+    anim_p = os.path.join(RP, "animations", "lego_robot.animation.json")
+    if check(os.path.exists(anim_p), "RP/animations/lego_robot.animation.json yok"):
+        ab = jload(anim_p)["animations"]["animation.stnt_lego_robot.move"]["bones"]
+        for bname in limbs:
+            check(bname in ab and "rotation" in ab[bname],
+                  f"lego_robot.animation.json: '{bname}' hareket etmiyor")
+
+    # player.json hem 5.5 kalp (11) saldiri grubunu hem kol/bacak animasyonunu baglamali
+    bp_pl = jload(os.path.join(BP, "entities", "player.json"))["minecraft:entity"]
+    cgs = bp_pl.get("component_groups") or {}
+    check((cgs.get("st:atk_lego_robot") or {}).get("minecraft:attack", {}).get("damage") == 11,
+          "player.json: st:atk_lego_robot saldiri hasari 11 (5.5 kalp) degil")
+    check((cgs.get("st:atk_default") or {}).get("minecraft:attack", {}).get("damage") == 1,
+          "player.json: st:atk_default saldiri hasari 1 degil")
+    lr_ev = bp_pl["events"].get("st:morph_lego_robot") or {}
+    check("st:atk_lego_robot" in (lr_ev.get("add") or {}).get("component_groups", []),
+          "player.json: st:morph_lego_robot 5.5 kalp saldiri grubunu eklemiyor")
+    hu_ev = bp_pl["events"].get("st:morph_human") or {}
+    check("st:atk_default" in (hu_ev.get("add") or {}).get("component_groups", []),
+          "player.json: st:morph_human normal saldiri hasarina donmuyor")
+
+    lr_mo = next((m for m in build.MORPHS if m["key"] == "lego_robot"), None)
+    if check(lr_mo is not None, "MORPHS icinde lego_robot yok"):
+        check(lr_mo.get("pas") == ["jump_boost", 3],
+              f"lego_robot morph: 4 blok ziplama icin jump_boost amp 3 degil ({lr_mo.get('pas')})")
+        check(lr_mo.get("act") == "purple_laser" and (lr_mo.get("pow") or {}).get("damage") == 6,
+              "lego_robot morph: mor lazer yetenegi veya 6 (3 kalp) hasari eksik")
+        rp_pl = jload(os.path.join(RP, "entity", "player.json"))["minecraft:client_entity"]["description"]
+        check(rp_pl["animations"].get("anim_lego_robot") == "animation.stnt_lego_robot.move",
+              "RP/entity/player.json: anim_lego_robot kayitli degil — donusunce kol/bacak hareket etmez")
+        anim_list = rp_pl["scripts"]["animate"]
+        check(any(isinstance(x, dict) and f"== {lr_mo['n']}" in str(x.get("anim_lego_robot", ""))
+                  for x in anim_list),
+              "RP/entity/player.json: anim_lego_robot morph kosuluna bagli degil")
+
+    # Mor lazer parcacigi + dokusu + robot sesleri (OGG)
+    pp = os.path.join(RP, "particles", "purple_laser.particle.json")
+    if check(os.path.exists(pp), "RP/particles/purple_laser.particle.json yok"):
+        pd = jload(pp)["particle_effect"]["description"]
+        check(pd["identifier"] == "stnt:purple_laser", "purple_laser kimligi yanlis")
+        ptex = os.path.join(RP, pd["basic_render_parameters"]["texture"] + ".png")
+        check(os.path.exists(ptex), f"mor lazer parcacik dokusu yok: {ptex}")
+
+    sdef_p = os.path.join(RP, "sounds", "sound_definitions.json")
+    sdefs = (jload(sdef_p).get("sound_definitions") or {}) if os.path.exists(sdef_p) else {}
+    for ev in ("stnt.robot.laser", "stnt.robot.heal"):
+        entry = sdefs.get(ev)
+        if check(isinstance(entry, dict) and entry.get("sounds"), f"sound_definitions.json: '{ev}' eksik"):
+            for item in entry["sounds"]:
+                rel = (item["name"] if isinstance(item, dict) else item) + ".ogg"
+                fp = os.path.join(RP, rel)
+                if check(os.path.exists(fp), f"robot ses dosyasi yok: RP/{rel}"):
+                    check(open(fp, "rb").read(4) == b"OggS", f"gecersiz OGG basligi: RP/{rel}")
+
+    # Bos elle blok al & firlat esyasi (stnt:robot_blogu)
+    rb = next((i for i in build.ITEMS if i["id"] == "robot_blogu"), None)
+    check(rb is not None and (rb.get("action") or {}).get("type") == "robot_throw",
+          "robot_blogu esyasi veya robot_throw eylemi eksik")
+    check(os.path.exists(os.path.join(RP, "textures", "items", "stnt_robot_blogu.png")),
+          "robot_blogu ikonu (stnt_robot_blogu.png) yok")
+
+
 # ---------------------------------------------------------------- calistir
 def main():
     js = open(os.path.join(BP, "scripts", "main.js"), encoding="utf-8").read()
@@ -1472,6 +1577,7 @@ def main():
     check_morph_pose()
     check_player_control(js)
     check_vehicle_and_player()
+    check_lego_robot()
     check_icons()
     if FAILS:
         print(f"HATA — {CHECKS[0]} denetimden {len(FAILS)} tanesi gecmedi:")

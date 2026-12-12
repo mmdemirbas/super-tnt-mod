@@ -4,10 +4,10 @@
 //
 //     node hepsibenim/tools/mutations.mjs
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const js = readFileSync(join(HERE, "..", "hepsi_benim_BP", "scripts", "main.js"), "utf8");
@@ -111,18 +111,35 @@ if (spawnSync("node", [join(HERE, "sim.mjs"), dosya]).status !== 0) {
   process.exit(1);
 }
 
-for (const [ad, aranan, yerine] of MUTASYONLAR) {
+let idx = 0;
+const workers = Math.max(1, Math.min(cpus().length || 4, 8));
+const sonuclar = new Array(MUTASYONLAR.length);
+const simPath = join(HERE, "sim.mjs");
+
+async function calistir(i) {
+  const [ad, aranan, yerine] = MUTASYONLAR[i];
   if (js.split(aranan).length !== 2) {
-    console.log(`  BAYAT: "${ad}" — aranan metin betikte tam bir kez gecmiyor`);
-    kacan++;
-    continue;
+    sonuclar[i] = `  BAYAT: "${ad}" — aranan metin betikte tam bir kez gecmiyor`;
+    return;
   }
-  writeFileSync(dosya, js.replace(aranan, yerine));
-  const r = spawnSync("node", [join(HERE, "sim.mjs"), dosya], { encoding: "utf8" });
-  if (r.status === 0) {
-    console.log(`  KACTI: "${ad}" — sim bozuk betigi fark etmedi`);
-    kacan++;
+  const f = join(gecici, `m_${i}.js`);
+  writeFileSync(f, js.replace(aranan, yerine));
+  const code = await new Promise((res) => {
+    const p = spawn("node", [simPath, f], { stdio: "ignore" });
+    p.on("close", (c) => res(c));
+  });
+  if (code === 0) sonuclar[i] = `  KACTI: "${ad}" — sim bozuk betigi fark etmedi`;
+}
+
+await Promise.all(Array.from({ length: workers }, async () => {
+  while (true) {
+    const i = idx++;
+    if (i >= MUTASYONLAR.length) break;
+    await calistir(i);
   }
+}));
+for (const s of sonuclar) {
+  if (s) { console.log(s); kacan++; }
 }
 rmSync(gecici, { recursive: true });
 console.log(`mutasyon: ${MUTASYONLAR.length - kacan}/${MUTASYONLAR.length} yakalandi`);

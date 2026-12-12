@@ -10,17 +10,26 @@
 //
 // Yeni bir esya/yetenek eklerken buraya da bir senaryo ekle. Calismadigi
 // gorulmemis kod, calismayan koddur.
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join, resolve } from "node:path";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const BP = join(HERE, "..", "..", "super_tnt_BP");
+const bpIdx = process.argv.indexOf("--bp");
+const BP = bpIdx >= 0 && process.argv[bpIdx + 1]
+  ? resolve(process.argv[bpIdx + 1])
+  : join(HERE, "..", "..", "super_tnt_BP");
+const stopIdx = process.argv.indexOf("--stop-on");
+const STOP_ON = stopIdx >= 0 && process.argv[stopIdx + 1] ? process.argv[stopIdx + 1] : null;
 const SRC = join(BP, "scripts", "main.js");
-const COPY = join(HERE, "main.copy.mjs");
+const COPY = bpIdx >= 0 ? join(HERE, `.main.copy.${process.pid}.mjs`) : join(HERE, "main.copy.mjs");
+const COPY_URL = pathToFileURL(COPY).href;
 
 const js = readFileSync(SRC, "utf8");
 writeFileSync(COPY, js);                       // .mjs -> Node ESM olarak yukler
+if (bpIdx >= 0) {
+  process.on("exit", () => { try { unlinkSync(COPY); } catch {} });
+}
 
 function constOf(name) {
   const m = js.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\}|\\[[\\s\\S]*?\\]);`));
@@ -41,7 +50,12 @@ let pass = 0;
 const fails = [];
 function ok(cond, name, detail = "") {
   if (cond) { pass++; return true; }
-  fails.push(`${name}${detail ? " — " + detail : ""}`);
+  const msg = `${name}${detail ? " — " + detail : ""}`;
+  fails.push(msg);
+  if (STOP_ON && msg.includes(STOP_ON)) {
+    report();
+    process.exit(1);
+  }
   return false;
 }
 function eq(a, b, name) { return ok(a === b, name, `beklenen ${JSON.stringify(b)}, gelen ${JSON.stringify(a)}`); }
@@ -53,7 +67,7 @@ const { __sim } = mc;
 const { __ui } = ui;
 
 let loadError = null;
-try { await import("./main.copy.mjs"); } catch (e) { loadError = e; }
+try { await import(COPY_URL); } catch (e) { loadError = e; }
 ok(!loadError, "main.js modul olarak yukleniyor", loadError && String(loadError.stack).split("\n")[0]);
 if (loadError) { report(); process.exit(1); }
 
@@ -226,7 +240,7 @@ for (const [n, label] of [[1, "creeper"], [84, "Dev Creeper"]]) {
   __sim.tick(60);
   __sim.state.log.explosions.length = 0;
   __sim.reload();                                   // tick sayaci sifirlanir, saat kalir
-  await import("./main.copy.mjs");                  // (modul zaten yuklu; dongular yeniden kurulmaz)
+  await import(COPY_URL);                           // (modul zaten yuklu; dongular yeniden kurulmaz)
   // reload dongulari sildi; mayin taramasini elle canlandirmak yerine kalici
   // saatin kayitli degerin ONUNDE oldugunu dogruluyoruz — kosul buydu.
   const mines = JSON.parse(mc.world.getDynamicProperty("stnt:mines") || "{}");
@@ -554,7 +568,8 @@ function detonateTnt(short, p, at) {
     const before = __sim.state.log;
     try {
       detonateTnt(short, p, at);
-      __sim.tick(700);
+      __sim.tick(95);
+      for (let t = 95; t < 700 && __sim.jobCount() > baseJobs; t += 15) __sim.tick(15);
     } catch (e) { broken.push(`${short}: ${e && e.message}`); continue; }
     if (__sim.errors.length) { broken.push(`${short}: ${__sim.errors[0].split("\n")[0]}`); __sim.errors.length = 0; continue; }
     const peak = __sim.state.counters.maxGetBlockPerTick;
@@ -2186,6 +2201,168 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   eq(stB.typeId, "minecraft:oak_stairs", "Craft Baltasi yonlu blogu dolduruyor");
   eq(stB.permutation.getState("weirdo_direction"), 2, "Craft Baltasi basamak yonunu koruyor");
   eq(stB.permutation.getState("upside_down_bit"), true, "Craft Baltasi ters basamak durumunu koruyor");
+}
+
+// ---- 53. Lego Robot: donusum, 4 blok ziplama, 5.5 kalp grup, 3 kalp mor lazer, ust can cubugu ve yari can yenilenmesi
+{
+  settle();
+  const p = fresh();
+  const dim = p.dimension;
+  const robot = __sim.addMob("stnt:lego_robot", { x: 0, y: 64, z: 10 });
+  robot.maxHealth = 200;
+  robot.health = 200;
+
+  // (a) Bagimsiz Lego Robot mob'u gorus hattindaki oyuncuya gozunden 3 kalp (6 hasar) mor lazer atar
+  __sim.state.log.particles.length = 0;
+  __sim.state.log.sounds.length = 0;
+  p.health = 20;
+  __sim.tick(12);
+  eq(p.health, 14, "Lego Robot mob'u gozden mor lazerle tam 3 kalp (6) hasar veriyor");
+  ok(__sim.state.log.particles.includes("stnt:purple_laser"), "Lego Robot mob'u mor lazer parcacigi uretiyor");
+  ok(__sim.state.log.sounds.includes("stnt.robot.laser"), "Lego Robot mob'u lazer sesi caliyor");
+
+  // (b) Duvar arkasindaki oyuncuya ates etmez
+  for (let y = 64; y <= 68; y++) __sim.setBlock(dim.id, 0, y, 5, "minecraft:stone");
+  p.health = 20;
+  __sim.tick(70);
+  eq(p.health, 20, "Lego Robot mob'u duvar arkasina lazer atmiyor");
+  for (let y = 64; y <= 68; y++) __sim.setBlock(dim.id, 0, y, 5, "minecraft:air");
+
+  // (c) Bagimsiz Lego Robot can yariya inince (<=100/200) yenilenir
+  __sim.state.log.sounds.length = 0;
+  robot.health = 90;
+  __sim.tick(110);
+  ok(robot.health > 130, "Lego Robot mob'u yari canda kendini yeniliyor", `can ${robot.health}`);
+  ok(__sim.state.log.sounds.includes("stnt.robot.heal"), "Lego Robot mob'u yenilenme sesi caliyor");
+
+  // (d) Takim Asasi ile takima alinan Lego Robot sahibine ates etmez, dusmana lazer atar
+  robot.addTag("stnt_team:" + p.id);
+  const enemy = __sim.addMob("minecraft:zombie", { x: 0, y: 64, z: 18 });
+  enemy.health = 20;
+  p.health = 20;
+  __sim.tick(70);
+  eq(p.health, 20, "takimdaki Lego Robot sahibine mor lazer atmiyor");
+  eq(enemy.health, 14, "takimdaki Lego Robot dusmana 3 kalp (6) mor lazer atiyor");
+  robot.remove();
+  enemy.remove();
+
+  // (e) Donusum Asasi ile Lego Robot'a donusum: 5.5 kalp grup + 4 blok ziplama + ust can cubugu + comelince mor lazer
+  p.location = { x: 40, y: 64, z: 40 };
+  p.health = 20;
+  p.triggerEvent("st:morph_lego_robot");
+  ok(p.activeGroups && p.activeGroups.has("st:atk_lego_robot"),
+     "Lego Robot donusumu 5.5 kalp (11) saldiri grubunu aciyor");
+  __sim.tick(6);
+  const jb = p.effects.get("jump_boost");
+  eq(jb && jb.amplifier, 3, "Lego Robot donusumu 4 blok ziplama (jump_boost amp 3) veriyor");
+  const huds = dim.getEntities({ type: "stnt:lego_robot_hud" });
+  eq(huds.length, 1, "Lego Robot donusumunde ust can cubugu (stnt:lego_robot_hud) olusuyor");
+  eq(huds[0] && huds[0].health, 1000, "ust can cubugu tam canda %100 (1000) gosteriyor");
+
+  // (f) Donusmusken comelince baktigin yere (+Z) 3 kalp (6 hasar) mor lazer gider; duvar arkasini vurmaz
+  const target = __sim.addMob("minecraft:zombie", { x: 40, y: 64, z: 50 });
+  const behind = __sim.addMob("minecraft:zombie", { x: 40, y: 64, z: 60 });
+  for (let y = 64; y <= 67; y++) __sim.setBlock(dim.id, 40, y, 54, "minecraft:stone");
+  target.health = 20;
+  behind.health = 20;
+  __sim.state.log.particles.length = 0;
+  __sim.state.log.sounds.length = 0;
+  p.isSneaking = true;
+  __sim.tick(6);
+  p.isSneaking = false;
+  eq(target.health, 14, "donusmus Lego Robot comelince 3 kalp (6) mor lazer hasari veriyor");
+  eq(behind.health, 20, "mor lazer duvar arkasindaki mob'a hasar vermiyor");
+  ok(__sim.state.log.particles.includes("stnt:purple_laser"), "donusmus Lego Robot mor lazer parcacigi cikarir");
+  ok(__sim.state.log.sounds.includes("stnt.robot.laser"), "donusmus Lego Robot lazer sesi calar");
+
+  // (g) Donusmus oyuncunun cani yariya inince (<=10/20) ust can cubugu senkronlanir ve yenilenme baslar
+  __sim.state.log.sounds.length = 0;
+  __sim.state.log.actionBars.length = 0;
+  p.health = 8;
+  __sim.tick(6);
+  ok(huds[0] && huds[0].health <= 500, "ust can cubugu yari canda %50 civarina iniyor", `hud=${huds[0] && huds[0].health}`);
+  ok(__sim.state.log.sounds.includes("stnt.robot.heal"), "donusmus Lego Robot yari canda yenilenme sesi calar");
+  ok(bars().some((m) => m.includes("can yeniliyor")), "donusmus Lego Robot yenilenme bildirimi gosterir");
+  __sim.tick(110);
+  ok(p.health >= 16, "donusmus Lego Robot yari candan yukari yenileniyor", `can=${p.health}`);
+  ok(huds[0] && huds[0].health >= 800, "ust can cubugu yenilenen canla birlikte tekrar doluyor", `hud=${huds[0] && huds[0].health}`);
+
+  // (h) Insana donunce ust can cubugu kalkar ve normal 1 hasara donulur
+  p.triggerEvent("st:morph_human");
+  __sim.tick(6);
+  eq(dim.getEntities({ type: "stnt:lego_robot_hud" }).length, 0,
+     "insana donunce ust can cubugu temizleniyor");
+  ok(p.activeGroups && p.activeGroups.has("st:atk_default") && !p.activeGroups.has("st:atk_lego_robot"),
+     "insana donunce normal saldiri grubuna donuluyor");
+}
+
+// ---- 54. Lego Robot: bos elle bloga dokununca alma ve bosluga tiklayinca baktigin yere firlatma
+{
+  settle();
+  const p = fresh();
+  const dim = p.dimension;
+  p.location = { x: 80, y: 64, z: 80 };
+  p.triggerEvent("st:morph_lego_robot");
+  __sim.tick(6);
+
+  // (a) Bos elle elmas bloguna dokunma -> blok silinir ve ele stnt:robot_blogu gelir
+  __sim.setBlock(dim.id, 80, 64, 82, "minecraft:diamond_block");
+  const grabBlk = dim.getBlock({ x: 80, y: 64, z: 82 });
+  const evInt = { player: p, block: grabBlk, itemStack: undefined, cancel: false };
+  __sim.fire("before", "playerInteractWithBlock", evInt);
+  __sim.tick(2);
+  ok(evInt.cancel === true, "Lego Robot bos elle bloga dokununca varsayilan etkileşimi yakaliyor");
+  eq(dim.getBlock({ x: 80, y: 64, z: 82 }).typeId, "minecraft:air",
+     "Lego Robot dokundugu blogu yerden aliyor");
+  const con = p.getComponent("minecraft:inventory").container;
+  const held = con.getItem(p.selectedSlotIndex);
+  eq(held && held.typeId, "stnt:robot_blogu", "alinan blok elde stnt:robot_blogu olarak tutuluyor");
+
+  // (b) Bosluga tiklayinca (+Z) firlatir: onundeki zombiye carpip hasar verir, el bosalir, blok yere konur
+  const victim = __sim.addMob("minecraft:zombie", { x: 80, y: 65, z: 88 });
+  victim.health = 20;
+  __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
+  __sim.tick(40);
+  eq(con.getItem(p.selectedSlotIndex), undefined, "blok firlatilinca el tekrar bosaliyor");
+  ok(victim.health <= 12, "firlatilan blok carptigi canliya hasar veriyor", `can=${victim.health}`);
+  let placed = false;
+  for (let z = 82; z <= 92; z++) {
+    for (let y = 63; y <= 68; y++) {
+      if (dim.getBlock({ x: 80, y, z }).typeId === "minecraft:diamond_block") placed = true;
+    }
+  }
+  ok(placed, "firlatilan blok carptigi yere yerlesiyor");
+
+  // (c) Ana kaya ve sandik gibi korunan bloklar alinmaz
+  __sim.setBlock(dim.id, 81, 64, 82, "minecraft:bedrock");
+  __sim.setBlock(dim.id, 82, 64, 82, "minecraft:chest");
+  __sim.fire("after", "entityHitBlock", {
+    damagingEntity: p, hitBlock: dim.getBlock({ x: 81, y: 64, z: 82 }),
+    hitBlockPermutation: dim.getBlock({ x: 81, y: 64, z: 82 }).permutation,
+  });
+  __sim.fire("after", "entityHitBlock", {
+    damagingEntity: p, hitBlock: dim.getBlock({ x: 82, y: 64, z: 82 }),
+    hitBlockPermutation: dim.getBlock({ x: 82, y: 64, z: 82 }).permutation,
+  });
+  __sim.tick(2);
+  eq(dim.getBlock({ x: 81, y: 64, z: 82 }).typeId, "minecraft:bedrock", "Lego Robot ana kayayi almiyor");
+  eq(dim.getBlock({ x: 82, y: 64, z: 82 }).typeId, "minecraft:chest", "Lego Robot sandigi almiyor");
+
+  // (d) Mobil dokunus (entityHitBlock) ile altin blok al -> insana donunce el temizlenir
+  __sim.setBlock(dim.id, 83, 64, 82, "minecraft:gold_block");
+  __sim.tick(5);
+  __sim.fire("after", "entityHitBlock", {
+    damagingEntity: p, hitBlock: dim.getBlock({ x: 83, y: 64, z: 82 }),
+    hitBlockPermutation: dim.getBlock({ x: 83, y: 64, z: 82 }).permutation,
+  });
+  __sim.tick(2);
+  eq(dim.getBlock({ x: 83, y: 64, z: 82 }).typeId, "minecraft:air",
+     "Lego Robot dokunusla (entityHitBlock) altin blogu aliyor");
+  eq(con.getItem(p.selectedSlotIndex)?.typeId, "stnt:robot_blogu",
+     "entityHitBlock ile alinan blok ele geliyor");
+  p.triggerEvent("st:morph_human");
+  __sim.tick(6);
+  eq(con.getItem(p.selectedSlotIndex), undefined, "insana donunce tutulan blok esyasi temizleniyor");
 }
 
 report();

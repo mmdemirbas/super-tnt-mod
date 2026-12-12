@@ -1,0 +1,59 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.stnt_lego_robot.move": {
+      "loop": true,
+      "bones": {
+        "robot_right_leg": {
+          "rotation": [
+            "(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 42.0",
+            0,
+            0
+          ]
+        },
+        "robot_left_leg": {
+          "rotation": [
+            "-(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 42.0",
+            0,
+            0
+          ]
+        },
+        "robot_right_arm": {
+          "rotation": [
+            "-(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 40.0 - math.sin((variable.attack_time ?? 0) * 180.0) * 72.0",
+            0,
+            "math.sin(query.life_time * 95.0) * 2.5"
+          ]
+        },
+        "robot_left_arm": {
+          "rotation": [
+            "(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 40.0 - math.sin((variable.attack_time ?? 0) * 180.0) * 32.0",
+            0,
+            "-math.sin(query.life_time * 95.0) * 2.5"
+          ]
+        },
+        "robot_right_forearm": {
+          "rotation": [
+            "-math.abs(math.sin(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 14.0 - math.sin((variable.attack_time ?? 0) * 180.0) * 18.0",
+            0,
+            0
+          ]
+        },
+        "robot_left_forearm": {
+          "rotation": [
+            "-math.abs(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 14.0",
+            0,
+            0
+          ]
+        },
+        "robot_body": {
+          "rotation": [
+            "math.abs(math.cos(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 3.0",
+            "(math.sin(query.modified_distance_moved * 38.17) * math.min(1.0, query.modified_move_speed * 2.6)) * 4.5",
+            0
+          ]
+        }
+      }
+    }
+  }
+}
