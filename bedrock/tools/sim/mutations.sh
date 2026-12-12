@@ -7,11 +7,20 @@
 # bozup run.mjs'in dustugunu dogrular, sonra geri alir. Her mutasyon GERCEKTEN
 # yasanmis bir hatanin ta kendisi; yanlarindaki sayilar mutasyonlu kosudan
 # olculmustur, tahmin degildir.
+#
+# Calisma agacina HIC yazmaz: her mutasyon $BAK/build.bak'tan okur, mutantini
+# $BAK/mutant.py'ye yazar, run() onu kendi is klasorune tasir. Bu yuzden
+# test.sh bu betigi statik mutasyonlarla (bedrock/build.py'yi yerinde bozan)
+# AYNI ANDA kosturabilir. Istege bagli arguman: mutasyonlarin kaynagi olan
+# build.py (varsayilan bedrock/build.py); test.sh onu bastan kopyalayip verir.
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
+KAYNAK=${1:-bedrock/build.py}
 BAK=$(mktemp -d)
-trap 'cp "$BAK/build.bak" bedrock/build.py; rm -rf bedrock/__pycache__ "$BAK"' EXIT
-cp bedrock/build.py "$BAK/build.bak"
+trap 'rm -rf "$BAK"' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+cp "$KAYNAK" "$BAK/build.bak" || exit 1
 mkdir -p "$BAK/jobs"
 JOB_N=0
 
@@ -20,11 +29,11 @@ run() {   # run <ad> <beklenen metin parcasi> — paralel kuyruga al
   local jdir
   jdir=$(printf "%s/jobs/%03d" "$BAK" "$JOB_N")
   mkdir -p "$jdir"
-  cp bedrock/build.py "$jdir/build.py"
-  python3 - "$jdir/meta.json" "$1" "$2" <<'PYM'
-import json, sys
-json.dump({"name": sys.argv[2], "expect": sys.argv[3]}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
-PYM
+  # Mutasyon mutant.py'yi yazamadiysa mv hata verir; is build.py'siz kalir ve
+  # KACIRDI olarak gorunur (bozulmamis kaynagi sessizce sinamaz).
+  mv "$BAK/mutant.py" "$jdir/build.py"
+  printf '%s' "$1" > "$jdir/ad"
+  printf '%s' "$2" > "$jdir/beklenen"
 }
 
 echo "sim mutasyonlari:"
@@ -45,10 +54,9 @@ s = s.replace('''                b.setType("minecraft:air");
               } catch (e) {}
             }
             bx++;''', 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "tick butcesi sonucu sayiyor (donma)" "tick basina is sinirli"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 2) applyKnockback'in 2.x nesne bicimi (Ziplatan TNT hic firlatmiyordu)
 python3 - "$BAK" <<'PY'
@@ -57,10 +65,9 @@ s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 s = s.replace('''              try { e.applyKnockback(rnd(0.6), rnd(0.6), 0.9, s.force * 1.2); }
               catch (e2) { e.applyKnockback({ x: rnd(0.6), z: rnd(0.6) }, s.force * 1.2); }''',
               '''              e.applyKnockback({ x: rnd(0.6), z: rnd(0.6) }, s.force * 1.2);''', 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "yanlis applyKnockback imzasi" "Ziplatan TNT oyuncuyu firlatiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 3) creeper morph'u kendi patlamasinda olsun (olculdu: can 0.0)
 python3 - "$BAK" <<'PY'
@@ -70,10 +77,9 @@ s = s.replace('    try { p.addEffect("resistance", 60, { amplifier: 4, showParti
 s = s.replace('''    if (hp !== null) {
       system.runTimeout(() => {''', '''    if (false) {
       system.runTimeout(() => {''', 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "creeper morph'u kendini olduruyor" "kendi patlamasinda olmuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 4) Kara Delik'te cekme yeniden try'in ilk satiri olsun (korluk+hasar dusuyordu)
 python3 - "$BAK" <<'PY'
@@ -84,30 +90,27 @@ s = s.replace('''            try {
               else e.applyImpulse({ x: dx / len * 0.5, y: 0.1, z: dz / len * 0.5 });
             } catch (e2) {}''',
               '''            e.applyImpulse({ x: dx / len * 0.5, y: 0.1, z: dz / len * 0.5 });''', 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "Kara Delik oyuncuda sessizce dusuyor" "Kara Delik oyuncuyu kor ediyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 5) takma ad donusum dongusunde okunmasin (isim bes tick sonra kaybolurdu)
 python3 - "$BAK" <<'PY'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 s = s.replace('''(nickOf(p) || p.name);''', '''p.name;''', 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "takma adi dongu siliyor" "donusum dongusu takma adi SILMIYOR"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 6) Craft Axe hacim tavani kalksin (25 milyon pozisyon tek tick'te)
 python3 - "$BAK" <<'PY'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 s = s.replace("const CRAFT_AXE_MAX = 20000;", "const CRAFT_AXE_MAX = 99999999;", 1)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "Craft Axe hacim tavani yok" "cok buyuk alan reddediliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 7) Temizleyici TNT boyutu sifirlamasin (ipucunun ikinci yarisi:
 #    "efektleri VE BOYUT degisikliklerini temizler")
@@ -116,10 +119,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 line = '              if (e.typeId === "minecraft:player") { try { e.triggerEvent("st:size___SIZE_DEFAULT__"); } catch (x) {} }\n'
 assert s.count(line) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(line, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(line, "", 1))
 PYX
 run "Temizleyici TNT boyutu birakiyor" "boyutu normale donduruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 8) blok kirinca kiliga girme kancasi elde esya aramasin -> her kirmada donusur
 python3 - "$BAK" <<'PYX'
@@ -127,10 +129,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    if (held !== "stnt:blok_kiligi") return;'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
 run "blok kiligi elde olmadan da donusturuyor" "esya elde degilken blok kirmak donusturmuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 9) yerlesme izgaraya hizalanmasin -> blok gibi durmaz, yarim karede kalir
 python3 - "$BAK" <<'PYX'
@@ -139,10 +140,9 @@ s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '        return { x: x + dx + 0.5, y: y + dy, z: z + dz + 0.5 };'
 new = '        return { x: x + dx, y: y + dy, z: z + dz };'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYX
 run "yerlesme kare ortasina hizalamiyor" "kare ortasina hizalaniyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 10) cikis yolu kapansin -> cocuk blok kiliginda MAHSUR kalir
 python3 - "$BAK" <<'PYX'
@@ -150,10 +150,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '''    morphTo(pl, "st:morph_human", "İnsana geri döndün");\n    return;'''
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
 PYX
 run "blok kiligindan cikis yolu yok" "insana donuluyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 11) sinirsiz can tazeleme dongusu kalksin -> "hic bitmez" sozu tutulmaz
 python3 - "$BAK" <<'PYX'
@@ -161,10 +160,9 @@ import io, sys, re
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = 'p.addEffect("health_boost", __FOREVER_TICKS__, { amplifier: __BOOST_AMP__, showParticles: false });'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, 'void 0;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 'void 0;', 1))
 PYX
 run "sinirsiz can tazelenmiyor" "dongu efekti tazeliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 12) geri alma yolu kapansin -> cocuk sinirsiz candan bir daha cikamaz
 python3 - "$BAK" <<'PYX'
@@ -172,10 +170,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '              try { e.setDynamicProperty(FOREVER_PROP, undefined); } catch (x) {}\n'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
 PYX
 run "Temizleyici sinirsiz cani geri alamiyor" "suresiz cani geri aliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 13) Among Us Rapor yine harcanmasin -> "Tek kullanimlik" diyen ipucu yalan
 #     olur; cocuk kardesini 3 saniyede bir sinirsiz oldurur
@@ -184,10 +181,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '          consumeHeld(player, "stnt:among_us_report");\n'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
 PYX
 run "rapor harcanmiyor" "envanterden dusuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 14) olum boyutu/kiligi sifirlamasin -> minicik olen cocuk minicik uyanir ve
 #     geri donmenin yolunu bulamayabilir
@@ -196,10 +192,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '      if (p.getProperty("st:size") !== __SIZE_DEFAULT__) p.triggerEvent("st:size___SIZE_DEFAULT__");'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '      void 0;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '      void 0;', 1))
 PYX
 run "olunce boyut sifirlanmiyor" "olunce boyut normale dondu"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 15) dunyaya girerken kilik SIFIRLANSIN -> her acilista cocugun kiligi bozulur
 python3 - "$BAK" <<'PYX'
@@ -207,10 +202,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    if (ev.initialSpawn) return;\n'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
 PYX
 run "dunyaya girerken kilik bozuluyor" "dunyaya girerken kilik korunuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 16) POV kamerasinin goz yuksekligi olceklenmesin -> kucukken dunya buyuk
 #     gorunmez, kamera sadece normal goz hizasinda durur
@@ -219,11 +213,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "const eye = loc.y + (head.y - loc.y) * scale;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "const eye = head.y;", 1))
 PYX
 run "POV kamerasi olceklenmiyor" "kucukken goz ALCALIYOR"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 17) normale donunce kamera birakilmasin -> cocuk scripted kamerada mahsur
 python3 - "$BAK" <<'PYX'
@@ -231,10 +224,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "      if (camState.has(p.id)) releaseCamera(p);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "      void 0;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "      void 0;", 1))
 PYX
 run "normale donunce kamera birakilmiyor" "normal boyutta kamera birakiliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 18) bir esyanin eylemi sessizce hicbir sey yapmasin -> "gorunur bir sey
 #     yapiyor" taramasi bunu yakalamali (kod calisir, cocuk hicbir sey gormez)
@@ -244,10 +236,9 @@ s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 # Ayni satir dosyada uc yerde geciyor; hedef 'case "tunnel"' blogundaki.
 i = s.index('case "tunnel": {')
 j = s.index("\n", i) + 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s[:j] + "        break;\n" + s[j:])
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s[:j] + "        break;\n" + s[j:])
 PYX
 run "Delici sessizce hicbir sey yapmiyor" "sessiz kalan"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 19) Craft Axe'in tick butcesi kalksin -> kabul edilen alanin tamami TEK
 #     tick'te taranir; masif tasin icini doldurmaya calisan cocukta 8000
@@ -257,11 +248,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "const CRAFT_AXE_PER_TICK = 700;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "const CRAFT_AXE_PER_TICK = 999999;", 1))
 PYX
 run "Craft Axe tick butcesi yok" "tick'e bolunerek taraniyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 20) buyume tavan kontrolu kalksin -> cocuk bir bloklik boslukta buyuyup
 #     bloklarin icinde sikisir
@@ -270,10 +260,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "          if (SIZE_H[hedef] > SIZE_H[sz] && !tavanVarMi(player, SIZE_H[hedef])) {"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "          if (false) {", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "          if (false) {", 1))
 PYX
 run "tavan kontrolu yok" "tavan altinda buyume reddediliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 21) blok kiligi yine bellekteki tabloya bagli olsun -> dunya yeniden
 #     yuklenince cocuk blok gorunur ama ne yerlesebilir ne insana donebilir
@@ -282,11 +271,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "  return BLOCK_MORPH_BY_N[m] || BLOCK_MORPH_BY_N[String(m)] || null;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "  return (blockNickTmp && blockNickTmp.get(pl.id)) || null;", 1))
 PYX
 run "blok kiligi yeniden yuklemede kayboluyor" "insana donulebiliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 22) Kalp Baltasi oyuncuya yine ek hasar versin -> tek vurusta oldurur,
 #     oysa ipucu "agir hasar" diyor
@@ -295,11 +283,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '        if (ev.hurtEntity.typeId !== "minecraft:player") ev.hurtEntity.applyDamage(1000);'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "        ev.hurtEntity.applyDamage(1000);", 1))
 PYX
 run "Kalp Baltasi oyuncuyu tek vurusta olduruyor" "oyuncuyu tek vurusta oldurmuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 23) Su TNT yine ates blogunu atlasin -> ipucu "atesleri sondurur" diyor ama
 #     cocuk atesin ustune atinca hicbir sey olmuyor
@@ -309,11 +296,10 @@ s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = ('                if (s.onlyAir && t !== "minecraft:air"\n'
        '                    && !(s.douses && t === "minecraft:fire")) continue;')
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, '                if (s.onlyAir && t !== "minecraft:air") continue;', 1))
 PYX
 run "Su TNT atesi sondurmuyor" "ates blogunu gercekten sonduruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 24) ipucunun vaat ettigi ses calinmasin -> "cingirak sesiyle" bos bir soz olur
 python3 - "$BAK" <<'PYX'
@@ -321,10 +307,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '        if (s.sound) { try { dim.playSound(s.sound, c, { volume: 1.2 }); } catch (e) {} }'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
 run "vaat edilen ses calinmiyor" "cingirak sesini caliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 25) firtina yine 20 dakika sursun -> haritanin obur ucundeki kardesin de
 #     basina yildirim iner
@@ -333,11 +318,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "if (s.weather) { try { dim.setWeather(s.weather, s.weatherTicks || 1200); } catch (e) {} }"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, 'if (s.weather) { try { dim.setWeather(s.weather, 24000); } catch (e) {} }', 1))
 PYX
 run "firtina 20 dakika suruyor" "2 dakikadan uzun hava birakmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 26) transform TNT'leri hicbir blok yazmasin -> Gokkusagi, Makarna, Seker,
 #     Gulen Yuz, Karisik Kurusuk, Elmas Diyari ve Lego TNT ici bos kalir.
@@ -348,10 +332,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "                b.setType(pal[Math.abs(tx * 7 + ty * 13 + tz * 17) % pal.length]);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
 PYX
 run "transform TNT'leri hicbir blok degistirmiyor" "rainbow_tnt (transform: blok yok)"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 27) place TNT'leri hicbir blok koymasin -> Buz, Olumcul Su, Mob Dondurucu,
 #     Nether, End ve Dag TNT bos patlar
@@ -360,10 +343,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "                b.setType(s.block);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
 PYX
 run "place TNT'leri hicbir blok koymuyor" "freeze_tnt (place: blok yok)"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 28) status TNT'leri hicbir efekt uygulamasin -> Nukleer, Redstone, Pirt ve
 #     Uyku TNT yalnizca patlar. Sahte createExplosion'un hasari bunu
@@ -373,10 +355,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "              e.addEffect(ef.id, ef.seconds * 20, { amplifier: ef.amp || 0, showParticles: true });"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "              ;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "              ;", 1))
 PYX
 run "status TNT'leri hicbir efekt uygulamiyor" "nuclear_tnt (status: etki yok)"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 29) anlik olduren TNT kimseyi oldurmesin -> Zeynep Redstone (r=30) ve Elmas
 #     Zirh (r=40) TNT kimseyi olduremeden testi geciyordu
@@ -385,10 +366,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "            e.applyDamage(1000);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "            ;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "            ;", 1))
 PYX
 run "anlik olduren TNT kimseyi oldurmuyor" "elmas_zirh_tnt (instakill: hasar yok)"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 30) blok kiran TNT hicbir blok kirmasin -> Bedrock, Cam, Kiyamet, Odun ve
 #     Komut TNT. Eskiden ONCEKI TNT'nin hala calisan isi bunlarin blok
@@ -398,10 +378,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '                b.setType(yerine);'
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "                ;", 1))
 PYX
 run "blok kiran TNT hicbir blok kirmiyor" "bedrock_tnt (break: blok yok)"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 31) Kutu isinin tick butcesi kalksin -> duz bir duvar secildiginde tek
 #     tick'te 10 000 getBlock, tablet takilir
@@ -410,10 +389,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "    const end = Math.min(vol, i + step);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "    const end = vol;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "    const end = vol;", 1))
 PYX
 run "Craft Axe duz secimde tek tick'te kosuyor" "DUZ secimde de tick'e bolunuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 31b) Kutu isi butce dolunca x-diliminin kalanini atlasin (eski uc ic ice
 #      dongu) -> 15x15x15'lik kutunun 600 konumu bos kalir
@@ -422,11 +400,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "    for (; i < end && changed < limit; i++) {"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(
     old, "    if (i % (ny * nz)) i += ny * nz - i % (ny * nz);\n    for (; i < end && changed < limit; i++) {", 1))
 PYX
 run "kutu isi dilim atliyor" "kutunun tamamini dolduruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 32) Ejderha Nefesi yine yakalanan oyuncudan kimlik okusun -> cocuk cikinca
 #     bulut her atisinda istisna atar. (Dongunun KALICI oldugu iddiasi
@@ -437,11 +414,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "        if (e.id === pid) { try { e.applyDamage(a.damage); } catch (err) {} continue; }"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(
     old, "        if (e.id === player.id) { try { e.applyDamage(a.damage); } catch (err) {} continue; }", 1))
 PYX
 run "Ejderha Nefesi bulutu cikan sahibinde istisna atiyor" "sahibi oyundan cikinca istisna atmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 33) Mega Agac yine yakalanan oyuncudan kimlik okusun -> cocuk cikinca
 #     treeBusy'de kimlik kalir, ayni kimlikle geri girse de esya calismaz
@@ -450,11 +426,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "      treeBusy.delete(treePid);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "      treeBusy.delete(player.id);", 1))
 PYX
 run "Mega Agac cikan oyuncudan sonra kilitleniyor" "cikan oyuncudan sonra kilitlenmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 34) gecici blok kaydi dunyaya yazilmasin -> geri alma yine yalnizca
 #     bellekte kalir: cocuk 10 saniye dolmadan oyundan cikinca su sonsuza
@@ -464,11 +439,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "          const tid = tempEkle(dim.id, cx, cy, cz, r, s.block, s.tempSeconds);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, '          const tid = "kayitsiz";', 1))
 PYX
 run "gecici blok kaydi dunyaya yazilmiyor" "yeniden yuklemeden sonra su geri aliniyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 35) sure dunya saati yerine tick sayacina baglansin -> iki saat farkli
 #     taban kullaniyor: supurge kaydi ANINDA suresi dolmus sayar ve suyu
@@ -479,11 +453,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: wclock() + saniye * 20, m: 1 });"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "  a.push({ i: id, d: dimId, x, y, z, r, b: blok, t: system.currentTick + saniye * 20, m: 1 });", 1))
 PYX
 run "gecici blok suresi tick sayacina bagli" "gecici blok suresi DUNYA saatine gore yaziliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 36) varis kaydi olmasin -> bekleme suresi dolunca iki ates arasinda ping-pong
 python3 - "$BAK" <<'PYX'
@@ -491,10 +464,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "      if (arr && arr.d === p.dimension.id && arr.x === at.x && arr.y === at.y && arr.z === at.z) continue;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
 run "ender atesi varista geri isinliyor (ping-pong)" "varista geri sicramiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 37) tasinan totem baska yuvada mi diye bakilmasin -> her tasimada KOPYA
 python3 - "$BAK" <<'PYX'
@@ -502,11 +474,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "          if (gone && !anySlotHas(con, eq, gone)) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "          if (gone) { try { con.setItem(i, restoreUnending(gone)); next[i] = gone; } catch (e) {} }", 1))
 PYX
 run "tasinan tukenmez totem kopyalaniyor" "KOPYALANMIYOR"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 38) Nether taramasi butcesiz olsun -> tek tick'te 17 bin getBlock, tablet donar
 python3 - "$BAK" <<'PYX'
@@ -514,10 +485,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "    if (++n >= EF.perTick) return false;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
 run "Nether taramasi tek tick'te bitiyor (donma)" "tick basina butceli"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 39) Patlayici Kum'un patlamasi blok kirmasin -> ipucu "Blokları yıkar" diyor,
 #     kazan cocuk sadece ses duyar, kum yerinde kalmis gibi olur
@@ -526,11 +496,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "  try { dim.createExplosion(c, KUM_POWER, { breaksBlocks: true, causesFire: false }); } catch (e) {}"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "  try { dim.createExplosion(c, KUM_POWER, { breaksBlocks: false, causesFire: false }); } catch (e) {}", 1))
 PYX
 run "Patlayici Kum blok kirmiyor" "Patlayici Kum blok yikiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 40) patlama olayi kumu zincire almasin -> yandaki kum sessizce silinir,
 #     "zincirleme patlatir" sozu bos kalir
@@ -544,10 +513,9 @@ old = """        if (b.typeId === "stnt:patlayici_kum") {  // zincir: kum da pat
         }
 """
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
 PYX
 run "patlama kumu zincire almiyor" "bir sonraki turda patliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # 41) zincir tavani kalksin -> kum tarlasi tek turda patlar, tablet donar
 python3 - "$BAK" <<'PYX'
@@ -555,10 +523,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "  const n0 = Math.min(KUM_PER_TICK, kumQueue.length);"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, "  const n0 = kumQueue.length;", 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "  const n0 = kumQueue.length;", 1))
 PYX
 run "kum zinciri tek turda patliyor (donma)" "tur basina"
-cp "$BAK/build.bak" bedrock/build.py
 
 echo
 # Yenilikler ekrani: gorulen surum YAZILMASIN -> ekran her giriste acilir
@@ -567,11 +534,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "    try { pl.setDynamicProperty(SEEN_PROP, VER); } catch (e) {}\n  }).catch(() => {});"
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "  }).catch(() => {});", 1))
 PYX
 run "yenilikler ekrani her giriste aciliyor" "ikinci giriste ekran acilmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Yenilikler ekrani olup dirilmede DE acilsin -> her olumde ekranla karsilasir
 python3 - "$BAK" <<'PYX'
@@ -579,11 +545,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "    if (!ev.initialSpawn) return;\n    // Dunya daha yuklenirken form acilmaz"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "    // Dunya daha yuklenirken form acilmaz", 1))
 PYX
 run "yenilik ekrani olup dirilmede de aciliyor" "olup dirilince yenilik ekrani acilmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Rehber sayfalanmasin -> tek formda 174 dugme. Minecraft boyle bir formu
 # acmakta zorlaniyor; kilik menusu 135 kayitla zaten sinirda.
@@ -592,11 +557,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = "const GUIDE_PAGE = 24;"
 assert s.count(old) == 1
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, "const GUIDE_PAGE = 999;", 1))
 PYX
 run "rehber sayfalanmiyor" "ilk sayfada 24 kayit + ileri + geri dugmesi var"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Rehber ayrintisinda aciklama yerine yalniz ad -> cocuk ne yaptigini ve
 # nasil yapildigini hicbir yerde okuyamaz
@@ -605,11 +569,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    .body(TIPS[id] || "\u2014")'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, '    .body(NAMES[id] || "\u2014")', 1))
 PYX
 run "rehber ayrintisi aciklamasiz" "ayrintida yapilis cumlesi var"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Lav Kupu TNT'nin altina degil cevresine kazsin -> ustundeki ev de lav olur
 python3 - "$BAK" <<'PYX'
@@ -617,10 +580,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '        const y0 = s.down ? -2 * r - 1 : -r, y1 = s.down ? -1 : r;'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '        const y0 = -r, y1 = r;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '        const y0 = -r, y1 = r;', 1))
 PYX
 run "Lav Kupu yukariyi da kaziyor" "ustune hic dokunmuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Lav Kupu bosluklari atlasin -> magara ve tunel olan yerde lav golu delik desik kalir
 python3 - "$BAK" <<'PYX'
@@ -628,10 +590,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '                if (t === yerine) continue;'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                if (t === yerine || t === "minecraft:air") continue;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '                if (t === yerine || t === "minecraft:air") continue;', 1))
 PYX
 run "Lav Kupu boslugu doldurmuyor" "boslugu da lavla dolduruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Buz Kupu kar tozu yerine normal kar blogu koysun -> icine batilmaz, ozelligi bozulur
 python3 - "$BAK" <<'PYX'
@@ -639,10 +600,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = 'block="minecraft:powder_snow"'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, 'block="minecraft:snow"', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 'block="minecraft:snow"', 1))
 PYX
 run "Buz Kupu kar tozu yerine duz kar koyuyor" "kar tozuyla dolduruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Portal Silahi kapiyi oyuncuya cevirmesin -> hep ayni yone (kuzeye) bakar
 python3 - "$BAK" <<'PYX'
@@ -650,10 +610,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '  if (perm && b.setPermutation) b.setPermutation(perm); else b.setType(pid);'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  b.setType(pid);', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '  b.setType(pid);', 1))
 PYX
 run "Portal Silahi kapiyi oyuncuya cevirmiyor" "oyuncuya donuk yerlestiriyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Portal Silahi yalniz 1 blok koysun -> 2 blok yuksekliginde kapi olusmaz
 python3 - "$BAK" <<'PYX'
@@ -661,10 +620,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '            portalYariKoy(b1, pid, dir, true);'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '            ;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '            ;', 1))
 PYX
 run "Portal Silahi 2 yerine 1 blok koyuyor" "2 blok yuksekliginde"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Kopyalama Cubugu hedefteki anakayayi ezsin -> dunyanin tabani delinebilir
 python3 - "$BAK" <<'PYX'
@@ -672,10 +630,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '                if (!dst || dst.typeId === "minecraft:bedrock") continue;'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                if (!dst) continue;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '                if (!dst) continue;', 1))
 PYX
 run "Kopyalama Cubugu hedef anakayayi eziyor" "hedef anakayayi ezmiyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Kopyalama Cubugu blok durumunu korumasin -> merdiven/kapi yonleri bozulur
 python3 - "$BAK" <<'PYX'
@@ -683,10 +640,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '                  if (c.perm && dst.setPermutation) dst.setPermutation(c.perm);'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '                  if (false) dst.setPermutation(c.perm);', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '                  if (false) dst.setPermutation(c.perm);', 1))
 PYX
 run "Kopyalama Cubugu blok durumunu koruyamiyor" "blok durumunu koruyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Sari Araba comelip vurunca toplanmasin -> cocuk arabayi kaldirmak icin 40 can kirmak zorunda kalir
 python3 - "$BAK" <<'PYX'
@@ -694,10 +650,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    if (!car || !CAR_IDS.has(car.typeId)) return;'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '    return;', 1))
 PYX
 run "Sari Araba comelip vurunca toplanmiyor" "comelip vurunca toplaniyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Murat 131 binince motor sesi calmasin -> araba sessiz kalir
 python3 - "$BAK" <<'PYX'
@@ -705,10 +660,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '      try { dim.playSound("stnt.car.start", loc, { volume: 1.0, pitch: 1.0 }); } catch (e) {}'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '', 1))
 PYX
 run "Murat 131 binince mars sesi calmiyor" "mars sesi caliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Murat 131 mob'a carpinca hasar vermesin
 python3 - "$BAK" <<'PYX'
@@ -716,10 +670,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    if (spd >= 0.08) {'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    if (false && spd >= 0.08) {', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '    if (false && spd >= 0.08) {', 1))
 PYX
 run "Murat 131 mob'a carpinca hasar vermiyor" "mob'a carpinca hasar veriyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Murat 131 giderken st:speed guncellenmesin
 python3 - "$BAK" <<'PYX'
@@ -727,10 +680,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '      try { car.setProperty("st:speed", propSpd); }'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
 PYX
 run "Murat 131 tekerlek hizi senkronlanmiyor" "st:speed pozitif"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Murat 131 giderken st:wheel guncellenmesin -> tekerlekler donmez
 python3 - "$BAK" <<'PYX'
@@ -738,10 +690,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '      try { car.setProperty("st:wheel", ang); }'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '      try {}', 1))
 PYX
 run "Murat 131 tekerlek acisi senkronlanmiyor" "st:wheel donuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Craft Baltasi merdiveni duvar destegi olmadan koysun -> oyunda kirilir
 python3 - "$BAK" <<'PYX'
@@ -749,11 +700,10 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '            if (!d || !ladderPerms[d]) { skipped++; return false; }'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(
     s.replace(old, '            const f = d || 2; if (!ladderPerms[f]) return false; b.setPermutation(ladderPerms[f]); return true;', 1))
 PYX
 run "Craft Baltasi bos havaya merdiven koyuyor" "bos havaya merdiven koymuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Craft Baltasi merdiven yonunu korumasin (duz setType) -> facing_direction=0 ile kirilir
 python3 - "$BAK" <<'PYX'
@@ -761,10 +711,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '        if (fill === "minecraft:ladder") {'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '        if (false && fill === "minecraft:ladder") {', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '        if (false && fill === "minecraft:ladder") {', 1))
 PYX
 run "Craft Baltasi merdiven duvar kontrolu kapali" "komsu duvar yonune"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Lego Robot mor lazer hasari 3 kalp (6) yerine 2 olsun
 python3 - "$BAK" <<'PYX'
@@ -772,10 +721,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = 'const LEGO_LASER_DMG = 6;'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, 'const LEGO_LASER_DMG = 2;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 'const LEGO_LASER_DMG = 2;', 1))
 PYX
 run "Lego Robot mor lazer hasari 3 kalp degil" "tam 3 kalp (6) hasar veriyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Lego Robot yari canda can yenileme kapansin
 python3 - "$BAK" <<'PYX'
@@ -783,10 +731,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '  if (!job && cur <= maxHp * 0.5 && (robotRegenCd.get(ent.id) || 0) <= now) {'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '  if (false && !job && cur <= maxHp * 0.5) {', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '  if (false && !job && cur <= maxHp * 0.5) {', 1))
 PYX
 run "Lego Robot yari canda yenilenmiyor" "yari canda kendini yeniliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Donusmus Lego Robot'un ust can cubugu (stnt:lego_robot_hud) olusmasin
 python3 - "$BAK" <<'PYX'
@@ -794,10 +741,9 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = '    syncLegoRobotHud(p, isLegoRobot);'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, '    // syncLegoRobotHud kapali', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '    // syncLegoRobotHud kapali', 1))
 PYX
 run "Donusmus Lego Robot ust can cubugu yok" "ust can cubugu (stnt:lego_robot_hud) olusuyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Lego Robot bos elle blok alma kapali -> blok yerden alinmaz
 python3 - "$BAK" <<'PYX'
@@ -805,14 +751,13 @@ import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = 'function robotPickupBlock(pl, block, perm, alreadyBroken) {'
 assert s.count(old) == 1, s.count(old)
-io.open("bedrock/build.py", "w", encoding="utf-8").write(s.replace(old, old + ' return false;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, old + ' return false;', 1))
 PYX
 run "Lego Robot bos elle blok almiyor" "dokundugu blogu yerden aliyor"
-cp "$BAK/build.bak" bedrock/build.py
 
 # Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
 python3 - "$BAK/jobs" <<'PYRUN'
-import concurrent.futures, json, os, subprocess, sys
+import concurrent.futures, os, subprocess, sys
 
 jobs_root = sys.argv[1]
 repo_root = os.getcwd()
@@ -826,7 +771,8 @@ job_dirs = sorted(os.path.join(jobs_root, d) for d in os.listdir(jobs_root))
 workers = max(1, min(os.cpu_count() or 4, 8))
 
 def run_one(jdir):
-    meta = json.load(open(os.path.join(jdir, "meta.json"), encoding="utf-8"))
+    meta = {k: open(os.path.join(jdir, f), encoding="utf-8").read()
+            for k, f in (("name", "ad"), ("expect", "beklenen"))}
     b = subprocess.run(
         [sys.executable, os.path.join(jdir, "build.py"), "--script-only", "--out-dir", jdir],
         capture_output=True, text=True, env=env_base,

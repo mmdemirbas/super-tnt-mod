@@ -56,8 +56,11 @@ tmp/
 # Python
 __pycache__/
 
-# Sim: main.js kopyasi (build ciktisi)
+# Sim: main.js kopyasi (build ciktisi). Mutasyon kosulari surec basina
+# .main.copy.<pid>.mjs yazar ve cikista siler; yarida kesilen kosu (Ctrl-C)
+# onlari birakabilir.
 bedrock/tools/sim/main.copy.mjs
+bedrock/tools/sim/.main.copy.*.mjs
 
 # oku (docs/plan): kit baglantisi ve derleme ciktisi
 docs/plan/_oku

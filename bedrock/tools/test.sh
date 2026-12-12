@@ -27,18 +27,47 @@ step() {
 }
 
 rm -rf bedrock/__pycache__
-step "1/4  paket uretimi" bash -c 'python3 bedrock/build.py | tail -3'
-step "2/4  statik denetim" python3 bedrock/tools/check_pack.py
-step "3/4  betigi calistir" node bedrock/tools/sim/run.mjs
+
+# Sim mutasyonlari calisma agacina yazmaz (bkz. sim/mutations.sh basi), o
+# yuzden en basta arka planda baslar ve adim 1-3 ile statik mutasyonlarla ayni
+# anda kosar; sonucu 4. adimda okunur. Kaynak build.py once kopyalanir, cunku
+# statik mutasyonlar bedrock/build.py'yi yerinde bozup geri aliyor.
+# Kendi surec grubunda baslar (setpgid): yarida kesilen bir kosuda temizle()
+# butun grubu (bash + python + node'lar) oldurur, geride surec kalmaz.
+TMPD=$(mktemp -d)
+SIM_PID=""
+temizle() {
+  if [ -n "$SIM_PID" ] && kill -0 "$SIM_PID" 2>/dev/null; then
+    kill -TERM -- "-$SIM_PID" 2>/dev/null || kill -TERM "$SIM_PID" 2>/dev/null
+    wait "$SIM_PID" 2>/dev/null
+  fi
+  rm -rf "$TMPD"
+}
+trap temizle EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+cp bedrock/build.py "$TMPD/build.py"
+python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp("bash", ["bash"] + sys.argv[1:])' \
+  bedrock/tools/sim/mutations.sh "$TMPD/build.py" < /dev/null > "$TMPD/sim.out" 2>&1 &
+SIM_PID=$!
+
 # Iki betik de kosar; biri bile kacirirsa adim GECMEDI. Eskiden bash -c'nin
 # cikis kodu yalniz son betigin (ve tail'in) kodu idi: mutation_test.sh'daki
 # bir kacirma "hepsi gecti" altinda gizleniyordu — bir kez oldu.
-step "4/4  mutasyonlar" bash -c '
+mutasyonlar() {
+  local o1 r1 r2
   o1=$(bash bedrock/tools/mutation_test.sh 2>&1); r1=$?
   echo "$o1" | grep -E "KACIRDI|yakalanan|paket yeniden" || echo "$o1" | tail -4
-  o2=$(bash bedrock/tools/sim/mutations.sh 2>&1); r2=$?
-  echo "$o2" | grep -E "KACIRDI|yakalanan" || echo "$o2" | tail -4
-  [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]'
+  wait "$SIM_PID"; r2=$?
+  SIM_PID=""
+  grep -E "KACIRDI|yakalanan" "$TMPD/sim.out" || tail -4 "$TMPD/sim.out"
+  [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]
+}
+
+step "1/4  paket uretimi" bash -c 'python3 bedrock/build.py | tail -3'
+step "2/4  statik denetim" python3 bedrock/tools/check_pack.py
+step "3/4  betigi calistir" node bedrock/tools/sim/run.mjs
+step "4/4  mutasyonlar" mutasyonlar
 
 printf '\n'
 if [ "$fail" -eq 0 ]; then
