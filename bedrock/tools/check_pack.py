@@ -379,6 +379,20 @@ def check_morphs(js):
     check(len(set(ns)) == len(ns), "morph: n degerleri benzersiz degil")
     check(sorted(ns) == list(range(1, len(morphs) + 1)), "morph: n degerleri 1..N araligi degil")
     check(len({m["key"] for m in morphs}) == len(morphs), "morph: key degerleri benzersiz degil")
+    # Morph numarasi DONDURULMUSTUR. st:morph oyuncunun uzerinde dunya
+    # kaydinda durur ve RP morph'u bu sayiyla cizer. 1.68.0 Lego Robot'u 88'e
+    # koyup 48 blok kiligini birer kaydirdi: eski RP'si hala etkin olan
+    # dunyada robot TAS bloku olarak cizildi ("robota donusemiyoruz"), kayitli
+    # dunyada Tas kiligindaki oyuncu Lego Robot oldu. Yeni morph yalniz SONA
+    # eklenir ve tools/morph_numaralari.json'a yazilir.
+    sabit = json.load(open(os.path.join(HERE, "morph_numaralari.json"), encoding="utf-8"))
+    simdiki = {m["key"]: m["n"] for m in morphs}
+    for k, n in sabit.items():
+        check(simdiki.get(k) == n,
+              f"morph {k}: numarasi {n} iken {simdiki.get(k)} oldu — eski RP'li ve kayitli "
+              "dunyalarda yanlis govde cizilir; yeni morph'u sona ekle")
+    yeni = sorted(k for k in simdiki if k not in sabit)
+    check(not yeni, f"yeni morph {yeni} tools/morph_numaralari.json'a yazilmamis (numarasi sona)")
 
     # 3a. mob typeId'leri ve gorsel varliklarin vanilla'da olmasi
     for m in morphs:

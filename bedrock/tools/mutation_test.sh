@@ -1025,6 +1025,24 @@ mut_build
 run "Tutulan Blok yaratici menude" "robot_blogu yaratici menude gorunuyor"
 cp "$BAK/b76.bak" bedrock/build.py
 
+# 77) Yeni bir morph blok kiliklarinin onune girsin (1.68'de Lego Robot 88'e girip 48 numarayi kaydirdi)
+cp bedrock/build.py "$BAK/b77.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "         pow=dict(range=28, damage=6, cd=20)),\n]"
+assert s.count(old) == 1
+new = ("         pow=dict(range=28, damage=6, cd=20)),\n"
+       "    dict(key=\"dev_creeper_iki\", n=89, tr=\"Dev Creeper 2\", cat=\"Süper TNT\", ns=\"stnt\",\n"
+       "         geo=\"geometry.creeper.v1.8\", tex=\"textures/entity/creeper/creeper\",\n"
+       "         mat=\"creeper\", scale=2.0),\n]")
+io.open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+mut_build
+run "Yeni morph araya girip numaralari kaydiriyor" "morph blok_tas: numarasi 89 iken 90 oldu"
+cp "$BAK/b77.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }
