@@ -1440,6 +1440,59 @@ def check_morph_pose():
               f"{m['key']}: kendi modelimiz — poz animasyonu degil, geometriye yazilmali")
 
 
+# ------------------------------------------------ 8b2. morph yuruyusu
+def check_morph_walk():
+    """Donusmus oyuncu yururken kol ve bacaklari oynamali.
+
+    Oyuncuyu oyuncunun client entity'si cizer; mob'un kendi yuruyus
+    animasyonu calismaz. Oyuncunun yuruyusu (move.arms/move.legs) yalniz
+    rightArm/leftArm/rightLeg/leftLeg adli kemikleri oynatir (ad buyuk/kucuk
+    harf duyarsiz). 1.68.1'e kadar warden, mutant warden ve dort ayaklilarin
+    uzuvlari yururken kaskati kaliyordu. Burada her mob morph'unun adinda
+    leg/arm gecen yan uzuvlari (pivot x != 0) icin, o morph'un st:morph
+    sayisina bagli bir animasyonun o kemigi ya da bir atasini oynattigi
+    ARANIR — uretilen player.json ve animasyon dosyalarindan, build.py'nin
+    kuralina bakmadan."""
+    pl = jload(os.path.join(RP, "entity", "player.json"))["minecraft:client_entity"]["description"]
+    for k in ("move.arms", "move.legs"):
+        check(k in pl["animations"], f"player.json oyuncunun kendi yuruyusunu ({k}) kaybetmis")
+    player_walk = {"rightarm", "leftarm", "rightleg", "leftleg"}
+    anims = {}
+    for p in glob.glob(os.path.join(RP, "animations", "*.json")):
+        anims.update(jload(p).get("animations", {}))
+    by_n = {}
+    for e in pl["scripts"]["animate"]:
+        if not isinstance(e, dict):
+            continue
+        for key, cond in e.items():
+            for n in re.findall(r"query\.property\('st:morph'\) == (\d+)\b", cond):
+                aid = pl["animations"].get(key)
+                bones = (anims.get(aid) or {}).get("bones", {}) if aid else {}
+                # Sabit sayili donus (durus pozu) hareket degildir: yalniz
+                # zamanla/hizla degisen bir ifade sayilir.
+                by_n.setdefault(int(n), set()).update(
+                    b.lower() for b, v in bones.items()
+                    if re.search(r"(query|variable|math)\.", json.dumps(v.get("rotation", ""))))
+    for m in build.MORPHS:
+        if "blocks" in m:
+            continue
+        bones = build.geo_bones(m["geo"])
+        if not check(bool(bones), f"morph {m['key']}: '{m['geo']}' kemikleri bilinmiyor "
+                                  "— bedrock/tools/fetch_vanilla_bones.py calistir"):
+            continue
+        parent = {b[0]: b[1] for b in bones}
+        moving = player_walk | by_n.get(m["n"], set())
+        for name, _par, pivot, _box in bones:
+            if not re.search(r"leg|arm", name, re.I) or pivot[0] == 0:
+                continue
+            chain, p = [name], parent.get(name)
+            while p:
+                chain.append(p)
+                p = parent.get(p)
+            check(any(c.lower() in moving for c in chain),
+                  f"morph {m['key']}: '{name}' yururken oynamiyor (ne kendisi ne atasi animasyonlu)")
+
+
 # ------------------------------------------------ 8c. oyuncu hizi ve Sari Araba
 def check_vehicle_and_player():
     """Oyuncu normal vanilla hizinda (0.1) yurumeli; tum Murat 131 renkleri binilebilir ve hizli olmali."""
@@ -1654,6 +1707,7 @@ def main():
     check_tree(js)
     check_poses()
     check_morph_pose()
+    check_morph_walk()
     check_player_control(js)
     check_vehicle_and_player()
     check_lego_robot()

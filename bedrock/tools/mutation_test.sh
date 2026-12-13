@@ -982,6 +982,21 @@ mut_build
 run "Takimdaki Lego Robot eldeki hedefi birakmiyor" "eldeki hedefi birakmiyor"
 cp "$BAK/b73.bak" bedrock/build.py
 
+# 75) Warden'in yuruyus animasyonu uretilmesin (1.68: Warden olunca kol/bacak kaskati)
+cp bedrock/build.py "$BAK/b75.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "    if mo.get('anim') or \"blocks\" in mo:\n        return {}"
+assert s.count(old) == 1
+new = "    if mo.get('anim') or \"blocks\" in mo or mo['key'] == \"warden\":\n        return {}"
+io.open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+mut_build
+run "Warden morph'u yururken kaskati" "morph warden: 'right_leg' yururken oynamiyor"
+cp "$BAK/b75.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }

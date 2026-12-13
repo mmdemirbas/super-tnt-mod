@@ -42,7 +42,7 @@ K7. Kalp TNT buff'i YALNIZCA oyunculara. Java'da 88b9de1 ayni hatayi
 K8. Zincirleme taramasi tick'lere yayilir. Tek tick'te (2R+1)^3 blok
     sorgusu tablette gorunur donmaya yol aciyordu.
 """
-import colorsys, json, math, os, re, shutil, struct, zlib, zipfile
+import colorsys, glob, json, math, os, re, shutil, struct, zlib, zipfile
 
 HERE = os.environ.get("STNT_BEDROCK_DIR") or os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("STNT_REPO_ROOT") or os.path.dirname(HERE)
@@ -753,6 +753,100 @@ def morph_passes(mo):
         slot = f"__l{i}"
         texs = [(f"{k}{slot}_t{j}", t) for j, t in enumerate(lay['tex'])]
         yield slot, lay.get('geo', mo['geo']), texs, [("*", f"{k}{slot}", lay['mat'])]
+
+
+# ------------------------------------------------------------ morph yuruyusu
+# Donusmus oyuncuyu OYUNCUNUN client entity'si cizer: mob'un kendi yuruyus
+# animasyonu ve onu besleyen degiskenler (warden'in variable.left_leg_x_rot'u
+# gibi, mob'un pre_animation'inda hesaplanir) oyuncuda yoktur. Oyuncunun
+# yuruyusu (animation.player.move.arms/legs) yalniz rightArm/leftArm/rightLeg/
+# leftLeg adli kemikleri oynatir — kemik adi buyuk/kucuk harf duyarsizdir, o
+# yuzden zombi ve piglin yururken kol/bacak sallar. Baska adli uzuvlar (leg0,
+# right_arm, LegFL...) 1.68.1'e kadar kaskati kaliyordu; cocuk "Warden olunca
+# yururken kollar ve bacaklar oynamiyor" diye bildirdi. Bu morph'lar icin
+# yuruyus animasyonu kemik tablosundan URETILIR: vanilla kemikler
+# vanilla_bones.json'dan (tools/fetch_vanilla_bones.py), paketin kendi
+# modelleri custom/*.geo.json'dan.
+PLAYER_WALK_BONES = {"rightarm", "leftarm", "rightleg", "leftleg"}
+VANILLA_BONES = json.load(open(os.path.join(HERE, "vanilla_bones.json"), encoding="utf-8"))
+_LIMB_RE = re.compile(r"leg|arm", re.I)
+
+
+def bone_box(bone):
+    """Kemigin kendi kuplerinin kapsayan kutu boyu [x, y, z]; kupsuzse 0."""
+    cubes = bone.get("cubes") or []
+    if not cubes:
+        return [0, 0, 0]
+    lo = [min(c["origin"][i] for c in cubes) for i in range(3)]
+    hi = [max(c["origin"][i] + c["size"][i] for c in cubes) for i in range(3)]
+    return [round(hi[i] - lo[i], 3) for i in range(3)]
+
+
+def geo_bones(geo):
+    """[ad, ebeveyn, pivot, kutu] listesi; geometri bilinmiyorsa bos."""
+    if geo in VANILLA_BONES:
+        return VANILLA_BONES[geo]
+    for p in sorted(glob.glob(os.path.join(HERE, "custom", "*.geo.json"))):
+        for g in json.load(open(p, encoding="utf-8"))["minecraft:geometry"]:
+            if g["description"]["identifier"] == geo:
+                return [[b["name"], b.get("parent"), b.get("pivot", [0, 0, 0]), bone_box(b)]
+                        for b in g.get("bones", [])]
+    return []
+
+
+def morph_walk(mo):
+    """Oyuncunun kendi yuruyusunun OYNATMADIGI uzuvlar icin kemik -> rotation.
+
+    Uzuv: adinda leg/arm gecen, ortada olmayan (pivot x != 0; koylunun
+    kavusturulmus 'arms' kemigi gibi tek parca degil) ve ebeveyni de uzuv
+    olmayan kemik (alt bacak, kanat ucu ebeveyniyle birlikte doner). Yan pivot
+    x'ten (x < 0 sag), on/arka pivot z'den (mob -z'ye bakar) okunur. Bir yandaki
+    bacaklar onden arkaya sirayla ters fazda, iki yan birbirine ters: dort
+    ayakta capraz yuruyus, altida uclu yuruyus. Kollar ayni yandaki on bacaga
+    ters — oyuncunun kendi kol/bacak fazi da boyle. Surucu oyuncunun
+    pre_animation'indaki variable.tcos0: hiza gore buyur, dururken 0 olur;
+    carpanlar oyuncunun kendi yuruyusunden (bacak 1.4, kol 1.0). Bacagi yana
+    uzanan mob'larda (orumcek) uzuv x ekseninde degil y ekseninde suruklenir.
+    """
+    if mo.get('anim') or "blocks" in mo:
+        return {}
+    bones = geo_bones(mo['geo'])
+    parent = {b[0]: b[1] for b in bones}
+    cand = {}
+    for name, _par, pivot, size in bones:
+        low = name.lower()
+        if (not _LIMB_RE.search(low) or low in PLAYER_WALK_BONES or low == "arms"
+                or "tip" in low or "fore" in low or pivot[0] == 0):
+            continue
+        cand[name] = (pivot, size)
+
+    def under_limb(n):
+        p = parent.get(n)
+        while p:
+            if p in cand:
+                return True
+            p = parent.get(p)
+        return False
+
+    limbs = {n: v for n, v in cand.items() if not under_limb(n)}
+    rot, front_phase = {}, {}
+    for side, sign in ((-1, 1), (1, -1)):        # sag yan, sol yan
+        legs = sorted((n for n, (pv, _) in limbs.items()
+                       if "leg" in n.lower() and (pv[0] < 0) == (side < 0)),
+                      key=lambda n: limbs[n][0][2])
+        for i, n in enumerate(legs):
+            phase = sign * (1 if i % 2 == 0 else -1)
+            front_phase.setdefault(side, phase)
+            pv, size = limbs[n]
+            sideways = size[0] > 2 * size[1]
+            k = round(phase * (0.6 if sideways else 1.4), 2)
+            rot[n] = [0, f"variable.tcos0 * {k}", 0] if sideways else [f"variable.tcos0 * {k}", 0, 0]
+        for n, (pv, _) in limbs.items():
+            if "leg" in n.lower() or (pv[0] < 0) != (side < 0):
+                continue
+            k = -front_phase.get(side, sign)
+            rot[n] = [f"variable.tcos0 * {k}", 0, 0]
+    return rot
 
 
 # ---------------------------------------------------------------- TNT tanimlari
@@ -5112,6 +5206,18 @@ def _build_impl(no_zip=False, script_only=False):
                 rp_desc["animations"][akey] = mo['anim']
                 rp_desc["scripts"]["animate"].append(
                     {akey: f"query.property('st:morph') == {mo['n']}"})
+        # Uretilen yuruyus: oyuncunun kendi yuruyusunun oynatmadigi uzuvlar
+        # (bkz. morph_walk). Durus pozunun ustune eklenir.
+        walks = {mo['key']: (mo['n'], morph_walk(mo)) for mo in MORPHS}
+        walks = {k: v for k, v in walks.items() if v[1]}
+        w(os.path.join(RP, "animations/morph_walk.animation.json"),
+          {"format_version": "1.8.0", "animations": {
+              f"animation.stnt.walk.{k}": {"loop": True,
+                                          "bones": {b: {"rotation": r} for b, r in rot.items()}}
+              for k, (_, rot) in walks.items()}})
+        for k, (n, _) in walks.items():
+            rp_desc["animations"][f"walk_{k}"] = f"animation.stnt.walk.{k}"
+            rp_desc["scripts"]["animate"].append({f"walk_{k}": f"query.property('st:morph') == {n}"})
     w(os.path.join(RP, "entity/player.json"), rp_player)
 
     # ---- morph render controller dosyasi (SADECE MORPHS doluysa)
