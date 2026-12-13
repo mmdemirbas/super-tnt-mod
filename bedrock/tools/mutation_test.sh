@@ -1011,6 +1011,20 @@ mut_build
 run "Donusunce ilk sahis eli gizli" "ilk sahis eli st:morph'a bagli"
 cp "$BAK/b74.bak" bedrock/build.py
 
+# 76) Tutulan Blok yine yaratici menude dursun (1.68: menuden alinan bos esya kullanilamiyordu)
+cp bedrock/build.py "$BAK/b76.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = 'en="Held Block", kind="raycast", hidden=True,'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, 'en="Held Block", kind="raycast",', 1))
+PYX
+mut_build
+run "Tutulan Blok yaratici menude" "robot_blogu yaratici menude gorunuyor"
+cp "$BAK/b76.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }

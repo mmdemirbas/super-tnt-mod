@@ -1793,10 +1793,14 @@ ITEMS = [
                "200 HP, dragon-style top boss bar, 4-block jump, regenerates at half health. "
                "Become the Lego Robot with the Morph Wand: crouch to fire the purple laser, tap a block empty-handed to grab, click air to throw!",
          color=(104, 26, 26), spawn="stnt:lego_robot"),
-    dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast",
+    # hidden: yaratici menude YOK. Kaydi olmayan (menuden alinmis) Tutulan Blok
+    # firlatacak blok tasimaz; cocuk onu alip "kullanamiyoruz" diye bildirdi.
+    dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast", hidden=True,
          trtip="Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! "
+               "Yalnız Lego Robot fırlatır: insana dönünce blok eline geri gelir. "
                "Ana kaya ve sandık gibi blokları almaz.",
          entip="Picked up empty-handed while morphed as the Lego Robot; click air to hurl it where you look! "
+               "Only the Lego Robot can throw: turn back to human and the block returns to your hand. "
                "Does not grab bedrock or containers.",
          color=(132, 90, 210), action=dict(type="robot_throw")),
 ]
@@ -4576,8 +4580,10 @@ def _build_impl(no_zip=False, script_only=False):
             "format_version": "1.20.30",
             "minecraft:item": {
                 "description": {"identifier": f"stnt:{it['id']}",
-                                "menu_category": {"category": "equipment",
-                                                  "group": "itemGroup.name.super_tnt"}},
+                                # hidden: yaratici menude gorunmez (Tutulan Blok).
+                                "menu_category": ({"category": "none"} if it.get('hidden')
+                                                  else {"category": "equipment",
+                                                        "group": "itemGroup.name.super_tnt"})},
                 "components": icomps,
             },
         })
@@ -6874,7 +6880,10 @@ function syncLegoRobotHud(pl, isRobot) {
   if (!isRobot) {
     dropLegoRobotHud(pl.id);
     robotRegenActive.delete(pl.id);
-    clearRobotCarry(pl);
+    const geri = returnRobotCarry(pl);
+    if (geri) {
+      try { pl.onScreenDisplay.setActionBar("§7Tuttuğun blok eline geri geldi: §f" + geri.replace(/^(?:minecraft|stnt):/, "").replace(/_/g, " ")); } catch (e) {}
+    }
     return;
   }
   let h;
@@ -7173,18 +7182,38 @@ function isEmptyMainhand(pl) {
   } catch (e) { return false; }
 }
 
-function clearRobotCarry(pl) {
+// Robot kiligindan cikinca tutulan blok YOK OLMAZ: Tutulan Blok esyasi o
+// blogun kendisine doner (yerlestirilebilir blok esyasi). 1.69.0'a kadar esya
+// siliniyordu; yerden alinan blok dunyadan da gitmis oluyordu ve insana donen
+// cocuk elinde ise yaramaz bir esya ya da hicbir sey bulamiyordu. Kaydi
+// olmayan (bos) Tutulan Blok silinir. Geri verilen blogun kimligini dondurur.
+function returnRobotCarry(pl) {
+  const rec = robotCarried.get(pl.id);
+  let bid = rec ? rec.typeId : null;
+  if (!bid) {
+    try {
+      const saved = pl.getDynamicProperty(ROBOT_BLK_PROP);
+      if (typeof saved === "string" && canRobotGrabId(saved)) bid = saved;
+    } catch (e) {}
+  }
   robotCarried.delete(pl.id);
   try { pl.setDynamicProperty(ROBOT_BLK_PROP, undefined); } catch (e) {}
+  let returned = null;
   try {
     const inv = pl.getComponent("minecraft:inventory");
     const con = inv && inv.container;
-    if (!con) return;
+    if (!con) return null;
     for (let i = 0; i < con.size; i++) {
       const it = con.getItem(i);
-      if (it && it.typeId === "stnt:robot_blogu") con.setItem(i, undefined);
+      if (!it || it.typeId !== "stnt:robot_blogu") continue;
+      let back;
+      // Esya bicimi olmayan blokta (cok nadir) ItemStack atar: esya silinir.
+      if (bid && !returned) { try { back = new ItemStack(bid, 1); } catch (e) {} }
+      con.setItem(i, back);
+      if (back) returned = bid;
     }
   } catch (e) {}
+  return returned;
 }
 
 function robotPickupBlock(pl, block, perm, alreadyBroken) {
@@ -7232,12 +7261,17 @@ function robotPickupBlock(pl, block, perm, alreadyBroken) {
 }
 
 function robotThrowBlock(pl) {
-  consumeHeld(pl, "stnt:robot_blogu");
   if (!isLegoRobotPlayer(pl)) {
-    clearRobotCarry(pl);
-    try { pl.onScreenDisplay.setActionBar("§7Önce Lego Robot'a dönüşüp boş elle bir bloğa dokun"); } catch (e) {}
+    // Firlatmak robotun gucu; insanken blok kaybolmaz, eline geri gelir.
+    const geri = returnRobotCarry(pl);
+    try {
+      pl.onScreenDisplay.setActionBar(geri
+        ? "§7Fırlatmak için Lego Robot ol — blok eline geri geldi"
+        : "§7Önce Lego Robot'a dönüşüp boş elle bir bloğa dokun");
+    } catch (e) {}
     return;
   }
+  consumeHeld(pl, "stnt:robot_blogu");
   let rec = robotCarried.get(pl.id);
   if (!rec) {
     try {

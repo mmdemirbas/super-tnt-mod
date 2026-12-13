@@ -829,14 +829,17 @@ def check_pack_integrity():
     # gorunmez — cocuk yeni esyayi bulamaz ve "eklenmemis" sanir. Grup adinin
     # dil karsiligi da olmali, yoksa sekme ham anahtar yazar.
     # Istisna: build.py'de hidden=True denen bloklar (cakmakla yakilan atesler)
-    # BILEREK menude yok; onlar icin dogru olan "none" kategorisi.
-    hidden = {b["id"] for b in build.BLOCKS if b.get("hidden")}
+    # ve esyalar (Tutulan Blok) BILEREK menude yok; onlar icin dogru olan
+    # "none" kategorisi.
+    hidden = {(k, b["id"]) for k, rows in (("minecraft:block", build.BLOCKS),
+                                          ("minecraft:item", build.ITEMS))
+              for b in rows if b.get("hidden")}
     groups = set()
     for p in glob.glob(os.path.join(BP, "items", "*.json")) + glob.glob(os.path.join(BP, "blocks", "*.json")):
         kind = "minecraft:item" if os.sep + "items" + os.sep in p else "minecraft:block"
         desc = jload(p)[kind]["description"]
         mc = desc.get("menu_category")
-        if kind == "minecraft:block" and os.path.basename(p)[:-5] in hidden:
+        if (kind, os.path.basename(p)[:-5]) in hidden:
             check(bool(mc and mc.get("category") == "none"),
                   f"{os.path.basename(p)}: hidden ama menu kategorisi 'none' degil")
             continue
@@ -1692,6 +1695,13 @@ def check_lego_robot():
     rb = next((i for i in build.ITEMS if i["id"] == "robot_blogu"), None)
     check(rb is not None and (rb.get("action") or {}).get("type") == "robot_throw",
           "robot_blogu esyasi veya robot_throw eylemi eksik")
+    # Yaratici menuden alinan Tutulan Blok firlatacak blok tasimaz; cocuk onu
+    # alip "kullanamiyoruz" dedi (1.68). Esya yalniz blok alininca var olur.
+    rb_p = os.path.join(BP, "items", "robot_blogu.json")
+    if check(os.path.exists(rb_p), "BP/items/robot_blogu.json yok"):
+        mc = jload(rb_p)["minecraft:item"]["description"].get("menu_category") or {}
+        check(mc.get("category") == "none",
+              "robot_blogu yaratici menude gorunuyor — menuden alinan bos Tutulan Blok hicbir sey yapmaz")
     check(os.path.exists(os.path.join(RP, "textures", "items", "stnt_robot_blogu.png")),
           "robot_blogu ikonu (stnt_robot_blogu.png) yok")
 

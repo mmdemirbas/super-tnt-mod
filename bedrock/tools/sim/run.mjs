@@ -2420,9 +2420,38 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
      "Lego Robot dokunusla (entityHitBlock) altin blogu aliyor");
   eq(con.getItem(p.selectedSlotIndex)?.typeId, "stnt:robot_blogu",
      "entityHitBlock ile alinan blok ele geliyor");
+  // 1.69.0'a kadar esya silinirdi; alinan blok dunyadan da gitmis olurdu.
   p.triggerEvent("st:morph_human");
   __sim.tick(6);
-  eq(con.getItem(p.selectedSlotIndex), undefined, "insana donunce tutulan blok esyasi temizleniyor");
+  eq(con.getItem(p.selectedSlotIndex)?.typeId, "minecraft:gold_block",
+     "insana donunce Tutulan Blok alinan blogun kendisine donuyor (kaybolmuyor)");
+  ok(bars().some((m) => m.includes("eline geri geldi")),
+     "insana donunce blogun geri geldigi soyleniyor");
+}
+
+// ---- 56. Tutulan Blok insanken: kayitliysa blok geri gelir, kayitsizsa ne yapilacagi soylenir
+// Cocuklar "robotlar Tutulan Blok'u alip kullaniyor, biz kullanamiyoruz" dedi:
+// esya yaratici menude duruyordu ve insanken kullaninca sessizce siliniyordu.
+{
+  settle();
+  const p = fresh();
+  const con = p.getComponent("minecraft:inventory").container;
+  // (a) Kaydi olan Tutulan Blok insanken kullanilir -> blok eline geri gelir
+  con.setItem(p.selectedSlotIndex, new mc.ItemStack("stnt:robot_blogu", 1));
+  p.setDynamicProperty("stnt:robot_blk", "minecraft:emerald_block");
+  __sim.state.log.actionBars.length = 0;
+  __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
+  __sim.tick(2);
+  eq(con.getItem(p.selectedSlotIndex)?.typeId, "minecraft:emerald_block",
+     "insanken kullanilan kayitli Tutulan Blok blok olarak eline geri geliyor");
+  ok(bars().some((m) => m.includes("Lego Robot ol")), "insanken firlatmanin robot gucu oldugu soyleniyor");
+  // (b) Kaydi olmayan (eski surumden kalma) Tutulan Blok: ne yapilacagi soylenir
+  con.setItem(p.selectedSlotIndex, new mc.ItemStack("stnt:robot_blogu", 1));
+  __sim.state.log.actionBars.length = 0;
+  __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
+  __sim.tick(2);
+  ok(bars().some((m) => m.includes("Önce Lego Robot'a dönüşüp")),
+     "bos Tutulan Blok kullanilinca nasil dolduruldugu soyleniyor");
 }
 
 // ---- 55. Lego Robot: firlatilan blok duvara carpinca onune yerlesir (kaybolmaz)

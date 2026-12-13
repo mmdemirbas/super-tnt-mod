@@ -884,6 +884,29 @@ io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PYX
 run "Takim Asasi ortak etiketi vermiyor" "ortak takimli etiketini veriyor"
 
+# Insana donunce Tutulan Blok yine silinsin (1.68: alinan blok dunyadan gidiyordu)
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'if (bid && !returned) { try { back = new ItemStack(bid, 1); } catch (e) {} }', '// geri verme yok'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Insana donunce tutulan blok kayboluyor" "Tutulan Blok alinan blogun kendisine donuyor"
+
+# Insanken kullanilan Tutulan Blok once harcansin (1.68 sirasi: esya sessizce gidiyordu)
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = 'function robotThrowBlock(pl) {\n  if (!isLegoRobotPlayer(pl)) {'
+new = 'function robotThrowBlock(pl) {\n  consumeHeld(pl, "stnt:robot_blogu");\n  if (!isLegoRobotPlayer(pl)) {'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Insanken Tutulan Blok harcaniyor" "kayitli Tutulan Blok blok olarak eline geri geliyor"
+
 # Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
 python3 - "$BAK/jobs" <<'PYRUN'
 import concurrent.futures, os, subprocess, sys
