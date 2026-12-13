@@ -1,7 +1,85 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.69.2** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.70.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.70.0 — Dört mutant: Zombi, Creeper, İskelet, Enderman
+
+Sahibin isteği (2026-12-13): "Mutant mob'lara da dönüşebilelim: Mutant Zombi, Creeper,
+İskelet, Enderman; yumurtaları da olsun." Çocuklar bu mob'ları üçüncü taraf *Mutant
+Creatures* paketinden tanıyor (bkz. `docs/morph-mutant-devir.md`).
+
+**Neden kendi modelimiz.** Repo herkese açık; o paketin modeli, dokusu ve sesi lisanslı,
+Super TNT de başka bir pakete bağlı olmamalı. Dört model `bedrock/tools/gen_mutants.py`
+ile kutu kutu koddan çizilir (Lego Robot'un `gen_lego_robot.py` yolu); yalnız biçim
+tarifi esinlendi: kambur, yere değen uzun kollu zombi; dört bacaklı, dev kafalı creeper;
+kaburga kafesli, yaylı uzun iskelet; iki çift kollu, çok uzun enderman. Önizleme:
+`python3 bedrock/tools/gen_mutants.py --preview tmp/mutantlar.png`.
+
+**Tek tablo.** Mob (`MONSTERS`), yumurta (`ITEMS`), dönüşüm (`MORPHS`), yumurta
+ipucundaki sayılar ve betikteki imza hareketi (`MUTANT_MOB`) hep `build.py`
+`MUTANTS`'tan üretilir. Bir sayı değişince ipucu da değişir; `check_mutants` sayıları
+tablodan yeniden okuyup ipucunda arar.
+
+| | Mutant Zombi | Mutant Creeper | Mutant İskelet | Mutant Enderman |
+|---|---|---|---|---|
+| Can | 150 | 120 | 120 | 160 |
+| Vuruş | 4,5 kalp (9) | 2,5 kalp (5) | 2,5 kalp (5) | 4 kalp (8) |
+| Boy (model × ölçek) | 2,6 × 1,35 ≈ 3,5 blok | 3,2 × 1,1 ≈ 3,5 blok | 3,6 × 1,05 ≈ 3,7 blok | 3,6 × 1,15 ≈ 4,2 blok |
+| İmza hareketi | yakınındakine (4,5 blok) yere vuruş: 5 blok içine 3 kalp + savurma | 3–12 bloktakinin üstüne sıçrar, inince patlar: 4 blok içine 4 kalp + savurma | görüş hattındakine (24 blok) 3 okluk yağmur, 9° aralıkla; ok başı 1,5 kalp | 10 bloktan uzaklaşanın 3–5 blok yanına ışınlanır; 16 bloktan end taşı fırlatır: 2,5 kalp |
+| Bekleme | 5 sn | 7 sn | 4 sn | blok 3 sn, ışınlanma 8 sn |
+| Dönüşüm numarası | 137 | 138 | 139 | 140 |
+| Dönüşüm pasifi | güç II | zıplama III | hız I | hız II |
+| Çömelince | yere vuruş: 5 blok, 4 kalp | ileri sıçra, inince patla: 5 blok, 5 kalp | 5 okluk yağmur, 7° aralık, ok başı 1,5 kalp | baktığın yere ışınlan (64 blok) |
+| Ek | — | — | — | boş elle blok al, boşluğa tıkla fırlat (Lego Robot gibi) |
+
+Dördünün de üstte can çubuğu (`minecraft:boss`) var; düşme hasarı almazlar (Creeper
+sıçrar, Enderman ışınlanır). Tarifler: ortada yumurta, kenarda o canavarın maddesi
+(çürük et + demir, barut + TNT, kemik + ok, ender incisi + obsidyen).
+
+**Kim vurulur.** Takımsız mutantın darbesi kendisi dışındaki her canlıya işler, bir
+patlama gibi (inek de yanında duruyorsa yer). Takım Asası ile takıma alınan mutant
+Lego Robot gibi dost olur (1.69.0'ın kuralı): davranış dosyasındaki `stnt:dost` grubu
+yumruğu canavarlara çevirir, imza hareketi de yalnız `robotHedefiMi`'ye uyana —
+takımsız canavara — işler. Oyuncu, hayvan, köylü ve kendi takımı asla; takımdaki
+İskelet'in oku yolundaki oyuncuya değmez. Dönüşmüş oyuncunun yeni yetenekleri
+kendisine ve kendi takımındaki moblara işlemez.
+
+**Tasarım kararları.**
+- **Numaralar blok kılıklarından sonra (137–140).** `MORPHS_OWN`'a eklenseydi 48 blok
+  kılığının numarası kayardı; 1.68.0 tam bunu yaptı. `morph_numaralari.json`'a sona
+  yazıldı; mutasyon 83 araya sokmayı dener.
+- **Yürüyüş tek animasyon.** `animation.stnt_<id>.move` `query.modified_distance_moved`
+  ile sürülür; bu sorgu mob'da da dönüşmüş oyuncuda da var. Kemik adları bilerek
+  `rightArm/leftArm/...` değil: oyuncunun kendi yürüyüşü o adları da oynatır ve
+  salınım iki kat olurdu. Kafa kemiği `head`: oyuncunun bakış animasyonu onu çevirir.
+- **Creeper'ın patlaması elle hesaplanır** (`createExplosion` değil): blok kırmaz, ateş
+  yakmaz, mutant kendi patlamasından ölmez. Vanilla creeper gibi patlayıp yok olmaz.
+- **İskelet'in okları betikte izlenen oklar.** Hasar sabit, duvarda durur, takım
+  kuralına uyar. Gerçek ok varlığı denenmedi: hasarı hıza bağlı ve atanın takımını
+  bilmez. Görünüşü kıvılcım izi (`basic_crit_particle`), ok modeli yok.
+- **Enderman mob'u yerden blok sökmez.** Fırlattığı end taşı havada belirir, düşünce
+  kaybolur (`blokUcur`, `yerles: false`); çocukların yapısı bozulmaz. Dönüşmüş oyuncu
+  ise Lego Robot gibi gerçek bloğu alır ve indiği yere koyar. Uçuş kodu
+  `robotThrowBlock`'tan `blokUcur`'a çıkarıldı; ikisi aynı 8 blok sınırını paylaşır.
+- **Tutulan blok Enderman'da geri verilmez.** Oyuncu döngüsü robot değilken tutulan
+  bloğu her 5 tick'te geri veriyordu; artık "blok tutabilen kılık" ayrı soruluyor
+  (mutasyon: geri verme her turda olursa sim yakalar).
+
+**Bilinen sınırlar.**
+- Mob Creeper inişi `isOnGround` ile bekler; yoksa ya da hiç inmezse 30 tick sonra
+  patlar. Dönüşmüş Creeper'da düşme hasarı, kalkıştaki can patlamadan 2 tick sonra
+  geri konarak silinir; uçuş sırasında başka bir yerden alınan hasar da geri gelir.
+- Mutantların kendi ortam sesleri yok; yalnız yeteneklerde vanilla sesler çalar.
+- Mob'un kafası oyuncuya dönmez (yalnız dönüşmüş oyuncuda döner).
+
+**Denetim.** `check_mutants`: can, vuruş, can çubuğu, canavar ailesi, takımdaki dost hal;
+pakette model/doku/yürüyüş ve her uzvun yürürken oynaması; yumurtanın menüde olması,
+bu mob'u çağırması, ikonu; dönüşüm numarası ve `anim_<id>` bağı; dil adı; ipucunun
+her sayısı ve sözü. Sim senaryosu 57: her imza hareketi, takımdaki hal ve dört
+dönüşümün gücü (50 test). 12 sim + 5 statik mutasyon.
+
+<!-- oyun-ici -->
 
 ## v1.69.2 — Minecraft 1.26.70 ile ilk şahıs eli
 

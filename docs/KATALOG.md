@@ -3,7 +3,7 @@
 Paketteki her TNT, blok, eşya, canavar ve kılık; `bedrock/build.py` listelerinden
 `scripts/katalog.py` üretir, elle düzenlenmez.
 
-Sürüm 1.68.0: 72 TNT, 51 blok, 65 eşya, 5 canavar, 136 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
+Sürüm 1.70.0: 72 TNT, 51 blok, 69 eşya, 9 canavar, 140 kılık. Tarifte `M` malzeme, ortadaki `T` normal TNT: 8 malzeme + 1 TNT = 1 özel TNT.
 
 ## TNT'ler
 
@@ -142,7 +142,7 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | TNT Frizbi | Sağ tıkla — baktığın yerde artı şeklinde yıkım! Eşya düşmez, sandıklar içindekilerle yok olur. |
 | Craft Baltası | Sağ tıkla — baktığın yeri işaretle, tekrar tıkla arası dolsun. |
 | Kopyalama Çubuğu | İki köşeye sağ tıkla alanı kopyala, üçüncü tıkta baktığın bloğun üstüne yapıştır (en fazla 20.000 blok). Yeni alan seçmek için çömelip tıkla. Hedef blokların ve sandıkların üstüne yazar. |
-| Takım Asası | Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). |
+| Takım Asası | Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). Lego Robot ve dört mutant ise takıma girince hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır. |
 | Dönüşüm Asası | Bir mob'a dokun — o mob olursun! Boşluğa sağ tık — tüm yaratıkların listesi açılır (insana dönmek de orada). Bazılarının özel gücü var: ÇÖMEL (sneak) dene. Dikkat: creeper gücü blok kırar, ghast ve blaze ateş çıkarır. |
 | Küçültme Topu | Sağ tıkla — bir kademe küçülürsün! En küçükte minicik olursun. |
 | Büyütme Topu | Sağ tıkla — bir kademe büyürsün! En büyükte dev olursun. |
@@ -158,8 +158,12 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Dev Zombi Yumurtası | Sağ tıkla — DEV bir zombi çağırır! 250 can, ağır yumruk. |
 | Dev Creeper Yumurtası | Sağ tıkla — DEV bir creeper çağırır! Yaklaşınca kocaman patlar! Patlaması blokları yıkar. |
 | Mutant Warden Yumurtası | Sağ tıkla — DEV bir Mutant Warden çağırır! 500 can, çok tehlikeli! |
-| Lego Robot Yumurtası | Sağ tıkla — Lego Robot çağırır! 200 can, üstte ejderha gibi can çubuğu, gözünden 3 kalp hasarlı mor lazer, 5,5 kalp yumruk, 4 blok zıplama ve canı yarıya inince yenilenir. Dönüşüm Asası ile Lego Robot ol: boş elle bloğa dokun al, boşluğa tıkla fırlat! |
-| Tutulan Blok | Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! Ana kaya ve sandık gibi blokları almaz. |
+| Lego Robot Yumurtası | Sağ tıkla — Lego Robot çağırır! DİKKAT: sana saldırır — gözünden 3 kalp mor lazer atar, 5,5 kalp yumruk vurur. Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! 200 can, üstte ejderha gibi can çubuğu, 4 blok zıplama, canı yarıya inince yenilenir. Dönüşüm Asası ile Lego Robot ol: çömelince mor lazer at, boş elle bloğa dokun al, boşluğa tıkla fırlat! |
+| Mutant Zombi Yumurtası | Sağ tıkla — Mutant Zombi çağırır! DİKKAT: sana saldırır — 4,5 kalp vurur, yakınına gelince yere vurup şok dalgası yapar: 5 blok içindekilere 3 kalp ve geri savurma. Bloklara dokunmaz. 150 can, üstte can çubuğu. Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! Dönüşüm Asası ile Mutant Zombi ol: güç kazanırsın, çömelince yere vurursun (5 blok, 4 kalp). |
+| Mutant Creeper Yumurtası | Sağ tıkla — Mutant Creeper çağırır! DİKKAT: sana saldırır — 2,5 kalp vurur, 12 bloğa kadar uzaktan üstüne zıplar, yere inince patlar: 4 blok içindekilere 4 kalp ve geri savurma. Patlaması blok kırmaz, ateş yakmaz; kendisi patlayıp ölmez. 120 can, üstte can çubuğu. Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! Dönüşüm Asası ile Mutant Creeper ol: yüksek zıplarsın; çömelince ileri sıçrar, yere inince patlarsın (5 blok, 5 kalp; blok kırmaz, sana zarar vermez). |
+| Mutant İskelet Yumurtası | Sağ tıkla — Mutant İskelet çağırır! DİKKAT: sana saldırır — 2,5 kalp vurur, 24 bloktan ok yağmuru atar: her seferde 3 ok, her ok 1,5 kalp. Duvarın arkasına atmaz, oklar bloklara dokunmaz. 120 can, üstte can çubuğu. Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! Dönüşüm Asası ile Mutant İskelet ol: hızlı koşarsın; çömelince baktığın yere 5 okluk yağmur atarsın (ok başı 1,5 kalp). |
+| Mutant Enderman Yumurtası | Sağ tıkla — Mutant Enderman çağırır! DİKKAT: sana saldırır — 4 kalp vurur, uzaklaşırsan yanına ışınlanır, 16 bloktan üstüne blok fırlatır: 2,5 kalp. Fırlattığı blok yere düşünce kaybolur; yerden blok sökmez, yapını bozmaz. 160 can, üstte can çubuğu. Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! Dönüşüm Asası ile Mutant Enderman ol: hızlısın; çömelince baktığın yere ışınlanırsın; boş elle bloğa dokun al, boşluğa tıkla fırlat! |
+| Tutulan Blok | Lego Robot ya da Mutant Enderman kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! Yalnız Lego Robot ve Mutant Enderman fırlatır: insana dönünce blok eline geri gelir. Ana kaya ve sandık gibi blokları almaz. |
 | Sarı Araba | Sağ tıkla — gerçekçi sarı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
 | Kırmızı Araba | Sağ tıkla — gerçekçi kırmızı Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
 | Mavi Araba | Sağ tıkla — gerçekçi mavi Murat 131 (34 MRT 131) koyar! Dokunup içine bin, oturarak motor sesiyle hızlı sür (4 koltuk); zıplama tuşu korna çalar, mob'a çarpınca hasar verir. Çömelip vurunca araba eşya olarak geri düşer. |
@@ -185,6 +189,10 @@ Lego tuğlaları 16 renkte gelir (Beyaz, Turuncu, Eflatun, Açık Mavi, Sarı, F
 | Dev Creeper | 180 | 8 |
 | Mutant Warden | 500 | 22 |
 | Lego Robot | 200 | 11 |
+| Mutant Zombi | 150 | 9 |
+| Mutant Creeper | 120 | 5 |
+| Mutant İskelet | 120 | 5 |
+| Mutant Enderman | 160 | 8 |
 
 ## Kılıklar
 
@@ -196,5 +204,5 @@ Dönüşüm Asası ile girilen kılıklar; her biri o canlının hareketini ve g
 | Su | Axolotl, Balon Balığı, Işıklı Mürekkep Balığı, Kaplumbağa, Morina Balığı, Muhafız, Mürekkep Balığı, Somon, Tropikal Balık, Yaşlı Muhafız, Yunus, İribaş |
 | Canavarlar | Creeper, Zombi, İskelet, Enderman, Örümcek, Piglin, Wither İskeleti, Ghast, Slime, Bataklık İskeleti, Blaze, Boğulmuş, Buz İskeleti, Cadı, Endermit, Esinti, Evoker, Gümüş Balığı, Gıcırdak, Hayalet Kuş, Hoglin, Magma Küpü, Mağara Örümceği, Piglin Kabadayı, Ravager, Shulker, Vex, Vindicator, Yağmacı, Zoglin, Zombi At, Zombi Köylü, Zombi Piglin, Çöl Zombisi, İskelet At |
 | Devler | Ender Ejderha, Mutlu Ghast, Warden, Wither |
-| Süper TNT | Dev Creeper, Dev Zombi, Mutant Warden, Ender Send, Lego Robot |
+| Süper TNT | Dev Creeper, Dev Zombi, Mutant Warden, Ender Send, Lego Robot, Mutant Zombi, Mutant Creeper, Mutant İskelet, Mutant Enderman |
 | Bloklar | Taş, Kaldırım Taşı, Toprak, Çim, Kum, Çakıl, Meşe Tahtası, Meşe Kütüğü, Yaprak, Cam, Tuğla, Obsidyen, Elmas Bloku, Altın Bloku, Demir Bloku, Zümrüt Bloku, Lapis Bloku, Kömür Bloku, Redstone Bloku, Ametist, Netherrack, Buz, Kar, Balkabağı, Kabak Feneri, Karpuz, Kitaplık, Çalışma Tezgahı, Fırın, TNT, Saman Balyası, Sünger, Kil, Kuvars Bloku, Sakız Bloku, Bal Bloku, Mercan, Sculk, Kaya Katmanı, Beyaz Yün, Kırmızı Yün, Mavi Yün, Sarı Yün, Yeşil Yün, Zeynep TNT, Elmas TNT, Kalp TNT, Nükleer TNT |

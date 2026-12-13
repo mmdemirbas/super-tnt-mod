@@ -19,7 +19,9 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONSTER_TR = {"ender_send": "Ender Send", "dev_zombi": "Dev Zombi",
               "dev_creeper": "Dev Creeper", "mutant_warden": "Mutant Warden",
-              "lego_robot": "Lego Robot"}
+              "lego_robot": "Lego Robot", "mutant_zombi": "Mutant Zombi",
+              "mutant_creeper": "Mutant Creeper", "mutant_iskelet": "Mutant İskelet",
+              "mutant_enderman": "Mutant Enderman"}
 
 
 def load_build():
@@ -55,7 +57,7 @@ def main():
     lego = [b for b in m.BLOCKS if b["id"].startswith("lego_")]
     items = m.ITEMS
     monsters = m.MONSTERS
-    morphs = m.MORPHS_VANILLA + m.MORPHS_OWN
+    morphs = m.MORPHS_VANILLA + m.MORPHS_OWN + m.MORPHS_MUTANT
     block_morphs = m.BLOCK_MORPHS
 
     counts = dict(tnt=len(tnts), blok=len(m.BLOCKS), esya=len(items), canavar=len(monsters),
