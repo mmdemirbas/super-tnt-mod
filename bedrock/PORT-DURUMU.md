@@ -1,7 +1,34 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.69.1** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.69.2** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.69.2 — Minecraft 1.26.70 ile ilk şahıs eli
+
+Paketin `RP/entity/player.json`'u vanilla `player.entity.json`'un **yerine geçer**; vanilla
+render controller'ları ve animasyonları ise oyunun kendi sürümünden gelir. Taban
+(`player_rp_base.json`) 1.26.50 vanilla'sından kopya. Mojang/bedrock-samples
+`v1.26.70.3` (2026-12-08) ile karşılaştırıldı: animasyon ve render controller listeleri
+aynı, `scripts` farklı. 1.26.70 ilk şahıs controller'ının sağ kolunu
+`v.mainhand_map_or_photo`'ya, sol kolunu `v.two_handed_map` ve `v.offhand_map_or_photo`'ya
+bağladı ve bunları kendi `pre_animation`'ında hesaplıyor; ilk şahıs animasyonları
+`first_person_rotation_factor` yerine `first_person_item_rotation_factor` okuyor. Bizim
+dosya bunları hesaplamıyordu. Dört değişken `pre_animation`'a eklendi, yalnız eski
+sürümlerde de var olan sorgularla; 1.26.70'in mızrak bloğu (`kinetic_weapon_*`) eski
+cihazlarda bilinmeyebilir, alınmadı. `check_pack` üç el değişkenini arıyor (mutasyon 78).
+
+Ayrıca her morph için üçüncü şahısta görünürlük zinciri denetleniyor: kendi sayısına
+kapılı controller, kemik gizlemeyen gövde geçişi, insanın o sayıda çizilmemesi
+(mutasyon 79).
+
+**Sahibin genişleyen bildirimi** — "Dönüşüm Asası ile dönüşünce mob'un görünüşü gelmiyor,
+yalnız yetenekleri" — kodda bulunamadı: 1.67.0 ile 1.69.0'ın ürettiği RP ve BP oyuncu
+dosyaları karşılaştırıldı, fark yalnız Lego Robot girdileri, `anim_lego_robot` ve blok
+kılıklarının kayan numaraları; emülatörde (Minecraft 26.51) 1.68.0 BP ile warden
+görünüşü çizildi. Görünüş yalnız RP'de, yetenek BP'de: ikisinin ayrışması cihazda RP'nin
+eksik, eski ya da üstte başka bir sürüm olduğunu düşündürüyor (bkz. v1.69.1, robotun taş
+çizilmesi), ya da tabletin Minecraft sürümü (bilinmiyor; 1.26.70'te vanilla oyuncu
+dosyaları değişti) emülatördekinden yeni. İkisi de görülmedi.
 
 ## v1.69.1 — Dönüşünce el, yürüyüş ve Tutulan Blok
 
@@ -56,8 +83,8 @@ dördüncüsü (robota dönüşememe) cihazdaki paket sırasından çıkıyor.
   **Cihazda yapılacak:** dünyanın kaynak ve davranış paketlerinde yalnız en yeni Super
   TNT kalmalı (eskileri çıkar), ya da yeni bir dünya.
 
-**Denetim:** `test.sh` (`13.819` statik denetim, `424` simülasyon testi, `77/77` statik +
-`77/77` simülasyon mutasyonu).
+**Denetim (1.69.2 ile):** `test.sh` (`14.100` statik denetim, `424` simülasyon testi,
+`79/79` statik + `77/77` simülasyon mutasyonu).
 
 **Oyunda görülen (1.68.0, emülatör):** dört hatanın üçü — dönüşmüşken elin yokluğu,
 robotun taş blok olarak çizilmesi, warden'ın yürürken kaskatı kolları. 1.68.0'da robotla
