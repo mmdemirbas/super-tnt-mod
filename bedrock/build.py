@@ -5167,17 +5167,22 @@ def _build_impl(no_zip=False, script_only=False):
                     rp_desc["textures"][tk] = tv
                 for _bone, mk, mv in mats:
                     rp_desc["materials"][mk] = mv
-        # vanilla insan controller'larini st:morph==0 ile guardla + morph ekle.
+        # Ucuncu sahiste vanilla insan st:morph==0 ile kapilanir, yerine mob
+        # cizilir. ILK SAHIS kapilanmaz: oyuncunun kendi eli (ve elindeki
+        # esya) her kilikta gorunur. 1.68.1'e kadar morph'un ilk sahis gecisi
+        # butun kemikleri gizliyordu (part_visibility "*": false) ve donusen
+        # cocuk ekranda hic el gormuyordu — "sag elimiz gorunmuyor". Mob
+        # modeli ilk sahis animasyonlarinin oynattigi rightArm kemigine sahip
+        # olmadigi icin (robot, inek, blok) mob'un kendi uzvunu gostermenin
+        # yolu yok; oyuncunun eli vanilla davranisi.
         guarded = []
         for e in rp_desc["render_controllers"]:
             for name, cond in e.items():
-                guarded.append({name: cond} if name.endswith(".map")
+                guarded.append({name: cond} if name.endswith((".map", "first_person", "first_person_spectator"))
                                else {name: f"({cond}) && query.property('st:morph') == 0"})
         for mo in MORPHS:
             for slot, _, _, _ in morph_passes(mo):
                 rc = f"controller.render.morph.{mo['key']}{slot}"
-                guarded.append({f"{rc}.first_person":
-                                f"variable.is_first_person && !query.is_spectator && query.property('st:morph') == {mo['n']}"})
                 guarded.append({f"{rc}.third_person":
                                 f"!variable.is_first_person && !variable.map_face_icon && !query.is_spectator && query.property('st:morph') == {mo['n']}"})
         rp_desc["render_controllers"] = guarded
@@ -5229,10 +5234,7 @@ def _build_impl(no_zip=False, script_only=False):
                 base = {"geometry": f"Geometry.{mo['key']}{slot}",
                         "materials": [{bone: f"Material.{mk}"} for bone, mk, _ in mats],
                         "textures": [f"Texture.{tk}" for tk, _ in texs]}
-                morph_rc[f"{name}.third_person"] = dict(base)
-                fp = dict(base)  # ilk sahiste mob'un on uzvu gorunsun ki el bos olmasin
-                fp["part_visibility"] = [{"*": False}] + [{b: True} for b in mo.get('fp_bones', [])]
-                morph_rc[f"{name}.first_person"] = fp
+                morph_rc[f"{name}.third_person"] = base
         w(os.path.join(RP, "render_controllers/morph.render_controllers.json"),
           {"format_version": "1.10.0", "render_controllers": morph_rc})
 

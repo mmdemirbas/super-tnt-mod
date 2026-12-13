@@ -453,12 +453,23 @@ def check_morphs(js):
             check(n in rc, f"player.json '{n}' controller'ini istiyor ama tanimli degil")
     for n in rc:
         check(n in listed, f"'{n}' tanimli ama player.json'da kullanilmiyor")
-    # her morph icin ilk/ucuncu sahis cifti
+    # her morph gecisi icin ucuncu sahis controller'i
     for m in morphs:
         for slot, *_ in build.morph_passes(m):
-            for view in ("first_person", "third_person"):
-                check(f"controller.render.morph.{m['key']}{slot}.{view}" in rc,
-                      f"morph {m['key']}{slot}: {view} controller'i yok")
+            check(f"controller.render.morph.{m['key']}{slot}.third_person" in rc,
+                  f"morph {m['key']}{slot}: third_person controller'i yok")
+    # Ilk sahiste el HER kilikta gorunmeli. 1.68.1'e kadar vanilla ilk sahis
+    # controller'i st:morph == 0 ile kapiliydi ve morph'un ilk sahis gecisi
+    # butun kemikleri gizliyordu: donusen cocuk ekranda el gormuyordu.
+    conds = {n: c for e in rp["render_controllers"] for n, c in e.items()}
+    fp = conds.get("controller.render.player.first_person")
+    check(fp is not None, "player.json vanilla ilk sahis controller'ini (el) kaybetmis")
+    check(fp is None or "st:morph" not in fp,
+          f"ilk sahis eli st:morph'a bagli — donusunce el gorunmez: {fp}")
+    for n, c in conds.items():
+        if n.startswith("controller.render.morph."):
+            check("!variable.is_first_person" in c,
+                  f"{n} ilk sahiste de ciziliyor — oyuncunun elinin yerine gecer")
 
     # 3d. betikteki tablolar
     mm = js_const(js, "MORPH_MAP")

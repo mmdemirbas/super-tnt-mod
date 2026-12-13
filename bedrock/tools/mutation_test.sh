@@ -997,6 +997,20 @@ mut_build
 run "Warden morph'u yururken kaskati" "morph warden: 'right_leg' yururken oynamiyor"
 cp "$BAK/b75.bak" bedrock/build.py
 
+# 74) Ilk sahis eli yine st:morph'a baglansin (1.68: donusunce sag el gorunmuyordu)
+cp bedrock/build.py "$BAK/b74.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = 'name.endswith((".map", "first_person", "first_person_spectator"))'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, 'name.endswith(".map")', 1))
+PYX
+mut_build
+run "Donusunce ilk sahis eli gizli" "ilk sahis eli st:morph'a bagli"
+cp "$BAK/b74.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }
