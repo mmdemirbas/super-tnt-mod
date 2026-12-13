@@ -16,7 +16,10 @@ kendi takımına dokunmaz. Takımsız robot eskisi gibi oyunculara saldırır.
   hedef `is_family monster` ve `stnt_takimli` etiketi **olmayan**, 24 blok (lazerle
   aynı menzil). Betik robot döngüsünde (10 tick) takım etiketini görüp özellik `true`
   değilse olayı atar; 1.69.0 öncesi takıma alınmış robotlar da böylece bir kez geçer.
-  Grup ve özellik dünya kaydında kalır, yeniden yüklemede geri dönmez.
+  Grup ve özellik dünya kaydında kalır, yeniden yüklemede geri dönmez. Olay
+  `reset_target` ile eldeki hedefi de bırakır: tablette takıma almak bir vuruştur ve
+  robot o an çoğu zaman o oyuncuya kilitlidir; hedefleme bileşeni değişse de eldeki
+  hedef kalabilir (belge: Microsoft Learn, `eventactions/reset_target`).
 - **Neden ortak etiket (`TAKIMLI_TAG = "stnt_takimli"`):** filtre "benim takımımdan mı"
   diye soramaz; takım etiketi sahibin kimliğini taşır, davranış dosyası sabittir.
   Takım Asası artık her mob'a takım etiketinin yanında bu etiketi de ekler; robot
@@ -41,12 +44,12 @@ kendi takımına dokunmaz. Takımsız robot eskisi gibi oyunculara saldırır.
   öneksiz adlar gerçek API'deki gibi kabul ediliyor; Takım Asası'nın vurma yolu
   (tablette tek yol) ilk kez sınanıyor.
 
-**Denetim:** `test.sh` (`14.516` statik denetim, `420` simülasyon testi, `72/72` statik +
+**Denetim:** `test.sh` (`14.517` statik denetim, `420` simülasyon testi, `73/73` statik +
 `75/75` simülasyon mutasyonu). Yeni senaryo 53d–f: takımsız robotun dost hali kapalı;
 Takım Asası'yla vurulan robot iki etiketi alıp `stnt:dost`'a geçiyor; yalnız oyuncular
 varken (sahibi ve kardeşi) hiç ateş etmiyor; inek ve köylüye atmıyor; zombiye 3 kalp
 atıyor ve ışının yolundaki kardeşe ve ineğe değmiyor; kendi takımından zombiye atmıyor;
-1.69.0 öncesi takımlı robot ve canavar da geçiyor. Sekiz simülasyon ve üç statik
+1.69.0 öncesi takımlı robot ve canavar da geçiyor. Sekiz simülasyon ve dört statik
 mutasyon her kuralı tek tek bozuyor (grubun hedefi oyuncu, takım hariç filtresi yok,
 ipucu 1.68 sözü dahil).
 

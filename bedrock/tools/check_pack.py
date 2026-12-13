@@ -904,6 +904,8 @@ def check_tooltip_contract(js):
         check(ev.get("set_property", {}).get("stnt:takimli") is True
               and "stnt:dost" in ev.get("add", {}).get("component_groups", []),
               "lego_robot: stnt:dost_ol olayi stnt:dost grubunu eklemiyor ya da ozelligi yazmiyor")
+        check(ev.get("reset_target") == {},
+              "lego_robot: stnt:dost_ol eldeki hedefi birakmiyor (reset_target yok) — robot o oyuncuyu kovalamayi surdurur")
         def hedef_aileleri(nat):
             # nearest_attackable_target'in "is_family other" == degerleri + takim haric mi
             fams, haric = set(), False

@@ -968,6 +968,20 @@ mut_build
 run "Lego Robot ipucu takimdaki dostlugu soylemiyor" "takimdayken oyunculara saldirmayip"
 cp "$BAK/b72.bak" bedrock/build.py
 
+# 73) Takima alinan robot eldeki oyuncu hedefini birakmasin (reset_target yok)
+cp bedrock/build.py "$BAK/b73.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                                  "reset_target": {}}'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '                                  }', 1))
+PYX
+mut_build
+run "Takimdaki Lego Robot eldeki hedefi birakmiyor" "eldeki hedefi birakmiyor"
+cp "$BAK/b73.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }

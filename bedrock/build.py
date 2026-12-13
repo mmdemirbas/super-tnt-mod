@@ -4007,8 +4007,13 @@ def _write_monster_bp(m):
                 {"test": "is_family", "subject": "other", "value": "monster"},
                 {"none_of": [{"test": "has_tag", "subject": "other", "value": TAKIMLI_TAG}]}]},
                 "max_dist": 24}]}}
+        # reset_target: takima alinirken robot cogu zaman o oyuncuya kilitli
+        # (Takim Asasi tablette bir vurus). Hedefleme bileseni degisse de
+        # eldeki hedef kalabilir; olay onu da birakir. Belge: Microsoft Learn
+        # entityreference/examples/eventactions/reset_target.
         events["stnt:dost_ol"] = {"set_property": {"stnt:takimli": True},
-                                  "add": {"component_groups": ["stnt:dost"]}}
+                                  "add": {"component_groups": ["stnt:dost"]},
+                                  "reset_target": {}}
     if groups: ent["component_groups"] = groups
     if events: ent["events"] = events
     w(os.path.join(BP, f"entities/{m['id']}.json"),
