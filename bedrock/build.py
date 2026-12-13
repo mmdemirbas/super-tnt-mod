@@ -3918,6 +3918,70 @@ def build(out_dir=None, no_zip=False, script_only=False, reuse_tex=None):
         BP, RP, OUT, _REUSE_TEX = old_dirs
 
 
+def _write_monster_bp(m):
+    # Canavarin davranis dosyasi. --script-only de yazar: simulasyon robotun
+    # olaylarini ve ailelerini bu dosyadan okur (tools/sim/run.mjs).
+    comps = {
+        "minecraft:type_family": {"family": ["monster", "mob", m['id']]},
+        "minecraft:health": {"value": m['hp'], "max": m['hp']},
+        "minecraft:scale": {"value": m['scale']},
+        # DIKKAT: minecraft:scale carpisma kutusunu DA carpar (model + hitbox;
+        # wiki.bedrock.dev dogrulandi). cw/ch DOGRUDAN yazilirsa efektif hitbox
+        # cw*scale x ch*scale olur -> ender 4.8 x 21.6 blok gibi devasa; mob
+        # zemine SIKISIR, gecerli yol bulamaz, oylece durur (yurumez). Bu #3
+        # "koyunca duruyor" hatasinin sebebi. Efektif hitbox'i YURUYEBILIR bir
+        # boyuta (en fazla 2.0 x 4.0 blok) kapiyoruz; scale'e bolunce blok
+        # icinde bu deger elde edilir. Model gorsel olarak dev kalir (scale
+        # aynen), sadece carpisma kutusu makul -> vanilla yuruyen moblar ~3
+        # blok; 4 blok acik alanda rahat yol bulur.
+        "minecraft:collision_box": {"width": round(min(m['cw'], 2.0) / m['scale'], 3),
+                                    "height": round(min(m['ch'], 4.0) / m['scale'], 3)},
+        "minecraft:attack": {"damage": m['dmg']},
+        "minecraft:movement": {"value": 0.4},
+        "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_water": True},
+        "minecraft:movement.basic": {},
+        "minecraft:jump.static": {},
+        "minecraft:physics": {},
+        "minecraft:persistent": {},
+        "minecraft:nameable": {},
+        "minecraft:behavior.nearest_attackable_target": {"priority": 3, "must_see": True,
+            "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"},
+                              "max_dist": 32}]},
+        "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 1.0},
+        "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 24},
+        "minecraft:behavior.random_look_around": {"priority": 8},
+    }
+    comps.update(m.get('extra', {}))
+    # hedefe yuru (chase). Creeper'da bile gerekli: yoksa hedef secer ama
+    # yaklasmaz, sensor/swell hic tetiklenmez (denetimde bulundu).
+    comps["minecraft:behavior.melee_attack"] = {"priority": 2, "track_target": True}
+    groups, events = {}, {}
+    if m.get('explode'):
+        # vanilla creeper mekanigi: yaklasinca sisip patlar (component_group
+        # ile fuse_lit toggle). start/stop olaylari fitili yakar/sondurur.
+        ex = m['explode']
+        comps["minecraft:explode"] = {"fuse_length": ex['fuse'], "fuse_lit": False,
+                                      "power": ex['power'], "causes_fire": False,
+                                      "destroy_affected_by_griefing": True}
+        comps["minecraft:target_nearby_sensor"] = {"inside_range": 3, "outside_range": 6,
+            "must_see": True,
+            "on_inside_range": {"event": "stnt:fuse", "target": "self"},
+            "on_outside_range": {"event": "stnt:unfuse", "target": "self"}}
+        comps["minecraft:behavior.swell"] = {"priority": 2, "start_distance": 3, "stop_distance": 6}
+        groups["stnt:fused"] = {"minecraft:explode": {"fuse_length": ex['fuse'], "fuse_lit": True,
+                                "power": ex['power'], "causes_fire": False,
+                                "destroy_affected_by_griefing": True}}
+        events = {"stnt:fuse": {"add": {"component_groups": ["stnt:fused"]}},
+                  "stnt:unfuse": {"remove": {"component_groups": ["stnt:fused"]}}}
+    ent = {"description": {"identifier": f"stnt:{m['id']}", "is_spawnable": False,
+                           "is_summonable": True, "is_experimental": False},
+           "components": comps}
+    if groups: ent["component_groups"] = groups
+    if events: ent["events"] = events
+    w(os.path.join(BP, f"entities/{m['id']}.json"),
+      {"format_version": "1.21.0", "minecraft:entity": ent})
+
+
 def _write_player_bp():
     all_groups = [f"st:size_{i}" for i in SIZE_TABLE]
     size_groups, size_events = {}, {}
@@ -4031,6 +4095,8 @@ def _build_impl(no_zip=False, script_only=False):
     check_uuids()
     if script_only:
         _write_player_bp()
+        for m in MONSTERS:
+            _write_monster_bp(m)
         _write_main_js()
         return None
     for d in (BP, RP, OUT):
@@ -4565,65 +4631,7 @@ def _build_impl(no_zip=False, script_only=False):
     # scale ~3 dev boyut; vanilla mob gorseli olceklenir. 20 blok yapmiyoruz
     # (chunk/tavan sorunu). is_spawnable:false -> dokusuz otomatik egg bastirilir.
     for m in MONSTERS:
-        comps = {
-            "minecraft:type_family": {"family": ["monster", "mob", m['id']]},
-            "minecraft:health": {"value": m['hp'], "max": m['hp']},
-            "minecraft:scale": {"value": m['scale']},
-            # DIKKAT: minecraft:scale carpisma kutusunu DA carpar (model + hitbox;
-            # wiki.bedrock.dev dogrulandi). cw/ch DOGRUDAN yazilirsa efektif hitbox
-            # cw*scale x ch*scale olur -> ender 4.8 x 21.6 blok gibi devasa; mob
-            # zemine SIKISIR, gecerli yol bulamaz, oylece durur (yurumez). Bu #3
-            # "koyunca duruyor" hatasinin sebebi. Efektif hitbox'i YURUYEBILIR bir
-            # boyuta (en fazla 2.0 x 4.0 blok) kapiyoruz; scale'e bolunce blok
-            # icinde bu deger elde edilir. Model gorsel olarak dev kalir (scale
-            # aynen), sadece carpisma kutusu makul -> vanilla yuruyen moblar ~3
-            # blok; 4 blok acik alanda rahat yol bulur.
-            "minecraft:collision_box": {"width": round(min(m['cw'], 2.0) / m['scale'], 3),
-                                        "height": round(min(m['ch'], 4.0) / m['scale'], 3)},
-            "minecraft:attack": {"damage": m['dmg']},
-            "minecraft:movement": {"value": 0.4},
-            "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_water": True},
-            "minecraft:movement.basic": {},
-            "minecraft:jump.static": {},
-            "minecraft:physics": {},
-            "minecraft:persistent": {},
-            "minecraft:nameable": {},
-            "minecraft:behavior.nearest_attackable_target": {"priority": 3, "must_see": True,
-                "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"},
-                                  "max_dist": 32}]},
-            "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 1.0},
-            "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 24},
-            "minecraft:behavior.random_look_around": {"priority": 8},
-        }
-        comps.update(m.get('extra', {}))
-        # hedefe yuru (chase). Creeper'da bile gerekli: yoksa hedef secer ama
-        # yaklasmaz, sensor/swell hic tetiklenmez (denetimde bulundu).
-        comps["minecraft:behavior.melee_attack"] = {"priority": 2, "track_target": True}
-        groups, events = {}, {}
-        if m.get('explode'):
-            # vanilla creeper mekanigi: yaklasinca sisip patlar (component_group
-            # ile fuse_lit toggle). start/stop olaylari fitili yakar/sondurur.
-            ex = m['explode']
-            comps["minecraft:explode"] = {"fuse_length": ex['fuse'], "fuse_lit": False,
-                                          "power": ex['power'], "causes_fire": False,
-                                          "destroy_affected_by_griefing": True}
-            comps["minecraft:target_nearby_sensor"] = {"inside_range": 3, "outside_range": 6,
-                "must_see": True,
-                "on_inside_range": {"event": "stnt:fuse", "target": "self"},
-                "on_outside_range": {"event": "stnt:unfuse", "target": "self"}}
-            comps["minecraft:behavior.swell"] = {"priority": 2, "start_distance": 3, "stop_distance": 6}
-            groups["stnt:fused"] = {"minecraft:explode": {"fuse_length": ex['fuse'], "fuse_lit": True,
-                                    "power": ex['power'], "causes_fire": False,
-                                    "destroy_affected_by_griefing": True}}
-            events = {"stnt:fuse": {"add": {"component_groups": ["stnt:fused"]}},
-                      "stnt:unfuse": {"remove": {"component_groups": ["stnt:fused"]}}}
-        ent = {"description": {"identifier": f"stnt:{m['id']}", "is_spawnable": False,
-                               "is_summonable": True, "is_experimental": False},
-               "components": comps}
-        if groups: ent["component_groups"] = groups
-        if events: ent["events"] = events
-        w(os.path.join(BP, f"entities/{m['id']}.json"),
-          {"format_version": "1.21.0", "minecraft:entity": ent})
+        _write_monster_bp(m)
         if m.get('mirror'):
             # GORUNUM custom/{id}.mirror.json'dan gelir. Desen: vanilla adlarini
             # (controller.render.*, controller.animation.*, materyaller) OLDUGU

@@ -10,7 +10,7 @@
 //
 // Yeni bir esya/yetenek eklerken buraya da bir senaryo ekle. Calismadigi
 // gorulmemis kod, calismayan koddur.
-import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, unlinkSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
@@ -65,6 +65,20 @@ const mc = await import("@minecraft/server");
 const ui = await import("@minecraft/server-ui");
 const { __sim } = mc;
 const { __ui } = ui;
+
+// Paketin varliklari: aile, olaylar, ozellik varsayilanlari GERCEK davranis
+// dosyasindan (Lego Robot'un dost hali "stnt:dost_ol" ile buradan gelir).
+// --script-only kurulumu da canavarlari yazar; mutasyon kosulari ayni yolu gorur.
+for (const f of readdirSync(join(BP, "entities"))) {
+  if (!f.endsWith(".json")) continue;
+  const ent = JSON.parse(readFileSync(join(BP, "entities", f), "utf8"))["minecraft:entity"];
+  const id = ent && ent.description && ent.description.identifier;
+  if (!id || !id.startsWith("stnt:")) continue;
+  const props = {};
+  for (const [k, v] of Object.entries(ent.description.properties || {})) props[k] = v.default;
+  const fam = ent.components && ent.components["minecraft:type_family"];
+  __sim.defineEntity(id, { families: fam ? fam.family : [], events: ent.events || {}, props });
+}
 
 let loadError = null;
 try { await import(COPY_URL); } catch (e) { loadError = e; }
