@@ -2517,6 +2517,26 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   eq(p.health, 14, "Mutant Zombi yere vurusunun 5 sn beklemesi var");
   inek.remove(); uzakInek.remove();
 
+  // (a2) Yaratici ve izleyici kipindeki oyuncu mutantin hedefi degil
+  {
+    const mzK = boss("stnt:mutant_zombi", { x: 40, y: 64, z: 0 }, 150);
+    const eskiYer = p.location;
+    p.location = { x: 40, y: 64, z: 3 };
+    p.health = 20;
+    for (const kip of ["creative", "spectator"]) {
+      p.gameMode = kip;
+      p.knockbacks.length = 0;
+      __sim.tick(20);
+      eq(p.knockbacks.length, 0, `Mutant Zombi ${kip} kipteki oyuncuya yere vurmuyor (savurma yok)`);
+    }
+    p.gameMode = "survival";
+    __sim.tick(20);
+    eq(p.health, 14, "Mutant Zombi hayatta kalma kipine donen oyuncuya yine yere vuruyor");
+    p.location = eskiYer;
+    p.health = 20;
+    mzK.remove();
+  }
+
   // (b) Takim Asasi ile takima alinan Mutant Zombi dost olur
   recruit(p, mz);
   __sim.tick(10);

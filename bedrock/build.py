@@ -7246,9 +7246,18 @@ function canliMi(e) {
   try { const h = e.getComponent("minecraft:health"); return !!h && h.currentValue > 0; }
   catch (x) { return false; }
 }
+function oyunDisiKip(p) {
+  let k = "";
+  try { k = String(p.getGameMode()).toLowerCase(); } catch (x) {}
+  return k === "creative" || k === "spectator";
+}
 function mutantVurur(src, e) {
   if (!e || e.id === src.id || SONIC_SKIP[e.typeId] || !canliMi(e)) return false;
   if (src.typeId === "minecraft:player") return teamOf(e) !== TEAM_PREFIX + src.id;
+  // Yaratici ve izleyici kipindeki oyuncu mutantin hedefi degil: vanilya
+  // canavarlar da onlara saldirmaz. Yoksa Enderman yaratici kipte insa eden
+  // cocugun yanina isinlanip onu savurur (emulatorde goruldu).
+  if (e.typeId === "minecraft:player" && oyunDisiKip(e)) return false;
   const st = teamOf(src);
   return st ? robotHedefiMi(st, e) : true;
 }

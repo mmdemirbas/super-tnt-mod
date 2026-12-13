@@ -912,6 +912,15 @@ run "Insanken Tutulan Blok harcaniyor" "kayitli Tutulan Blok blok olarak eline g
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '  if (e.typeId === "minecraft:player" && oyunDisiKip(e)) return false;\n'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+run "Mutantlar yaratici kipteki oyuncuya da saldiriyor" "Mutant Zombi creative kipteki oyuncuya yere vurmuyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old, new = '  sokDalgasi(m, l, a.r, a.dmg, a.knock);\n  return a.cd;', '  return a.cd;'
 assert s.count(old) == 1, s.count(old)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))

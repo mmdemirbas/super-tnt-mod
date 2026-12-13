@@ -43,7 +43,10 @@ Lego Robot gibi dost olur (1.69.0'ın kuralı): davranış dosyasındaki `stnt:d
 yumruğu canavarlara çevirir, imza hareketi de yalnız `robotHedefiMi`'ye uyana —
 takımsız canavara — işler. Oyuncu, hayvan, köylü ve kendi takımı asla; takımdaki
 İskelet'in oku yolundaki oyuncuya değmez. Dönüşmüş oyuncunun yeni yetenekleri
-kendisine ve kendi takımındaki moblara işlemez.
+kendisine ve kendi takımındaki moblara işlemez. Yaratıcı ve izleyici kipindeki oyuncu
+hiçbir mutantın hedefi değil (`oyunDisiKip`): vanilya canavarlar da onlara saldırmaz.
+Emülatörde Enderman yaratıcı kipteki oyuncunun yanına ışınlandı; bu kural ondan sonra
+eklendi.
 
 **Tasarım kararları.**
 - **Numaralar blok kılıklarından sonra (137–140).** `MORPHS_OWN`'a eklenseydi 48 blok
@@ -77,9 +80,42 @@ kendisine ve kendi takımındaki moblara işlemez.
 pakette model/doku/yürüyüş ve her uzvun yürürken oynaması; yumurtanın menüde olması,
 bu mob'u çağırması, ikonu; dönüşüm numarası ve `anim_<id>` bağı; dil adı; ipucunun
 her sayısı ve sözü. Sim senaryosu 57: her imza hareketi, takımdaki hal ve dört
-dönüşümün gücü (50 test). 12 sim + 5 statik mutasyon.
+dönüşümün gücü, yaratıcı/izleyici kipinin dışarıda kalması (53 test). 13 sim + 5 statik
+mutasyon.
 
-<!-- oyun-ici -->
+**Oyunda görülen (mc_tablet emülatörü, Minecraft 26.51, 2026-12-13).** İki taze dünya,
+yalnız v1.70.0 BP+RP etkin. Açılışta 1.70.0 "Yenilikler" formu çıktı (betik yüklendi),
+ilk şahıs sağ el görünüyordu.
+
+| Denetim | Oyunda | Kare |
+|---|---|---|
+| Zombi yumurtadan, model, doku, can çubuğu | görüldü | `docs/kareler/mutant_zombi-f01.jpg` |
+| Zombi yürüyüşü (mob) | görüldü: uzuvlar adım ortasında | — |
+| Zombi yere vuruşu | görüldü: toz bulutu, el kızardı, geri savrulma | — |
+| Zombi takıma alındı, 6 sn yakında saldırmadı | görüldü | — |
+| Creeper yumurtadan, sıçrayış, inişte hasar, krater yok | görüldü | `docs/kareler/mutant_creeper-f01.jpg` |
+| Creeper takıma alındı | mesaj görüldü | — |
+| İskelet yumurtadan: kaburga, yay, kırmızı göz | görüldü | `docs/kareler/mutant_iskelet-f01.jpg` |
+| İskelet ok yağmuru | üç kıvılcım izi yelpaze halinde görüldü; isabet görülmedi | — |
+| İskelet takıma alma | denenemedi (dokunuş tutmadı) | — |
+| Enderman yumurtadan: dört kol, mor göz, can çubuğu | görüldü | `docs/kareler/mutant_enderman-f01.jpg` |
+| Enderman ışınlanması | görüldü: oyuncunun yanına geldi | — |
+| Enderman blok atışı | uçan end taşı net görülmedi | — |
+| Zombi kılığı, üçüncü şahıs | görüldü (serbest kamera) | — |
+| Kılık yürüyüşü, çömelme yetenekleri, kılıkta blok alma/atma | görülmedi | — |
+| Creeper, İskelet, Enderman kılıklarının görünüşü | görülmedi | — |
+
+Görülmeyenlerin sebebi: Mac'in yükü 120–180'e çıktı, emülatöre giden yazı karıştı
+(sohbet komutları bozuldu), oturum orada kesildi. Kılıkların yürüyüşü ve yetenekleri
+yalnız sim'de sınandı.
+
+Notlar:
+- Hayatta kalma kipinde zırhsız oyuncuyu Enderman yaklaşık 3 saniyede öldürdü (yumruk
+  8, atış 5, ışınlanınca hemen yanında). Çocuklar için sert olabilir; sayılar aynı
+  bırakıldı, sahibin kararı.
+- Enderman'ın etrafını iri gri kareler doldurdu: `minecraft:mob_portal` parçacığı
+  (ışınlanma ve atış izi). Yazılımsal GPU'da gri çiziliyor olabilir; tablette rengi
+  görülmedi.
 
 ## v1.69.2 — Minecraft 1.26.70 ile ilk şahıs eli
 
