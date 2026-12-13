@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 69, 0]
+VERSION = [1, 69, 1]
 MIN_ENGINE = [1, 21, 0]
 # Takim Asasi'nin takima aldigi HER mob'a eklenen ortak etiket. Takim
 # etiketi (stnt_team:<sahip>) sahibe gore degistigi icin davranis dosyasinin
@@ -94,6 +94,11 @@ TAKIMLI_TAG = "stnt_takimli"
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.69.1": [
+        "Bir yaratığa dönüşünce de birinci şahısta sağ elin görünüyor.",
+        "Warden, Mutant Warden, inek, örümcek... kolu bacağı olan her yaratığa dönüşünce yürürken kolların ve bacakların oynuyor.",
+        "Tutulan Blok kaybolmuyor: insana dönünce aldığın blok eline geri geliyor. Yaratıcı menüdeki boş Tutulan Blok kaldırıldı.",
+    ],
     "1.69.0": [
         "Takım Asası ile takımına aldığın Lego Robot artık tam dost: hiçbir oyuncuya lazer atmaz, yumruk da vurmaz.",
         "Takımdaki Lego Robot yalnız canavarlarla (zombi, iskelet...) savaşır; ineğe, köylüye, evcil hayvana dokunmaz.",
