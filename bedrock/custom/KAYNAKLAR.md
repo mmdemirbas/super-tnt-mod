@@ -8,6 +8,7 @@ bir varlığın kaynağını bilmeden ne güncellenebilir ne de paylaşılabilir
 |---|---|
 | `ender_send.geo.json`, `ender_send.animation.json` | Bu proje için elle yazıldı (üç kafalı özgün model). |
 | `block_morph.geo.json` | Bu proje için elle yazıldı. 16×16×16 küp; her yüzü aynı 16×16 dokuyu örnekler, böylece herhangi bir blok dokusu doğrudan kullanılabilir. |
+| `mutant_zombi.*`, `mutant_creeper.*`, `mutant_iskelet.*`, `mutant_enderman.*` ve aynı adlı klasörlerdeki dokular | Bu proje için **üretildi**: `bedrock/tools/gen_mutants.py` kutuları ve pikselleri koddan çizer. Üçüncü taraf *Mutant Creatures* paketinden hiçbir model, doku ya da ses alınmadı; yalnız biçim tarifi (kambur zombi, dört bacaklı creeper, yaylı iskelet, dört kollu enderman) ondan esinlendi. Yeniden üretmek: `python3 bedrock/tools/gen_mutants.py --preview tmp/mutantlar.png`. |
 | `mutant_warden.geo.json`, `mutant_warden.animation.json`, `mutant_warden.mirror.json`, `mutant_warden_tex/` | **Üçüncü taraf.** `ibu_craft:mutant_warden` — indirilen paketten (`.mcwork/dl/luzaluza_mutant_warden_INSPECT`) alındı, kimlikleri `stnt_` önekiyle yeniden adlandırıldı. |
 
 ## Mutant Warden hakkında

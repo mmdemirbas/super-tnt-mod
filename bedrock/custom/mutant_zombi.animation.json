@@ -1,0 +1,45 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.stnt_mutant_zombi.move": {
+   "loop": true,
+   "bones": {
+    "mz_leg_r": {
+     "rotation": [
+      "math.cos(query.modified_distance_moved * 26) * math.min(1.0, query.modified_move_speed * 2.6) * 32",
+      0,
+      0
+     ]
+    },
+    "mz_leg_l": {
+     "rotation": [
+      "-math.cos(query.modified_distance_moved * 26) * math.min(1.0, query.modified_move_speed * 2.6) * 32",
+      0,
+      0
+     ]
+    },
+    "mz_arm_r": {
+     "rotation": [
+      "-math.cos(query.modified_distance_moved * 26) * math.min(1.0, query.modified_move_speed * 2.6) * 26",
+      0,
+      "math.sin(query.life_time * 110) * 2.5"
+     ]
+    },
+    "mz_arm_l": {
+     "rotation": [
+      "math.cos(query.modified_distance_moved * 26) * math.min(1.0, query.modified_move_speed * 2.6) * 26",
+      0,
+      "-math.sin(query.life_time * 110) * 2.5"
+     ]
+    },
+    "mz_chest": {
+     "rotation": [
+      "math.sin(query.life_time * 90) * 1.5",
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.stnt_mutant_creeper.move": {
+   "loop": true,
+   "bones": {
+    "mc_leg_fr": {
+     "rotation": [
+      "math.cos(query.modified_distance_moved * 38) * math.min(1.0, query.modified_move_speed * 2.6) * 30",
+      0,
+      0
+     ]
+    },
+    "mc_leg_bl": {
+     "rotation": [
+      "math.cos(query.modified_distance_moved * 38) * math.min(1.0, query.modified_move_speed * 2.6) * 30",
+      0,
+      0
+     ]
+    },
+    "mc_leg_fl": {
+     "rotation": [
+      "-math.cos(query.modified_distance_moved * 38) * math.min(1.0, query.modified_move_speed * 2.6) * 30",
+      0,
+      0
+     ]
+    },
+    "mc_leg_br": {
+     "rotation": [
+      "-math.cos(query.modified_distance_moved * 38) * math.min(1.0, query.modified_move_speed * 2.6) * 30",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "math.sin(query.life_time * 80) * 1.5",
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}
