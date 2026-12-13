@@ -787,6 +787,103 @@ io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 
 PYX
 run "firlatilan blok isSolid ile duvar ariyor" "duvara carpinca onune yerlesiyor"
 
+# Takimdaki Lego Robot hedefi 1.68 kurali: takimi disinda her canli (oyuncu dahil)
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'if (!e || e.typeId === "minecraft:player" || teamOf(e) === rTeam) return false;', 'if (!e || teamOf(e) === rTeam) return false;'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+old, new = 'try { return e.matches({ families: ["monster"] }); } catch (x) { return false; }', 'return true;'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+old, new = 'canavarlar = dim.getEntities({ location: r.location, maxDistance: 24, families: ["monster"] })', 'canavarlar = dim.getEntities({ location: r.location, maxDistance: 24 })'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimdaki Lego Robot oyuncuya lazer atiyor" "hicbir oyuncuya lazer atmiyor"
+
+# Takimdaki Lego Robot oyuncu disinda her canliya atar (canavar kurali yok)
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'try { return e.matches({ families: ["monster"] }); } catch (x) { return false; }', 'return true;'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+old, new = 'canavarlar = dim.getEntities({ location: r.location, maxDistance: 24, families: ["monster"] })', 'canavarlar = dim.getEntities({ location: r.location, maxDistance: 24 })'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimdaki Lego Robot inek ve koyluye lazer atiyor" "inege ve koyluye lazer atmiyor"
+
+# Takimdaki Lego Robot hicbir canavari hedef secmesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'if (m.id === r.id || !robotHedefiMi(rTeam, m)) continue;', 'continue;'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimdaki Lego Robot zombiye atmiyor" "zombiye 3 kalp (6) mor lazer atiyor"
+
+# Takimsiz Lego Robot da dost haline gecsin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '        if (rTeam) {\n          try { if (r.getProperty', '        if (true) {\n          try { if (r.getProperty'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimsiz Lego Robot dost oluyor" "takimsiz Lego Robot oyunculari hedeflemeye devam ediyor"
+
+# Takima alinan Lego Robot'a stnt:dost_ol olayi atilmasin (yumruk oyunculara devam eder)
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'try { if (r.getProperty("stnt:takimli") !== true) r.triggerEvent("stnt:dost_ol"); } catch (e) {}', '// olay yok'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimdaki Lego Robot dost haline gecmiyor" "takima alinan Lego Robot dost haline geciyor"
+
+# Takimdaki robotun lazeri yolundakileri ayirt etmesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    if (st && !robotHedefiMi(st, e)) continue;\n', ''
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takimdaki robotun lazeri yoldaki oyuncuyu yakiyor" "yolundaki oyuncuya ve inege degmiyor"
+
+# 1.69.0 oncesi takimlilara ortak etiket eklenmesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = 'try { if (teamOf(m) && !m.hasTag(TAKIMLI_TAG)) m.addTag(TAKIMLI_TAG); } catch (e) {}', '// isaret yok'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Eski takimlilar ortak etiketi almiyor" "ortak takimli etiketini aliyor"
+
+# Takim Asasi ortak takimli etiketini vermesin
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  target.addTag(tag);\n  target.addTag(TAKIMLI_TAG);\n', '  target.addTag(tag);\n'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, new, 1)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
+PYX
+run "Takim Asasi ortak etiketi vermiyor" "ortak takimli etiketini veriyor"
+
 # Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
 python3 - "$BAK/jobs" <<'PYRUN'
 import concurrent.futures, os, subprocess, sys

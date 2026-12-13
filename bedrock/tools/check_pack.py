@@ -873,15 +873,65 @@ def check_tooltip_contract(js):
                   f"{row['id']}: ipucu {m.group(1)} blok yaricap diyor, kod {spec.get('radius')}")
 
     # Lego Robot takimsizken oyunculara lazer atar ve yumruk vurur; Takim Asasi
-    # lazeri yaratiklara cevirir. 1.68.0'in ipucu saldiriyi hic soylemiyordu;
-    # ipucu sozlesmesinde eksik soz de hatadir. Iki dilde ikisi de yazmali.
+    # ile takima alininca hicbir oyuncuya saldirmaz, yalniz canavarlarla savasir
+    # (1.69.0). 1.68.0'in ipucu saldiriyi hic soylemiyordu; ipucu sozlesmesinde
+    # eksik soz de hatadir. Iki dilde ikisi de yazmali. Takim Asasi'nin kendi
+    # ipucu "takimdakiler sana yine vurur" der; robotun istisna oldugunu da.
     for it in build.ITEMS:
-        if it.get("spawn") != "stnt:lego_robot":
-            continue
-        check("sana saldırır" in it["trtip"] and "Takım Asası" in it["trtip"],
-              f"{it['id']}: ipucu robotun sana saldirdigini ya da Takim Asasi'ni soylemiyor")
-        check("attacks you" in it["entip"] and "Team Wand" in it["entip"],
-              f"{it['id']}: ingilizce ipucu saldiriyi ya da Team Wand'i soylemiyor")
+        if it.get("spawn") == "stnt:lego_robot":
+            check("sana saldırır" in it["trtip"] and "Takım Asası" in it["trtip"]
+                  and "hiçbir oyuncuya saldırmaz" in it["trtip"] and "canavarlarla savaşır" in it["trtip"],
+                  f"{it['id']}: ipucu robotun sana saldirdigini ya da takimdayken oyunculara saldirmayip canavarlarla savastigini soylemiyor")
+            check("attacks you" in it["entip"] and "Team Wand" in it["entip"]
+                  and "never attacks players" in it["entip"] and "fights only monsters" in it["entip"],
+                  f"{it['id']}: ingilizce ipucu saldiriyi ya da takimdaki robotun yalniz canavarlarla savastigini soylemiyor")
+        if it["id"] == "takim_asasi":
+            check("Lego Robot" in it["trtip"] and "hiçbir oyuncuya saldırmaz" in it["trtip"]
+                  and "Lego Robot" in it["entip"] and "never attacks players" in it["entip"],
+                  "takim_asasi: ipucu Lego Robot'un takimda oyunculara saldirmadigini soylemiyor")
+
+    # Takima alinan Lego Robot'un yumrugu: davranis dosyasinda "stnt:dost_ol"
+    # olayi "stnt:dost" grubunu ekler; grubun hedefi YALNIZ canavar ailesi ve
+    # takimlilar (TAKIMLI_TAG) haric. Takimsiz robot oyunculari hedefler.
+    # Lazerin ayni kurali betikte, simulasyonda (senaryo 53d) sinanir.
+    robot_path = os.path.join(BP, "entities", "lego_robot.json")
+    if check(os.path.exists(robot_path), "lego_robot.json yok"):
+        ent = json.load(open(robot_path, encoding="utf-8"))["minecraft:entity"]
+        props = ent["description"].get("properties", {})
+        check(props.get("stnt:takimli", {}).get("type") == "bool",
+              "lego_robot: stnt:takimli ozelligi yok (betik dost halini buradan okur)")
+        ev = ent.get("events", {}).get("stnt:dost_ol", {})
+        check(ev.get("set_property", {}).get("stnt:takimli") is True
+              and "stnt:dost" in ev.get("add", {}).get("component_groups", []),
+              "lego_robot: stnt:dost_ol olayi stnt:dost grubunu eklemiyor ya da ozelligi yazmiyor")
+        def hedef_aileleri(nat):
+            # nearest_attackable_target'in "is_family other" == degerleri + takim haric mi
+            fams, haric = set(), False
+            def gez(f):
+                nonlocal haric
+                if isinstance(f, list):
+                    for x in f: gez(x)
+                elif isinstance(f, dict):
+                    if f.get("test") == "is_family" and f.get("subject") == "other" \
+                            and f.get("operator", "==") in ("==", "equals"):
+                        fams.add(f.get("value"))
+                    for k, v in f.items():
+                        if k == "none_of":
+                            if any(isinstance(x, dict) and x.get("test") == "has_tag"
+                                   and x.get("value") == build.TAKIMLI_TAG for x in v):
+                                haric = True
+                        if isinstance(v, (list, dict)) and k != "none_of":
+                            gez(v)
+            for t in (nat or {}).get("entity_types", []):
+                gez(t.get("filters"))
+            return fams, haric
+        dost = ent.get("component_groups", {}).get("stnt:dost", {}) \
+                  .get("minecraft:behavior.nearest_attackable_target")
+        fams, haric = hedef_aileleri(dost)
+        check(fams == {"monster"} and haric,
+              f"lego_robot: takimdaki robotun yumrugu yalniz takimsiz canavarlari hedeflemiyor ({sorted(fams)}, takim haric={haric})")
+        fams0, _ = hedef_aileleri(ent["components"].get("minecraft:behavior.nearest_attackable_target"))
+        check(fams0 == {"player"}, f"lego_robot: takimsiz robot oyunculari hedeflemiyor ({sorted(fams0)})")
 
     # --- 2026-08-26 denetimi: 70 TNT'nin ipucu ile kodu karsilastirildi, dokuz
     #     yerde ayrildilar. Her bulgu tek TNT'ye degil, GENEL bir kurala

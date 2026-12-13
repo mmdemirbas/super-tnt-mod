@@ -1,7 +1,54 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.68.1** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.69.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.69.0 — Takıma alınan Lego Robot tam dost
+
+Sahibin kararı: Takım Asası ile takıma alınan (`stnt_team:<sahip>` etiketli) Lego
+Robot hiçbir oyuncuya saldırmaz — ne sahibine ne kardeşine, ne lazerle ne yumrukla —
+ve yalnız canavarlarla (`monster` ailesi) savaşır; hayvana, köylüye, evcil hayvana ve
+kendi takımına dokunmaz. Takımsız robot eskisi gibi oyunculara saldırır.
+
+- **Yumruk (davranış dosyası):** `lego_robot.json`'a `stnt:takimli` özelliği,
+  `stnt:dost` bileşen grubu ve `stnt:dost_ol` olayı eklendi. Grubun
+  `nearest_attackable_target`'ı temel bileşendeki oyuncu hedeflemesinin yerine geçer:
+  hedef `is_family monster` ve `stnt_takimli` etiketi **olmayan**, 24 blok (lazerle
+  aynı menzil). Betik robot döngüsünde (10 tick) takım etiketini görüp özellik `true`
+  değilse olayı atar; 1.69.0 öncesi takıma alınmış robotlar da böylece bir kez geçer.
+  Grup ve özellik dünya kaydında kalır, yeniden yüklemede geri dönmez.
+- **Neden ortak etiket (`TAKIMLI_TAG = "stnt_takimli"`):** filtre "benim takımımdan mı"
+  diye soramaz; takım etiketi sahibin kimliğini taşır, davranış dosyası sabittir.
+  Takım Asası artık her mob'a takım etiketinin yanında bu etiketi de ekler; robot
+  döngüsü 24 bloktaki eski takımlı canavarlara da ekler. Sonuç: takımdaki robotun
+  yumruğu takıma alınmış **hiçbir** mob'a gitmez, başka oyuncunun takımındakine de.
+  Lazer betikte tam kuralla çalışır: yalnız kendi takımını ayırır.
+- **Lazer (betik):** hedef artık `getEntities({ families: ["monster"] })` ile seçiliyor
+  ve `robotHedefiMi()` kuralına uyuyor (oyuncu değil, kendi takımından değil, canavar).
+  Aynı kural lazerin yolundakilere de uygulanıyor: takımdaki robotun ışını önünden
+  geçen oyuncuyu, ineği, takım arkadaşını yakmıyor. Önceki kural "takımı ve sahibi
+  dışında can taşıyan her şey"di: kardeşi, ineği, köylüyü vuruyordu.
+- **İpuçları (iki dilde):** Lego Robot Yumurtası "takımına al: hiçbir oyuncuya
+  saldırmaz, yalnız canavarlarla savaşır" diyor. Takım Asası'nın "takımdakiler sana
+  yine vurur" sözüne Lego Robot istisnası eklendi. `check_pack` ikisini ve robot
+  JSON'unu (olay, özellik, grubun hedef aileleri) denetliyor.
+- **Öbür mob'lar değişmedi:** Takım Asası onlara yalnız etiket verir; yapay zekâları
+  oyunculara (sahibine de) saldırmayı sürdürür, sahibine ve takım arkadaşına verdikleri
+  hasar geri iyileştirilir (öldüren vuruş hariç). Kardeşe verilen hasar geri gelmez.
+- **Simülasyon:** sahte `@minecraft/server` artık aile (`families`, `matches`) biliyor;
+  paketin varlıklarının aile, olay ve özelliklerini `BP/entities/*.json`'dan okuyor
+  (`--script-only` kurulum da canavarları yazıyor). `getComponent("equippable")` gibi
+  öneksiz adlar gerçek API'deki gibi kabul ediliyor; Takım Asası'nın vurma yolu
+  (tablette tek yol) ilk kez sınanıyor.
+
+**Denetim:** `test.sh` (`14.516` statik denetim, `420` simülasyon testi, `72/72` statik +
+`75/75` simülasyon mutasyonu). Yeni senaryo 53d–f: takımsız robotun dost hali kapalı;
+Takım Asası'yla vurulan robot iki etiketi alıp `stnt:dost`'a geçiyor; yalnız oyuncular
+varken (sahibi ve kardeşi) hiç ateş etmiyor; inek ve köylüye atmıyor; zombiye 3 kalp
+atıyor ve ışının yolundaki kardeşe ve ineğe değmiyor; kendi takımından zombiye atmıyor;
+1.69.0 öncesi takımlı robot ve canavar da geçiyor. Sekiz simülasyon ve üç statik
+mutasyon her kuralı tek tek bozuyor (grubun hedefi oyuncu, takım hariç filtresi yok,
+ipucu 1.68 sözü dahil).
 
 ## v1.68.1 — Lego Robot: duvar kontrolü ve yumurta ipucu
 

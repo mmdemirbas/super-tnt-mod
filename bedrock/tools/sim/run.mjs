@@ -2254,18 +2254,59 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   ok(robot.health > 130, "Lego Robot mob'u yari canda kendini yeniliyor", `can ${robot.health}`);
   ok(__sim.state.log.sounds.includes("stnt.robot.heal"), "Lego Robot mob'u yenilenme sesi caliyor");
 
-  // (d) Takim Asasi ile takima alinan Lego Robot sahibine ates etmez, dusmana lazer atar
-  robot.addTag("stnt_team:" + p.id);
-  const enemy = __sim.addMob("minecraft:zombie", { x: 0, y: 64, z: 18 });
-  enemy.health = 20;
-  p.health = 20;
-  __sim.tick(70);
-  eq(p.health, 20, "takimdaki Lego Robot sahibine mor lazer atmiyor");
-  eq(enemy.health, 14, "takimdaki Lego Robot dusmana 3 kalp (6) mor lazer atiyor");
-  robot.remove();
-  enemy.remove();
+  // (d) Takimsiz robotun yumrugu oyunculari hedefler; dost hali kapali
+  ok(!(robot.activeGroups && robot.activeGroups.has("stnt:dost")) && robot.getProperty("stnt:takimli") === false,
+     "takimsiz Lego Robot oyunculari hedeflemeye devam ediyor (dost hali kapali)");
 
-  // (e) Donusum Asasi ile Lego Robot'a donusum: 5.5 kalp grup + 4 blok ziplama + ust can cubugu + comelince mor lazer
+  // (e) Takim Asasi ile takima alinan Lego Robot dost olur (1.69.0): hicbir
+  // oyuncuya (sahibi de kardesi de), hayvana, koyluye lazer atmaz; canavara
+  // atar; yumruk hedeflemesi davranis dosyasindaki "stnt:dost" grubuna gecer.
+  p.mainhand = "stnt:takim_asasi";
+  __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: robot });
+  p.mainhand = undefined;
+  ok(robot.hasTag("stnt_team:" + p.id) && robot.hasTag("stnt_takimli"),
+     "Takim Asasi robota takim etiketini ve ortak takimli etiketini veriyor", JSON.stringify(robot.tags || []));
+  __sim.tick(10);
+  ok(robot.activeGroups && robot.activeGroups.has("stnt:dost") && robot.getProperty("stnt:takimli") === true,
+     "takima alinan Lego Robot dost haline geciyor (stnt:dost)");
+  // Once yalniz oyuncular, sonra hayvan ve koylu: her kural ayri sinansin
+  const kardes = newPlayer("Kardes", { x: 3, y: 64, z: 4 });
+  p.health = 20; kardes.health = 20;
+  __sim.state.log.sounds.length = 0;
+  __sim.tick(70);
+  eq(p.health + kardes.health, 40, "takimdaki Lego Robot hicbir oyuncuya lazer atmiyor (sahibi de kardesi de)");
+  const inek = __sim.addMob("minecraft:cow", { x: -4, y: 64, z: 6 });
+  const koylu = __sim.addMob("minecraft:villager_v2", { x: 4, y: 64, z: 15 });
+  __sim.tick(70);
+  eq(inek.health + koylu.health, 40, "takimdaki Lego Robot inege ve koyluye lazer atmiyor");
+  ok(!__sim.state.log.sounds.includes("stnt.robot.laser"), "takimdaki Lego Robot canavar yokken hic ates etmiyor");
+
+  // Zombi gelince ona atar; lazerin yolundaki kardes ve inek yanmaz
+  const enemy = __sim.addMob("minecraft:zombie", { x: 0, y: 64, z: 18 });
+  kardes.location = { x: 0, y: 64, z: 14 };
+  inek.location = { x: 0, y: 64, z: 16 };
+  __sim.tick(30);                           // bekleme 60 tick: tek atis
+  eq(enemy.health, 14, "takimdaki Lego Robot zombiye 3 kalp (6) mor lazer atiyor");
+  eq(kardes.health + inek.health, 40, "takimdaki Lego Robot'un lazeri yolundaki oyuncuya ve inege degmiyor");
+
+  // Kendi takimindan zombiye atmaz; o zombiyi oldurunce siradaki yabanciya atar
+  enemy.addTag("stnt_team:" + p.id);
+  enemy.health = 20;
+  __sim.tick(70);
+  eq(enemy.health, 20, "takimdaki Lego Robot kendi takimindan zombiye lazer atmiyor");
+  ok(enemy.hasTag("stnt_takimli"), "1.69.0 oncesi takima alinmis canavar ortak takimli etiketini aliyor");
+  robot.remove(); enemy.remove(); kardes.remove(); inek.remove(); koylu.remove();
+
+  // (f) 1.69.0 oncesi takima alinmis robot (etiketi var, dost hali yok) da gecer
+  const eski = __sim.addMob("stnt:lego_robot", { x: 60, y: 64, z: 60 });
+  eski.maxHealth = 200; eski.health = 200;
+  eski.addTag("stnt_team:" + p.id);
+  __sim.tick(10);
+  ok(eski.activeGroups && eski.activeGroups.has("stnt:dost") && eski.getProperty("stnt:takimli") === true,
+     "1.69.0 oncesi takima alinmis Lego Robot da dost haline geciyor");
+  eski.remove();
+
+  // (g) Donusum Asasi ile Lego Robot'a donusum: 5.5 kalp grup + 4 blok ziplama + ust can cubugu + comelince mor lazer
   p.location = { x: 40, y: 64, z: 40 };
   p.health = 20;
   p.triggerEvent("st:morph_lego_robot");
@@ -2278,7 +2319,7 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   eq(huds.length, 1, "Lego Robot donusumunde ust can cubugu (stnt:lego_robot_hud) olusuyor");
   eq(huds[0] && huds[0].health, 1000, "ust can cubugu tam canda %100 (1000) gosteriyor");
 
-  // (f) Donusmusken comelince baktigin yere (+Z) 3 kalp (6 hasar) mor lazer gider; duvar arkasini vurmaz
+  // (h) Donusmusken comelince baktigin yere (+Z) 3 kalp (6 hasar) mor lazer gider; duvar arkasini vurmaz
   const target = __sim.addMob("minecraft:zombie", { x: 40, y: 64, z: 50 });
   const behind = __sim.addMob("minecraft:zombie", { x: 40, y: 64, z: 60 });
   for (let y = 64; y <= 67; y++) __sim.setBlock(dim.id, 40, y, 54, "minecraft:stone");
@@ -2294,7 +2335,7 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   ok(__sim.state.log.particles.includes("stnt:purple_laser"), "donusmus Lego Robot mor lazer parcacigi cikarir");
   ok(__sim.state.log.sounds.includes("stnt.robot.laser"), "donusmus Lego Robot lazer sesi calar");
 
-  // (g) Donusmus oyuncunun cani yariya inince (<=10/20) ust can cubugu senkronlanir ve yenilenme baslar
+  // (i) Donusmus oyuncunun cani yariya inince (<=10/20) ust can cubugu senkronlanir ve yenilenme baslar
   __sim.state.log.sounds.length = 0;
   __sim.state.log.actionBars.length = 0;
   p.health = 8;
@@ -2306,7 +2347,7 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   ok(p.health >= 16, "donusmus Lego Robot yari candan yukari yenileniyor", `can=${p.health}`);
   ok(huds[0] && huds[0].health >= 800, "ust can cubugu yenilenen canla birlikte tekrar doluyor", `hud=${huds[0] && huds[0].health}`);
 
-  // (h) Insana donunce ust can cubugu kalkar ve normal 1 hasara donulur
+  // (j) Insana donunce ust can cubugu kalkar ve normal 1 hasara donulur
   p.triggerEvent("st:morph_human");
   __sim.tick(6);
   eq(dim.getEntities({ type: "stnt:lego_robot_hud" }).length, 0,

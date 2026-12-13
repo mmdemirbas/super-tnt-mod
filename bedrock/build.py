@@ -79,8 +79,13 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 68, 1]
+VERSION = [1, 69, 0]
 MIN_ENGINE = [1, 21, 0]
+# Takim Asasi'nin takima aldigi HER mob'a eklenen ortak etiket. Takim
+# etiketi (stnt_team:<sahip>) sahibe gore degistigi icin davranis dosyasinin
+# filtresi onu taniyamaz; takima alinmis Lego Robot'un yumrugu bununla
+# takimlilari ayirir. Betik de ayni adi kullanir (__TAKIMLI_TAG__).
+TAKIMLI_TAG = "stnt_takimli"
 
 # ---- Yenilikler ekrani ----------------------------------------------------
 # Surum -> o surumde COCUGUN GORECEGI degisiklikler. Kod notu degil: her satir
@@ -89,6 +94,11 @@ MIN_ENGINE = [1, 21, 0]
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.69.0": [
+        "Takım Asası ile takımına aldığın Lego Robot artık tam dost: hiçbir oyuncuya lazer atmaz, yumruk da vurmaz.",
+        "Takımdaki Lego Robot yalnız canavarlarla (zombi, iskelet...) savaşır; ineğe, köylüye, evcil hayvana dokunmaz.",
+        "Takımdaki Lego Robot'un lazeri önünden geçen oyuncuyu ya da hayvanı da yakmıyor.",
+    ],
     "1.68.1": [
         "Lego Robot'un mor lazeri artık duvarda duruyor; robot duvarın arkasına saklanana ateş etmiyor.",
         "Lego Robot kılığında fırlattığın blok artık çarptığı yere oturuyor, havada kaybolmuyor.",
@@ -1608,8 +1618,10 @@ ITEMS = [
     # iyilestirilir). Etiket save/reload'da mob'da kalir. Tablette dusman moba
     # dokunmak saldiri oldugundan hem interact hem entityHitEntity dinlenir.
     dict(id="takim_asasi", tr="Takım Asası", en="Team Wand", kind="raycast",
-         trtip="Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç).",
-         entip="Tap or hit a mob - it joins your team. Teammates still swing at each other and you, but the damage heals back - except a killing blow.",
+         trtip="Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). "
+               "Lego Robot ise takıma girince hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır.",
+         entip="Tap or hit a mob - it joins your team. Teammates still swing at each other and you, but the damage heals back - except a killing blow. "
+               "The Lego Robot is different: once on your team it never attacks players and fights only monsters.",
          color=(80, 200, 140), action=dict(type="team_wand")),
     # Donusum Asasi: bir mob'a dokun -> o mob'un gorunumune don. Bosluga sag
     # tik -> insana don. 15 mob (bkz MORPHS). Gorunum degisir, carpisma player.
@@ -1676,14 +1688,14 @@ ITEMS = [
          color=(40, 70, 82), spawn="stnt:mutant_warden"),
     dict(id="lego_robot_yumurta", tr="Lego Robot Yumurtası", en="Lego Robot Egg", kind="spawn_egg",
          # Robot takimsizken OYUNCULARI hedefler (lazer + yumruk); Takim Asasi
-         # etiketi lazeri yaratiklara cevirir. Ipucu ikisini de soylemeli —
-         # check_pack bunu denetler (1.68.0'da "sana saldirir" eksikti).
+         # ile takima alininca hicbir oyuncuya saldirmaz, yalniz canavarlarla
+         # savasir (1.69.0). Ipucu ikisini de soylemeli — check_pack denetler.
          trtip="Sağ tıkla — Lego Robot çağırır! DİKKAT: sana saldırır — gözünden 3 kalp mor lazer atar, 5,5 kalp yumruk vurur. "
-               "Takım Asası ile takımına al: lazerini oyunculara değil, öbür yaratıklara atar! "
+               "Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! "
                "200 can, üstte ejderha gibi can çubuğu, 4 blok zıplama, canı yarıya inince yenilenir. "
                "Dönüşüm Asası ile Lego Robot ol: çömelince mor lazer at, boş elle bloğa dokun al, boşluğa tıkla fırlat!",
          entip="Right-click - summons the Lego Robot! WARNING: it attacks you - a 3-heart purple eye laser and a 5.5-heart punch. "
-               "Recruit it with the Team Wand: it then lasers other mobs instead of players! "
+               "Recruit it with the Team Wand: it never attacks players again and fights only monsters - animals and villagers are safe! "
                "200 HP, dragon-style top boss bar, 4-block jump, regenerates at half health. "
                "Become the Lego Robot with the Morph Wand: crouch to fire the purple laser, tap a block empty-handed to grab, click air to throw!",
          color=(104, 26, 26), spawn="stnt:lego_robot"),
@@ -1832,6 +1844,7 @@ MONSTERS = [
     # 4 blok ziplama (jump_power 0.82 + dusme hasari yok), gozden 3 kalp (6)
     # mor lazer ve yari canda can yenileme (betikte).
     dict(id="lego_robot", custom_dir="lego_robot", hp=200, scale=1.5, dmg=11, cw=1.5, ch=3.0,
+         takim_dostu=True,
          extra={
              "minecraft:knockback_resistance": {"value": 0.75},
              "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": "Lego Robot"},
@@ -3976,6 +3989,26 @@ def _write_monster_bp(m):
     ent = {"description": {"identifier": f"stnt:{m['id']}", "is_spawnable": False,
                            "is_summonable": True, "is_experimental": False},
            "components": comps}
+    if m.get('takim_dostu'):
+        # Takim Asasi ile takima alinan robot dost olur (sahibin karari,
+        # 1.69.0): hicbir oyuncuya saldirmaz, yalniz canavarlarla savasir —
+        # demir golem gibi. Betik takim etiketini gorunce "stnt:dost_ol"
+        # olayini atar; grup oyuncu hedeflemesinin yerine gecer. Grup ve
+        # ozellik dunya kaydinda kalir, yeniden yuklemede geri donmez.
+        # Filtre "benim takimimdan mi" diye soramaz (takim etiketi sahibin
+        # kimligini tasir), bu yuzden takima alinmis HICBIR moba
+        # (TAKIMLI_TAG) yumruk atmaz. Lazer betikte, tam kuralla: yalniz kendi
+        # takimini ayirir. Menzil lazerinkiyle ayni (24 blok).
+        ent["description"]["properties"] = {
+            "stnt:takimli": {"type": "bool", "default": False, "client_sync": False}}
+        groups["stnt:dost"] = {"minecraft:behavior.nearest_attackable_target": {
+            "priority": 3, "must_see": True,
+            "entity_types": [{"filters": {"all_of": [
+                {"test": "is_family", "subject": "other", "value": "monster"},
+                {"none_of": [{"test": "has_tag", "subject": "other", "value": TAKIMLI_TAG}]}]},
+                "max_dist": 24}]}}
+        events["stnt:dost_ol"] = {"set_property": {"stnt:takimli": True},
+                                  "add": {"component_groups": ["stnt:dost"]}}
     if groups: ent["component_groups"] = groups
     if events: ent["events"] = events
     w(os.path.join(BP, f"entities/{m['id']}.json"),
@@ -4050,6 +4083,7 @@ def _write_main_js():
                             .replace("__TIPS__", json.dumps(tiptext, ensure_ascii=False)) \
                             .replace("__ITEM_IDS__", json.dumps([i['id'] for i in ITEMS])) \
                             .replace("__CAR_IDS__", json.dumps([f"stnt:{c['id']}" for c in CARS])) \
+                            .replace("__TAKIMLI_TAG__", TAKIMLI_TAG) \
                             .replace("__ITEM_ACTIONS__", json.dumps(item_actions)) \
                             .replace("__FAKE_TOOLS__", json.dumps(fake_tools)) \
                             .replace("__FAKE_NAMES__", json.dumps(fake_names, ensure_ascii=False)) \
@@ -6200,10 +6234,20 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 // takimdakiler birbirine vurunca hasar geri iyilestirilir (asagida
 // afterEvents.entityHurt; oldurucu vurus geri alinamaz). Script'ten mob AI
 // hedefi degistirilemedigi icin dostlugu boyle sagliyoruz. Etiket
-// save/reload'da mob'da kalir.
+// save/reload'da mob'da kalir. Istisna Lego Robot: kendi davranis dosyasinda
+// dost bir hali var, betik takim etiketini gorunce ona gecirir (asagida
+// robot dongusu, "stnt:dost_ol").
 const TEAM_PREFIX = "stnt_team:";
+const TAKIMLI_TAG = "__TAKIMLI_TAG__";   // takima alinmis her mob; build.py TAKIMLI_TAG
 function teamOf(e) {
   try { return e.getTags().find((t) => t.startsWith(TEAM_PREFIX)); } catch (x) { return undefined; }
+}
+// Takima alinmis Lego Robot'un vurabilecegi: oyuncu degil, kendi takimindan
+// degil, canavar ailesinden (zombi, iskelet...). Hayvan, koylu, evcil hayvan
+// ve oyuncu asla. Lazer hedefi de lazerin yolundakiler de bu kurala uyar.
+function robotHedefiMi(rTeam, e) {
+  if (!e || e.typeId === "minecraft:player" || teamOf(e) === rTeam) return false;
+  try { return e.matches({ families: ["monster"] }); } catch (x) { return false; }
 }
 function recruitToTeam(player, target) {
   if (!target || target.typeId === "minecraft:player") return;
@@ -6211,6 +6255,7 @@ function recruitToTeam(player, target) {
   if (target.hasTag(tag)) return;                   // zaten bu takimda
   for (const t of target.getTags()) if (t.startsWith(TEAM_PREFIX)) target.removeTag(t);
   target.addTag(tag);
+  target.addTag(TAKIMLI_TAG);
   try { player.onScreenDisplay.setActionBar("§aMob takımına katıldı! Takım içi vuruşta can geri gelir."); } catch (e) {}
   try { spray(target.dimension, target.location, "minecraft:heart_particle", 10, 1.2); } catch (e) {}
 }
@@ -6646,15 +6691,13 @@ function firePurpleLaser(shooter, origin, rawDir, opts) {
   };
   let cands = [];
   try { cands = dim.getEntities({ location: mid, maxDistance: endDist * 0.5 + 2.5 }) || []; } catch (e) {}
+  // Takima alinmis robotun lazeri yolundaki oyuncuya, hayvana, takim
+  // arkadasina degmez; yalniz canavari yakar (robotHedefiMi).
   const st = teamOf(shooter);
-  const ownerId = st ? st.slice(TEAM_PREFIX.length) : null;
   let hits = 0;
   for (const e of cands) {
     if (!e || e.id === shooter.id || SONIC_SKIP[e.typeId]) continue;
-    if (st) {
-      if (teamOf(e) === st) continue;
-      if (e.typeId === "minecraft:player" && e.id === ownerId) continue;
-    }
+    if (st && !robotHedefiMi(st, e)) continue;
     const p = { x: e.location.x, y: e.location.y + 0.9, z: e.location.z };
     const vx = p.x - origin.x, vy = p.y - origin.y, vz = p.z - origin.z;
     const t = vx * dir.x + vy * dir.y + vz * dir.z;
@@ -6815,9 +6858,22 @@ system.runInterval(() => {
     for (const r of robots) {
       try {
         checkRobotRegen(r, now, false);
-        if ((robotLaserCd.get(r.id) || 0) > now) continue;
+        // Takima alinan robot dost olur: davranis dosyasindaki "stnt:dost"
+        // grubu yumruk hedeflemesini oyunculardan canavarlara cevirir. Olay
+        // ozelligi de yazar; 1.69.0 oncesi takima alinmis robotlar da burada
+        // bir kez gecer. Grup ve ozellik dunya kaydinda kalir.
         const rTeam = teamOf(r);
-        const ownerId = rTeam ? rTeam.slice(TEAM_PREFIX.length) : null;
+        let canavarlar = [];
+        if (rTeam) {
+          try { if (r.getProperty("stnt:takimli") !== true) r.triggerEvent("stnt:dost_ol"); } catch (e) {}
+          try { canavarlar = dim.getEntities({ location: r.location, maxDistance: 24, families: ["monster"] }) || []; } catch (e) {}
+          // 1.69.0 oncesi takima alinanlarda ortak etiket yok; yumruk
+          // filtresi onlari ancak bununla takimli sayar.
+          for (const m of canavarlar) {
+            try { if (teamOf(m) && !m.hasTag(TAKIMLI_TAG)) m.addTag(TAKIMLI_TAG); } catch (e) {}
+          }
+        }
+        if ((robotLaserCd.get(r.id) || 0) > now) continue;
         let target = null, bestDist = 24.5;
         if (!rTeam) {
           let pls = [];
@@ -6831,11 +6887,8 @@ system.runInterval(() => {
             target = pl;
           }
         } else {
-          let mobs = [];
-          try { mobs = dim.getEntities({ location: r.location, maxDistance: 24 }) || []; } catch (e) {}
-          for (const m of mobs) {
-            if (!m || m.id === r.id || m.typeId === "minecraft:player" || SONIC_SKIP[m.typeId] || CAR_IDS.has(m.typeId)) continue;
-            if (teamOf(m) === rTeam || m.id === ownerId) continue;
+          for (const m of canavarlar) {
+            if (m.id === r.id || !robotHedefiMi(rTeam, m)) continue;
             const mh = m.getComponent("minecraft:health");
             if (!mh || mh.currentValue <= 0) continue;
             const d = Math.hypot(m.location.x - r.location.x, m.location.y - r.location.y, m.location.z - r.location.z);
