@@ -53,6 +53,19 @@ atıyor ve ışının yolundaki kardeşe ve ineğe değmiyor; kendi takımından
 mutasyon her kuralı tek tek bozuyor (grubun hedefi oyuncu, takım hariç filtresi yok,
 ipucu 1.68 sözü dahil).
 
+**Dayandığı motor kuralı (oyunda sınanmadı):** eklenen gruptaki
+`nearest_attackable_target`, temel bileşenlerdeki aynı adlı bileşenin yerine geçer.
+Microsoft Learn'ün `entityevents` sayfası bunu söylemiyor (okundu); paket aynı kurala
+`player.json`'da zaten dayanıyor (temel `collision_box` + `st:size_*` gruplarındaki
+`collision_box`) ve boyut değiştirme tablette oynandı — dolaylı kanıt. Robotta
+görülmedi.
+
+**Oyunda görülmedi:** v1.69.0'ın hiçbir parçası, v1.68.1'in de. Emülatör açılmadı:
+2026-12-13 09:40–10:41 arasında Mac'in 1 dakikalık yük ortalaması 30 ile 149 arasında
+kaldı (başka projelerin işleri), açılış eşiği 12. Bakılacaklar: takıma alınan robotun
+sana ve kardeşe ne lazer ne yumruk atması, ineğe/köylüye dokunmaması, zombi ya da
+husk'a saldırması; dünyayı kapatıp açınca da öyle kalması.
+
 ## v1.68.1 — Lego Robot: duvar kontrolü ve yumurta ipucu
 
 - **Mor lazer ve fırlatılan blok duvarı yeniden görüyor (`katiBlok()`):** üç yer
