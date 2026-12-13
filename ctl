@@ -155,14 +155,14 @@ wifi_bagla() {
     # doner (2026-11-21: 12 gunluk sunucu; ayni kabuktan nc ayni porta baglandi).
     # Sunucuyu bir kez yeniden baslatmak duzeltir; USB baglantilari kendiliginden
     # geri gelir.
-    if [ -z "$tazelendi" ] && printf '%s' "$yanit" | grep -q 'No route to host'; then
+    if [ -z "$tazelendi" ] && grep -q 'No route to host' <<<"$yanit"; then
       warn "adb sunucusu yerel aga cikamiyor; yeniden baslatiliyor"
       "$ADB" kill-server >/dev/null 2>&1 || true
       "$ADB" start-server >/dev/null 2>&1 || true
       tazelendi=1
       yanit="$("$ADB" connect "$adres" 2>&1 || true)"
     fi
-    if printf '%s' "$yanit" | grep -qE '^(connected|already connected)'; then
+    if grep -qE '^(connected|already connected)' <<<"$yanit"; then
       [ -n "$sessiz" ] || ok "${ad:-$seri} kablosuz: $adres"
       n=$((n + 1))
     else
@@ -206,7 +206,7 @@ eksik_tabletler() {   # eksik_tabletler "<transport> <transport>..."
 
 # ---- modlar: tablo okuma ve arguman ayirma ---------------------------------
 mod_adlari()  { printf '%s\n' "$MODLAR" | cut -d'|' -f1; }
-mod_mu()      { mod_adlari | grep -qx -- "$1"; }
+mod_mu()      { grep -qx -- "$1" <<<"$(mod_adlari)"; }
 # mod_alan <ad> <sutun>: 2 baslik, 3 derleyici, 4 paket, 5 test kapisi
 mod_alan()    { printf '%s\n' "$MODLAR" | awk -F'|' -v m="$1" -v n="$2" '$1==m {print $n}'; }
 mod_baslik()  { mod_alan "$1" 2; }
@@ -290,7 +290,7 @@ ensure_emulator() {
 # Minecraft'i Android cihazda ac (kuruluysa). Kurulu degilse uyar, hata verme.
 android_launch_mc() {
   local serial="$1"
-  if "$ADB" -s "$serial" shell pm list packages 2>/dev/null | grep -q "$MC_PKG"; then
+  if grep -q "$MC_PKG" <<<"$("$ADB" -s "$serial" shell pm list packages 2>/dev/null)"; then
     "$ADB" -s "$serial" shell monkey -p "$MC_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
     ok "Minecraft acildi — Ayarlar > Global Kaynaklar/Davranislar'da paketi etkinlestir"
   else
@@ -372,7 +372,7 @@ gonder_icloud() {
   need xcrun
   secilenleri_derle
   header "iPhone'a gonder (iCloud Drive)"
-  if xcrun devicectl list devices 2>/dev/null | grep -qiE 'iphone'; then
+  if grep -qiE 'iphone' <<<"$(xcrun devicectl list devices 2>/dev/null)"; then
     ok "USB'de iPhone algilandi (dosya iCloud ile senkronlanir)"
   else
     warn "USB'de iPhone gorunmuyor — iCloud yine de acik oturuma senkronlar"
