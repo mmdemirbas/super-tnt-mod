@@ -51,9 +51,20 @@ betik onun içinde çalışır.
 
 ```bash
 ADB=~/Library/Android/sdk/platform-tools/adb
-~/Library/Android/sdk/emulator/emulator -avd mc_tablet -no-boot-anim &   # aç
+# aç: ajans'ın heavy-run'ı altında, kendisine sahip TEK bir komut olarak
+bash -c 'trap "kill 0" EXIT; ~/dev/mmdemirbas/ajans/scripts/heavy-run --class interactive \
+  --weight 2 --label "super-tnt mc_tablet" -- ~/Library/Android/sdk/emulator/emulator \
+  -avd mc_tablet -no-boot-anim -gpu swiftshader_indirect -no-snapshot-load'
 $ADB emu kill                                                            # kapat; qemu çıkana kadar bekle
 ```
+
+Emülatör Mac'i en çok yükleyen iş: `&` ile ya da ayrı bir oturumda bırakılan
+qemu sahipsiz kalır ve ajans panosu onu öksüz sayıp kapatır (2026-12-13). O
+komut bitince (`kill 0`) emülatör de kapanır.
+
+**Yük:** 2026-12-13'te açılışlar 1 dakikalık yük 17, 22, 38 ve 61 iken yapıldı;
+üç çökme yük 87–144 arasındayken oldu (`detected a hanging thread 'QEMU2 main
+loop'`, önce "System UI isn't responding"). Açmadan önce `sysctl -n vm.loadavg`.
 
 Aynı AVD'yi ikinci kez açmak `FATAL: multiple emulators with the same AVD`
 verir — `emu kill` sonrası `pgrep -f qemu-system` boşalana kadar beklemek

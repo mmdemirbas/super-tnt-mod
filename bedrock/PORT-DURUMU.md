@@ -1,7 +1,68 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.69.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.69.1** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.69.1 — Dönüşünce el, yürüyüş ve Tutulan Blok
+
+Sahibin bildirdiği dört hata (tablette, 1.68.x). Üçü kodda bulundu ve düzeltildi;
+dördüncüsü (robota dönüşememe) cihazdaki paket sırasından çıkıyor.
+
+- **"Birinci şahısta sağ elimiz görünmüyor."** Yalnız dönüşmüşken: emülatörde 1.68.0
+  ile insanken el görünüyor, Lego Robot'ken boş elle ekranda hiçbir şey yok. Vanilla
+  ilk şahıs controller'ı `st:morph == 0` ile kapılıydı; her morph'un ilk şahıs geçişi
+  bütün kemikleri gizliyordu (`part_visibility "*": false`, `fp_bones` hiçbir morph'ta
+  yok). Mob modellerinde ilk şahıs animasyonlarının oynattığı `rightArm` yok, o yüzden
+  ilk şahısta oyuncunun kendi eli her kılıkta çiziliyor; boş ilk şahıs geçişleri
+  kaldırıldı. `check_pack`: ilk şahıs eli `st:morph`'a bağlanamaz, morph controller'ı ilk
+  şahısta çizilemez (mutasyon 74).
+- **"Warden olunca yürürken kollar ve bacaklar oynamıyor."** Bir sınıf: dönüşmüş
+  oyuncuyu oyuncunun client entity'si çizer, mob'un yürüyüş animasyonu ve onu besleyen
+  değişkenler (warden'ın `variable.left_leg_x_rot`'u gibi) oyuncuda yoktur. Oyuncunun
+  yürüyüşü yalnız `rightArm/leftArm/rightLeg/leftLeg` adlı kemikleri oynatır (ad
+  büyük/küçük harf duyarsız). 88 mob morph'undan 18'i bu adları taşıyor ve kolu bacağı
+  zaten oynuyordu (zombi, iskelet, piglin...), Lego Robot'un kendi animasyonu var; 47'sinin
+  uzuvları (vindicator'ın bacakları dahil) (`leg0`, `right_arm`, `LegFL`...) kaskatı kalıyordu. Artık her biri için yürüyüş
+  animasyonu kemik tablosundan üretiliyor (`morph_walk`): yan pivot x'ten, ön/arka pivot
+  z'den; bir yandaki bacaklar sırayla ters fazda, iki yan birbirine ters (dört ayakta
+  çapraz, altıda üçlü yürüyüş), kollar aynı yandaki ön bacağa ters, yana uzanan bacak
+  (örümcek) y ekseninde. Sürücü oyuncunun `variable.tcos0`'ı: hıza göre büyür, dururken
+  0. Vanilla kemik adları ve pivotları `bedrock/vanilla_bones.json`'da
+  (`tools/fetch_vanilla_bones.py`, Mojang/bedrock-samples'tan), paketin kendi modelleri
+  `custom/*.geo.json`'dan okunuyor. Leg/arm uzvu olmayan 23 morph (balıklar, mürekkep
+  balığı, slime, blaze, ghast, wither, yarasa, phantom...) değişmedi: yüzgeç, dokunaç,
+  kanat ve kuyruk oynatılmıyor; kardan adamın kolları gövdenin ortasında (pivot x 0) ve
+  kural onu da dışarıda bırakıyor. `check_pack`: her mob morph'unun leg/arm uzvunu, o
+  morph'a bağlı ve zamanla değişen bir animasyonun oynattığı aranıyor (mutasyon 75).
+- **"Robotlar Tutulan Blok'u alıp kullanıyor, biz kullanamıyoruz."** Üç kusur: (1) eşya
+  yaratıcı menüdeydi, menüden alınan Tutulan Blok fırlatacak bir blok taşımaz ve
+  insanken kullanınca önce harcanıyor, sonra "önce Lego Robot ol" yazıyordu; (2) robot
+  kılığından çıkınca eşya siliniyordu, yerden alınan blok dünyadan da gitmiş oluyordu;
+  (3) insanken kullanılan kayıtlı Tutulan Blok da siliniyordu. Artık eşya menüde yok
+  (`category: none`); kılıktan çıkınca ya da insanken kullanınca alınan bloğun kendisine
+  dönüyor (`returnRobotCarry`). Fırlatmak robotun gücü olarak kaldı, ipucu iki dilde bunu
+  söylüyor. Lego Robot mob'larının eşya alma bileşeni yok (`behavior.pickup_items`,
+  `shareables` yok): yerdeki Tutulan Blok'u alamazlar; onların "kullanması" lazer ve
+  yumruk. Simülasyon 54(d) ve 56, statik mutasyon 76, iki simülasyon mutasyonu.
+- **"Robota dönüşemiyoruz."** Emülatörde 1.68.0'ın etkin olduğu dünyada (`My World (1)`)
+  tekrarlandı: menüden Lego Robot seçilince betik çalışıyor (üst can çubuğu, "Lego Robot
+  oldun!"), ama üçüncü şahısta oyuncu bir **taş blok** olarak çiziliyor; 136 numaralı
+  kılık (1.68'in son blok kılığı) görünmez. Dünyada 1.68.0 BP ile birlikte 1.68 öncesi
+  bir RP etkin ve üstte: o RP'de 88 Taş kılığıdır. 1.68.0 Lego Robot'u 88'e koyup 48 blok
+  kılığını birer kaydırmıştı; `st:morph` oyuncunun üzerinde dünya kaydında durur ve RP
+  morph'u bu sayıyla çizer. Numaralar artık `tools/morph_numaralari.json`'da donduruldu;
+  `check_pack` her eski numaranın korunmasını, yeni morph'un sona eklenip listeye
+  yazılmasını istiyor (mutasyon 77). Tablette aynı neden olduğu bir çıkarım, görülmedi.
+  **Cihazda yapılacak:** dünyanın kaynak ve davranış paketlerinde yalnız en yeni Super
+  TNT kalmalı (eskileri çıkar), ya da yeni bir dünya.
+
+**Denetim:** `test.sh` (`13.819` statik denetim, `424` simülasyon testi, `77/77` statik +
+`77/77` simülasyon mutasyonu).
+
+**Oyunda görülen (1.68.0, emülatör):** dört hatanın üçü — dönüşmüşken elin yokluğu,
+robotun taş blok olarak çizilmesi, warden'ın yürürken kaskatı kolları. 1.68.0'da robotla
+blok alma emülatörde tetiklenemedi (dokunuş blok kırma halkası açtı). **1.69.1'in
+düzeltmeleri oyunda henüz görülmedi:** emülatör yük 87–144 iken üç kez çöktü.
 
 ## v1.69.0 — Takıma alınan Lego Robot tam dost
 
