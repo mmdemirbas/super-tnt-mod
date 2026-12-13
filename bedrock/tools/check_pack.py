@@ -1544,6 +1544,131 @@ def check_morph_walk():
                   f"morph {m['key']}: '{name}' yururken oynamiyor (ne kendisi ne atasi animasyonlu)")
 
 
+# ------------------------------------------------ 8f. mutantlar (1.70.0)
+def check_mutants(js):
+    """Dort mutant (build.MUTANTS): ust can cubuklu, takimda dost olan mob;
+    pakette ship edilen kendi modeli, dokusu ve yuruyusu; yaratici menude
+    yumurtasi ve ikonu; donusumu (dondurulmus numara, yuruyus) ve yumurta
+    ipucunun SAYILARI. Sayilar tablodan yeniden okunup ipucunda aranir: ipucu
+    sozlesmesinde eksik ya da yanlis sayi hatadir."""
+    mutants = build.MUTANTS
+    check(len(mutants) == 4, f"MUTANTS dort mutant degil ({len(mutants)})")
+    rp_pl = jload(os.path.join(RP, "entity", "player.json"))["minecraft:client_entity"]["description"]
+    block_ns = [m["n"] for m in build.MORPHS if "blocks" in m]
+    mob_js = js_const(js, "MUTANT_MOB")
+    check(set(mob_js) == {f"stnt:{m['id']}" for m in mutants},
+          f"main.js MUTANT_MOB mutantlarla ayni kumeyi vermiyor ({sorted(mob_js)})")
+    tr_lang, en_lang = lang("tr_TR"), lang("en_US")
+    items = {it["id"]: it for it in build.ITEMS}
+    for m in mutants:
+        mid = m["id"]
+        # --- davranis: can, vurus, ust can cubugu, takimdaki dost hal
+        bp_p = os.path.join(BP, "entities", f"{mid}.json")
+        if not check(os.path.exists(bp_p), f"{mid}: BP/entities/{mid}.json yok"):
+            continue
+        ent = jload(bp_p)["minecraft:entity"]
+        c = ent["components"]
+        check((c.get("minecraft:health") or {}).get("max") == m["hp"], f"{mid}: can {m['hp']} degil")
+        check((c.get("minecraft:attack") or {}).get("damage") == m["dmg"], f"{mid}: vurus {m['dmg']} degil")
+        boss = c.get("minecraft:boss") or {}
+        check(bool(boss.get("name")) and boss.get("hud_range", 0) >= 32, f"{mid}: ust can cubugu (minecraft:boss) yok")
+        check("monster" in (c.get("minecraft:type_family") or {}).get("family", []),
+              f"{mid}: canavar ailesinde degil — takimdaki Lego Robot ona saldirmaz")
+        check(ent["description"].get("properties", {}).get("stnt:takimli", {}).get("type") == "bool",
+              f"{mid}: stnt:takimli ozelligi yok (betik dost halini buradan okur)")
+        ev = ent.get("events", {}).get("stnt:dost_ol", {})
+        check("stnt:dost" in ev.get("add", {}).get("component_groups", []) and ev.get("reset_target") == {},
+              f"{mid}: stnt:dost_ol dost grubunu eklemiyor ya da eldeki hedefi birakmiyor")
+        dost = json.dumps(ent.get("component_groups", {}).get("stnt:dost", {}))
+        check('"monster"' in dost and build.TAKIMLI_TAG in dost and '"player"' not in dost,
+              f"{mid}: takimdaki mutantin yumrugu yalniz takimsiz canavarlari hedeflemiyor")
+        check('"player"' in json.dumps(c.get("minecraft:behavior.nearest_attackable_target", {})),
+              f"{mid}: takimsiz mutant oyunculari hedeflemiyor — ipucu 'sana saldirir' diyor")
+        # --- gorunus: model, doku, yuruyus pakette
+        cl_p = os.path.join(RP, "entity", f"{mid}.json")
+        if not check(os.path.exists(cl_p), f"{mid}: RP/entity/{mid}.json yok"):
+            continue
+        cl = jload(cl_p)["minecraft:client_entity"]["description"]
+        geo_p = os.path.join(RP, "models", "entity", f"{mid}.geo.json")
+        tex_p = os.path.join(RP, "textures", "entity", f"{mid}.png")
+        anim_p = os.path.join(RP, "animations", f"{mid}.animation.json")
+        if not check(os.path.exists(geo_p) and os.path.exists(tex_p) and os.path.exists(anim_p),
+                     f"{mid}: model, doku ya da yuruyus pakette yok — mob gorunmez ya da kaskati kalir"):
+            continue
+        g = jload(geo_p)["minecraft:geometry"][0]
+        check(cl["geometry"]["default"] == g["description"]["identifier"] == f"geometry.stnt_{mid}",
+              f"{mid}: client entity'nin modeli pakettekiyle ayni degil")
+        check(cl["textures"]["default"] == f"textures/entity/{mid}", f"{mid}: doku yolu yanlis")
+        with open(tex_p, "rb") as f:
+            hdr = f.read(24)
+        tw, th = int.from_bytes(hdr[16:20], "big"), int.from_bytes(hdr[20:24], "big")
+        check((tw, th) == (g["description"]["texture_width"], g["description"]["texture_height"]),
+              f"{mid}: doku {tw}x{th}, model {g['description']['texture_width']}x{g['description']['texture_height']} bekliyor")
+        aid = f"animation.stnt_{mid}.move"
+        anims = jload(anim_p)["animations"]
+        check(cl.get("animations", {}).get("move") == aid and "move" in cl.get("scripts", {}).get("animate", []),
+              f"{mid}: mob yuruyus animasyonunu oynatmiyor")
+        moving = {b for b, v in anims.get(aid, {}).get("bones", {}).items()
+                  if "query.modified_distance_moved" in json.dumps(v.get("rotation", ""))}
+        bones = g["bones"]
+        parent = {b["name"]: b.get("parent") for b in bones}
+        uzuv = [b["name"] for b in bones if re.search(r"leg|arm", b["name"], re.I) and b.get("pivot", [0])[0] != 0]
+        check(len(uzuv) >= 4, f"{mid}: modelde dort uzuv yok ({uzuv})")
+        for n in uzuv:
+            zincir, q = [n], parent.get(n)
+            while q:
+                zincir.append(q)
+                q = parent.get(q)
+            check(any(z in moving for z in zincir), f"{mid}: '{n}' yururken (mob olarak) oynamiyor")
+        check(not any(b["name"].lower() in {"rightarm", "leftarm", "rightleg", "leftleg"} for b in bones),
+              f"{mid}: oyuncu yuruyusunun kemik adi kullanilmis — donusunce salinim iki kat olur")
+        # --- yumurta: yaratici menude, bu mob'u cagirir, ikonu cizili
+        it = items.get(f"{mid}_yumurta")
+        if not check(it is not None, f"{mid}: yumurtasi yok"):
+            continue
+        check(it.get("spawn") == f"stnt:{mid}" and not it.get("hidden"), f"{mid}: yumurta bu mob'u cagirmiyor ya da menude gizli")
+        ip = jload(os.path.join(BP, "items", f"{it['id']}.json"))["minecraft:item"]
+        check(ip["components"].get("minecraft:entity_placer", {}).get("entity") == f"stnt:{mid}",
+              f"{mid}: yumurta esyasinda entity_placer yok")
+        check(ip["description"].get("menu_category", {}).get("group") == "itemGroup.name.super_tnt",
+              f"{mid}: yumurta Super TNT menusunde degil")
+        check(it["id"] in build.SYMBOL_IDS, f"{mid}: yumurtanin ikonu cizilmiyor")
+        # --- donusum
+        mo = next((x for x in build.MORPHS if x["key"] == mid), None)
+        if check(mo is not None, f"{mid}: donusumu yok"):
+            check(mo["n"] == m["n"] and mo["n"] > max(block_ns),
+                  f"{mid}: morph numarasi {mo['n']} blok kiliklarindan sonra degil — eski dunyalarda kayar")
+            check(mo["cat"] == "Süper TNT", f"{mid}: donusum Super TNT kategorisinde degil")
+            check(rp_pl["animations"].get(f"anim_{mid}") == aid
+                  and any(isinstance(x, dict) and f"== {mo['n']}" in str(x.get(f"anim_{mid}", ""))
+                          for x in rp_pl["scripts"]["animate"]),
+                  f"{mid}: donusmus oyuncu yururken kol/bacak sallamiyor (anim_{mid} bagli degil)")
+        check(tr_lang.get(f"entity.stnt:{mid}.name") == m["tr"] and en_lang.get(f"entity.stnt:{mid}.name") == m["en"],
+              f"{mid}: dil dosyasinda varlik adi yok")
+        # --- ipucu: soyledigi her sey ve tablodaki her sayi
+        trt, ent_ = it["trtip"], it["entip"]
+        for soz in ("sana saldırır", "Takım Asası", "hiçbir oyuncuya saldırmaz", "canavarlarla savaşır",
+                    "Dönüşüm Asası", f"{m['hp']} can", build.kalp(m["dmg"], "tr")):
+            check(soz in trt, f"{mid}: ipucu '{soz}' demiyor")
+        for soz in ("attacks you", "Team Wand", "never attacks players", "fights only monsters",
+                    "Morph Wand", f"{m['hp']} HP", build.kalp(m["dmg"], "en")):
+            check(soz in ent_, f"{mid}: ingilizce ipucu '{soz}' demiyor")
+        for blok, lng in ((m["mob"], "mob"), (m["pow"], "donusum")):
+            for k in ("r", "far", "range", "throw", "n"):
+                if k in blok and not (lng == "donusum" and k == "range"):
+                    sayi = rf"(?<![\d.,]){blok[k]}(?![\d.,])"
+                    check(bool(re.search(sayi, trt)) and bool(re.search(sayi, ent_)),
+                          f"{mid}: {lng} ipucu {k}={blok[k]} sayisini soylemiyor")
+            if "dmg" in blok:
+                check(build.kalp(blok["dmg"], "tr") in trt and build.kalp(blok["dmg"], "en") in ent_,
+                      f"{mid}: {lng} ipucu {blok['dmg']} hasari ({build.kalp(blok['dmg'], 'tr')}) soylemiyor")
+        if m["mob"]["kind"] == "leap":
+            check("blok kırmaz" in trt and "does not break blocks" in ent_,
+                  f"{mid}: ipucu patlamanin blok kirmadigini soylemiyor")
+        if m["mob"]["kind"] == "ender":
+            check("blok sökmez" in trt and "never digs up blocks" in ent_,
+                  f"{mid}: ipucu yerden blok sokmedigini soylemiyor")
+
 # ------------------------------------------------ 8c. oyuncu hizi ve Sari Araba
 def check_vehicle_and_player():
     """Oyuncu normal vanilla hizinda (0.1) yurumeli; tum Murat 131 renkleri binilebilir ve hizli olmali."""
@@ -1769,6 +1894,7 @@ def main():
     check_player_control(js)
     check_vehicle_and_player()
     check_lego_robot()
+    check_mutants(js)
     check_icons()
     if FAILS:
         print(f"HATA — {CHECKS[0]} denetimden {len(FAILS)} tanesi gecmedi:")

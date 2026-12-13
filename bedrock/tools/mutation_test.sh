@@ -960,9 +960,9 @@ python3 - <<'PYX'
 import io
 p = "bedrock/build.py"
 s = io.open(p, encoding="utf-8").read()
-old = 'artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! '
+old = 'artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! "\n               "200 can'
 assert s.count(old) == 1
-io.open(p, "w", encoding="utf-8").write(s.replace(old, 'lazerini oyunculara değil, öbür yaratıklara atar! ', 1))
+io.open(p, "w", encoding="utf-8").write(s.replace(old, 'lazerini oyunculara değil, öbür yaratıklara atar! "\n               "200 can', 1))
 PYX
 mut_build
 run "Lego Robot ipucu takimdaki dostlugu soylemiyor" "takimdayken oyunculara saldirmayip"
@@ -1070,6 +1070,79 @@ PYX
 mut_build
 run "Morph govdesi gizli" "govde gecisi butun kemikleri gizliyor"
 cp "$BAK/b79.bak" bedrock/build.py
+
+# 80) Mutantlarin ust can cubugu kalksin (ipucu "ustte can cubugu" diyor)
+cp bedrock/build.py "$BAK/b80.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '               "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": m["tr"]},\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+mut_build
+run "Mutantin can cubugu yok" "mutant_zombi: ust can cubugu"
+cp "$BAK/b80.bak" bedrock/build.py
+
+# 81) Mutantlar takimda dost olamasin (Lego Robot'un 1.69.0 kurali onlarda yok)
+cp bedrock/build.py "$BAK/b81.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "           cw=1.6, ch=3.6, takim_dostu=True,\n"
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "           cw=1.6, ch=3.6,\n", 1))
+PYX
+mut_build
+run "Takimdaki mutant dost degil" "mutant_creeper: stnt:takimli ozelligi yok"
+cp "$BAK/b81.bak" bedrock/build.py
+
+# 82) Mutant Zombi'nin sag kolu yururken oynamasin (paketteki animasyondan kemik duser)
+cp "$RP/animations/mutant_zombi.animation.json" "$BAK/mzanim.bak"
+python3 - <<'PYX'
+import json
+p = "bedrock/super_tnt_RP/animations/mutant_zombi.animation.json"
+d = json.load(open(p, encoding="utf-8"))
+del d["animations"]["animation.stnt_mutant_zombi.move"]["bones"]["mz_arm_r"]
+json.dump(d, open(p, "w", encoding="utf-8"), indent=1)
+PYX
+run "Mutant Zombi kolu kaskati" "mutant_zombi: 'mz_arm_r' yururken"
+cp "$BAK/mzanim.bak" "$RP/animations/mutant_zombi.animation.json"
+
+# 83) Mutant morph'lari blok kiliklarinin ONUNE girsin (1.68.0 hatasinin tekrari)
+cp bedrock/build.py "$BAK/b83.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "MORPHS = MORPHS_VANILLA + MORPHS_OWN + BLOCK_MORPHS + MORPHS_MUTANT\n"
+assert s.count(old) == 1
+new = ("for _i, _m in enumerate(MORPHS_MUTANT):\n"
+       "    _m['n'] = len(MORPHS_VANILLA) + len(MORPHS_OWN) + 1 + _i\n"
+       "for _m in BLOCK_MORPHS:\n"
+       "    _m['n'] += len(MORPHS_MUTANT)\n"
+       "MORPHS = MORPHS_VANILLA + MORPHS_OWN + MORPHS_MUTANT + BLOCK_MORPHS\n")
+io.open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+mut_build
+run "Mutant morph'lari numaralari kaydiriyor" "morph blok_tas: numarasi 89 iken 93 oldu"
+cp "$BAK/b83.bak" bedrock/build.py
+
+# 84) Yumurta ipucu sicrama menzilini yanlis soylesin (sayi tablodan gelmiyor)
+cp bedrock/build.py "$BAK/b84.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "{mb['far']} bloğa kadar uzaktan"
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "20 bloğa kadar uzaktan", 1))
+PYX
+mut_build
+run "Mutant Creeper ipucu menzili yanlis" "mutant_creeper: mob ipucu far=12"
+cp "$BAK/b84.bak" bedrock/build.py
 
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter

@@ -739,7 +739,7 @@ run "Lego Robot yari canda yenilenmiyor" "yari canda kendini yeniliyor"
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '    syncLegoRobotHud(p, isLegoRobot);'
+old = '    syncLegoRobotHud(p, isLegoRobot, blokTutanKilik(m));'
 assert s.count(old) == 1, s.count(old)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '    // syncLegoRobotHud kapali', 1))
 PYX
@@ -781,7 +781,7 @@ python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
 old = """        if (katiBlok(b)) {
-          placeLand(lastAir);"""
+          if (o.yerles) placeLand(lastAir);"""
 assert s.count(old) == 1, s.count(old)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, old.replace("katiBlok(b)", "b.isSolid"), 1))
 PYX
@@ -899,13 +899,123 @@ run "Insana donunce tutulan blok kayboluyor" "Tutulan Blok alinan blogun kendisi
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = 'function robotThrowBlock(pl) {\n  if (!isLegoRobotPlayer(pl)) {'
-new = 'function robotThrowBlock(pl) {\n  consumeHeld(pl, "stnt:robot_blogu");\n  if (!isLegoRobotPlayer(pl)) {'
+old = 'function robotThrowBlock(pl) {\n  if (!blokTutarMi(pl)) {'
+new = 'function robotThrowBlock(pl) {\n  consumeHeld(pl, "stnt:robot_blogu");\n  if (!blokTutarMi(pl)) {'
 assert s.count(old) == 1, s.count(old)
 s = s.replace(old, new, 1)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PYX
 run "Insanken Tutulan Blok harcaniyor" "kayitli Tutulan Blok blok olarak eline geri geliyor"
+
+
+# ---- 1.70.0 mutantlari: her imza hareketi, takimdaki dost hal ve donusum gucleri
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  sokDalgasi(m, l, a.r, a.dmg, a.knock);\n  return a.cd;', '  return a.cd;'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Zombi yere vurusu hasar vermiyor (yalniz ses ve toz)" "Mutant Zombi yere vurusu yakindaki oyuncuya 3 kalp"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  inisteePatla(m, a, 6, 30);\n  return a.cd;', '  return a.cd;'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Creeper sicrar ama inince patlamaz" "Mutant Creeper inince patlayip"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  return sokDalgasi(src, c, r, dmg, knock);\n}', '  dim.createExplosion(c, r, { breaksBlocks: true, causesFire: false });\n  return 0;\n}'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Creeper patlamasi gercek patlama olsun (blok kirar)" "gercek patlama (createExplosion) kullanmiyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    okUcur(src, dim, { x: o.x + d.x, y: o.y + d.y, z: o.z + d.z }, d, a.dmg);', ''
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Iskelet ok yagmurunda ok ucmuyor" "Mutant Iskelet ok yagmuru tam karsidaki"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    if (gorus && !gorusAcik(dim, goz, { x: q.x, y: q.y + 1.0, z: q.z })) continue;', ''
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Iskelet duvarin arkasina da atiyor (gorus hatti yok)" "Mutant Iskelet duvar arkasina hic ates etmiyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  try { m.teleport(yer); } catch (x) { return; }', ''
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Enderman isinlanmiyor" "Mutant Enderman uzaklasan oyuncunun yanina isinlaniyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    yerles: false, carpma: a.dmg, duvar: 0, iz: "minecraft:mob_portal",', '    yerles: true, carpma: a.dmg, duvar: 0, iz: "minecraft:mob_portal",'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Enderman'in firlattigi blok yere oturuyor (dunyayi bozar)" "Mutant Enderman'in firlattigi blok dunyada kalmiyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  return st ? robotHedefiMi(st, e) : true;\n}', '  return true;\n}'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Takimdaki mutant herkese vuruyor (oyuncu dahil)" "takimdaki Mutant Zombi'nin sok dalgasi yanindaki oyuncuya"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    try { if (m.getProperty("stnt:takimli") !== true) m.triggerEvent("stnt:dost_ol"); } catch (x) {}\n  }\n  if (a.kind', '  }\n  if (a.kind'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Takima alinan mutant dost haline gecmiyor" "takima alinan Mutant Zombi dost haline geciyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '  if (!e || e.id === src.id || SONIC_SKIP[e.typeId] || !canliMi(e)) return false;', '  if (!e || SONIC_SKIP[e.typeId] || !canliMi(e)) return false;'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant kendi patlamasina yakalaniyor" "Mutant Creeper kendi patlamasindan zarar gormuyor"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    okYagmuru(p, { x: eye.x + v.x * 0.6, y: eye.y + v.y * 0.6, z: eye.z + v.z * 0.6 }, v, pw);', ''
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Iskelet kiliginda comelince ok cikmiyor" "Mutant Iskelet kiliginda comelince ok yagmuru"
+
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old, new = '    const geri = tutabilir ? null : returnRobotCarry(pl);', '    const geri = returnRobotCarry(pl);'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYX
+run "Mutant Enderman kiliginda tutulan blok her turda geri veriliyor" "Mutant Enderman kiliginda tutulan blok elde kaliyor"
 
 # Kuyruktaki tum mutasyonlari paralel kos (--script-only ~0.04s + paralel sim)
 python3 - "$BAK/jobs" <<'PYRUN'

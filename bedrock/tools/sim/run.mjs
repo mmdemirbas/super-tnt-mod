@@ -2444,13 +2444,13 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   __sim.tick(2);
   eq(con.getItem(p.selectedSlotIndex)?.typeId, "minecraft:emerald_block",
      "insanken kullanilan kayitli Tutulan Blok blok olarak eline geri geliyor");
-  ok(bars().some((m) => m.includes("Lego Robot ol")), "insanken firlatmanin robot gucu oldugu soyleniyor");
+  ok(bars().some((m) => m.includes("Lego Robot ya da Mutant Enderman ol")), "insanken firlatmanin robot gucu oldugu soyleniyor");
   // (b) Kaydi olmayan (eski surumden kalma) Tutulan Blok: ne yapilacagi soylenir
   con.setItem(p.selectedSlotIndex, new mc.ItemStack("stnt:robot_blogu", 1));
   __sim.state.log.actionBars.length = 0;
   __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
   __sim.tick(2);
-  ok(bars().some((m) => m.includes("Önce Lego Robot'a dönüşüp")),
+  ok(bars().some((m) => m.includes("Önce Lego Robot'a ya da Mutant Enderman'a dönüşüp")),
      "bos Tutulan Blok kullanilinca nasil dolduruldugu soyleniyor");
 }
 
@@ -2482,6 +2482,225 @@ for (const [ad, x, y] of [["tavan", 0, 74], ["sandik", 3, 66]]) {
   }
   eq(onde, 1, "firlatilan blok duvara carpinca onune yerlesiyor");
   eq(arkada, 0, "firlatilan blok duvarin icinden gecmiyor");
+}
+
+// ---- 57. Mutantlar (1.70.0): imza hareketleri, takimdaki dost hal, donusum gucleri
+// Sayilar build.py MUTANTS'tan; burada elle yazili olmalari bilerek: tablo
+// degisirse ipucu da degisir, ama bu senaryo neyin degistigini soyler.
+{
+  const recruit = (p, mob) => {
+    p.mainhand = "stnt:takim_asasi";
+    __sim.fire("after", "entityHitEntity", { damagingEntity: p, hitEntity: mob });
+    p.mainhand = undefined;
+  };
+  const boss = (id, loc, hp) => { const m = __sim.addMob(id, loc); m.maxHealth = hp; m.health = hp; return m; };
+
+  // (a) Mutant Zombi: yakinina gelene yere vurus, 5 blok icine 3 kalp + savurma
+  settle();
+  let p = fresh();
+  let dim = p.dimension;
+  const mz = boss("stnt:mutant_zombi", { x: 0, y: 64, z: 10 }, 150);
+  p.health = 20;
+  __sim.tick(20);
+  eq(p.health, 20, "Mutant Zombi uzaktaki (10 blok) oyuncuya yere vurmuyor");
+  const inek = __sim.addMob("minecraft:cow", { x: 3, y: 64, z: 12 });
+  const uzakInek = __sim.addMob("minecraft:cow", { x: 0, y: 64, z: 18 });
+  __sim.state.log.sounds.length = 0;
+  p.location = { x: 0, y: 64, z: 7 };
+  __sim.tick(12);
+  eq(p.health, 14, "Mutant Zombi yere vurusu yakindaki oyuncuya 3 kalp (6) hasar veriyor");
+  ok(p.knockbacks.length > 0, "Mutant Zombi yere vurusu oyuncuyu geri savuruyor");
+  eq(inek.health, 14, "Mutant Zombi yere vurusu 5 blok icindeki her canliya isliyor (takimsizken)");
+  eq(uzakInek.health, 20, "Mutant Zombi yere vurusu 5 bloktan uzaga ulasmiyor");
+  ok(__sim.state.log.sounds.includes("mob.ravager.stun"), "Mutant Zombi yere vururken ses caliyor");
+  __sim.tick(60);
+  eq(p.health, 14, "Mutant Zombi yere vurusunun 5 sn beklemesi var");
+  inek.remove(); uzakInek.remove();
+
+  // (b) Takim Asasi ile takima alinan Mutant Zombi dost olur
+  recruit(p, mz);
+  __sim.tick(10);
+  ok(mz.activeGroups && mz.activeGroups.has("stnt:dost") && mz.getProperty("stnt:takimli") === true,
+     "takima alinan Mutant Zombi dost haline geciyor (stnt:dost)");
+  const koylu = __sim.addMob("minecraft:villager_v2", { x: -2, y: 64, z: 9 });
+  p.health = 20;
+  __sim.tick(120);
+  eq(p.health + koylu.health, 40, "takimdaki Mutant Zombi oyuncuya ve koyluye yere vurmuyor");
+  const zombi = __sim.addMob("minecraft:zombie", { x: 2, y: 64, z: 11 });
+  __sim.tick(110);
+  ok(zombi.health < 20, "takimdaki Mutant Zombi canavara yere vuruyor", `can=${zombi.health}`);
+  eq(p.health + koylu.health, 40, "takimdaki Mutant Zombi'nin sok dalgasi yanindaki oyuncuya ve koyluye islemiyor");
+  mz.remove(); koylu.remove(); zombi.remove();
+
+  // (c) Mutant Creeper: 3-12 bloktaki oyuncuya sicrar, inince patlar; blok kirmaz
+  settle();
+  p = fresh(); dim = p.dimension;
+  const mc_ = boss("stnt:mutant_creeper", { x: 20, y: 64, z: 20 }, 120);
+  p.location = { x: 20, y: 64, z: 28 };
+  __sim.setBlock(dim.id, 21, 64, 20, "minecraft:stone");
+  __sim.state.log.sounds.length = 0;
+  __sim.state.log.explosions.length = 0;
+  __sim.tick(10);
+  ok(mc_.impulses.some((v) => v.y > 0.5 && v.z > 0), "Mutant Creeper oyuncunun ustune sicriyor", JSON.stringify(mc_.impulses));
+  ok(__sim.state.log.sounds.includes("random.fuse"), "Mutant Creeper sicrarken fitil sesi caliyor");
+  p.location = { x: 20, y: 64, z: 23 };            // taklit mob'u yurutmez: oyuncu yaklasir
+  p.health = 20;
+  __sim.tick(35);
+  eq(p.health, 12, "Mutant Creeper inince patlayip 4 blok icindekine 4 kalp (8) hasar veriyor");
+  eq(mc_.health, 120, "Mutant Creeper kendi patlamasindan zarar gormuyor");
+  eq(dim.getBlock({ x: 21, y: 64, z: 20 }).typeId, "minecraft:stone", "Mutant Creeper patlamasi blok kirmiyor");
+  eq(__sim.state.log.explosions.length, 0, "Mutant Creeper gercek patlama (createExplosion) kullanmiyor");
+  ok(__sim.state.log.sounds.includes("random.explode"), "Mutant Creeper patlarken patlama sesi caliyor");
+  mc_.remove();
+  const yakinCreeper = boss("stnt:mutant_creeper", { x: 20, y: 64, z: 21.5 }, 120);
+  __sim.tick(20);
+  eq(yakinCreeper.impulses.length, 0, "Mutant Creeper 3 bloktan yakindaki oyuncuya sicramiyor");
+  // takimdaki creeper oyuncuya sicramaz, canavara sicrar
+  recruit(p, yakinCreeper);
+  yakinCreeper.location = { x: 40, y: 64, z: 40 };
+  p.location = { x: 40, y: 64, z: 46 };
+  __sim.tick(160);
+  eq(yakinCreeper.impulses.length, 0, "takimdaki Mutant Creeper oyuncuya sicramiyor");
+  const hedefZ = __sim.addMob("minecraft:zombie", { x: 46, y: 64, z: 40 });
+  __sim.tick(10);
+  ok(yakinCreeper.impulses.some((v) => v.x > 0), "takimdaki Mutant Creeper canavara sicriyor");
+  yakinCreeper.remove(); hedefZ.remove();
+
+  // (d) Mutant Iskelet: gorus hattindaki oyuncuya 3 okluk yagmur, ok basi 1,5 kalp
+  settle();
+  p = fresh(); dim = p.dimension;
+  const mi = boss("stnt:mutant_iskelet", { x: 40, y: 64, z: 40 }, 120);
+  p.location = { x: 40, y: 64, z: 50 };
+  p.health = 20;
+  __sim.state.log.sounds.length = 0;
+  __sim.state.log.particles.length = 0;
+  __sim.tick(30);
+  eq(p.health, 17, "Mutant Iskelet ok yagmuru tam karsidaki oyuncuya bir ok (1,5 kalp = 3) degdiriyor");
+  ok(__sim.state.log.sounds.includes("random.bow"), "Mutant Iskelet ok atarken yay sesi caliyor");
+  ok(__sim.state.log.particles.includes("minecraft:basic_crit_particle"), "Mutant Iskelet'in oklari iz birakiyor");
+  for (let y = 64; y <= 70; y++) for (let x = 37; x <= 43; x++) __sim.setBlock(dim.id, x, y, 45, "minecraft:stone");
+  __sim.tick(80);
+  p.health = 20;
+  __sim.state.log.sounds.length = 0;
+  __sim.tick(100);
+  eq(p.health, 20, "Mutant Iskelet duvar arkasindaki oyuncuya ok atmiyor");
+  ok(!__sim.state.log.sounds.includes("random.bow"), "Mutant Iskelet duvar arkasina hic ates etmiyor");
+  for (let y = 64; y <= 70; y++) for (let x = 37; x <= 43; x++) __sim.setBlock(dim.id, x, y, 45, "minecraft:air");
+  // takimdaki iskelet: oyuncuya atmaz; canavara atar, oku yolundaki oyuncuya degmez
+  recruit(p, mi);
+  __sim.tick(100);
+  p.health = 20;
+  __sim.tick(100);
+  eq(p.health, 20, "takimdaki Mutant Iskelet oyuncuya ok atmiyor");
+  const okHedef = __sim.addMob("minecraft:zombie", { x: 40, y: 64, z: 54 });
+  p.location = { x: 40, y: 64, z: 47 };
+  __sim.tick(30);
+  ok(okHedef.health < 20, "takimdaki Mutant Iskelet canavara ok yagmuru atiyor", `can=${okHedef.health}`);
+  eq(p.health, 20, "takimdaki Mutant Iskelet'in oku yolundaki oyuncuya degmiyor");
+  mi.remove(); okHedef.remove();
+
+  // (e) Mutant Enderman: uzaklasanin yanina isinlanir, havada beliren blogu firlatir
+  settle();
+  p = fresh(); dim = p.dimension;
+  const me = boss("stnt:mutant_enderman", { x: 60, y: 64, z: 60 }, 160);
+  p.location = { x: 60, y: 64, z: 80 };
+  p.health = 20;
+  __sim.state.log.sounds.length = 0;
+  __sim.tick(10);
+  const md = Math.hypot(me.location.x - 60, me.location.z - 80);
+  ok(md >= 2.5 && md <= 5.6 && me.location.y === 64, "Mutant Enderman uzaklasan oyuncunun yanina isinlaniyor",
+     JSON.stringify(me.location));
+  ok(__sim.state.log.sounds.includes("mob.endermen.portal"), "Mutant Enderman isinlanirken ses caliyor");
+  __sim.tick(60);
+  eq(p.health, 15, "Mutant Enderman'in firlattigi blok oyuncuya 2,5 kalp (5) hasar veriyor");
+  let endTasi = 0;
+  for (let x = 52; x <= 68; x++) for (let z = 70; z <= 90; z++) for (let y = 63; y <= 72; y++)
+    if (dim.getBlock({ x, y, z }).typeId === "minecraft:end_stone") endTasi++;
+  eq(endTasi, 0, "Mutant Enderman'in firlattigi blok dunyada kalmiyor");
+  // takimdaki enderman oyuncuya blok atmaz, ona isinlanmaz
+  recruit(p, me);
+  p.location = { x: 60, y: 64, z: 110 };
+  const once = { ...me.location };
+  p.health = 20;
+  __sim.tick(200);
+  eq(p.health, 20, "takimdaki Mutant Enderman oyuncuya blok atmiyor");
+  eq(JSON.stringify(me.location), JSON.stringify(once), "takimdaki Mutant Enderman oyuncunun yanina isinlanmiyor");
+  me.remove();
+
+  // (f) Donusumler: pasif guc ve comelince yetenek
+  settle();
+  p = fresh(); dim = p.dimension;
+  p.location = { x: 100, y: 64, z: 100 };
+  p.triggerEvent("st:morph_mutant_zombi");
+  __sim.tick(6);
+  ok(p.effects.has("strength"), "Mutant Zombi kiliginda guc etkisi var");
+  const kurban = __sim.addMob("minecraft:zombie", { x: 103, y: 64, z: 101 });
+  p.isSneaking = true;
+  __sim.tick(6);
+  p.isSneaking = false;
+  eq(kurban.health, 12, "Mutant Zombi kiliginda comelince yere vurus 4 kalp (8) vuruyor");
+  kurban.remove();
+
+  settle();
+  p = fresh(); dim = p.dimension;
+  p.location = { x: 120, y: 64, z: 120 };
+  p.triggerEvent("st:morph_mutant_creeper");
+  __sim.tick(6);
+  ok(p.effects.has("jump_boost"), "Mutant Creeper kiliginda ziplama etkisi var");
+  const kurban2 = __sim.addMob("minecraft:zombie", { x: 123, y: 64, z: 120 });
+  __sim.setBlock(dim.id, 121, 64, 121, "minecraft:stone");
+  p.health = 20;
+  __sim.state.log.explosions.length = 0;
+  p.isSneaking = true;
+  __sim.tick(5);
+  p.isSneaking = false;
+  ok(p.knockbacks.some((k) => k[3] > 0.5), "Mutant Creeper kiliginda comelince ileri sicriyorsun");
+  __sim.tick(45);
+  eq(kurban2.health, 10, "Mutant Creeper kiliginda inince patlama 5 kalp (10) vuruyor");
+  eq(p.health, 20, "Mutant Creeper kiliginda kendi patlamandan zarar gormuyorsun");
+  eq(dim.getBlock({ x: 121, y: 64, z: 121 }).typeId, "minecraft:stone", "Mutant Creeper kiliginda patlama blok kirmiyor");
+  eq(__sim.state.log.explosions.length, 0, "Mutant Creeper kiliginin patlamasi gercek patlama degil");
+  kurban2.remove();
+
+  settle();
+  p = fresh(); dim = p.dimension;
+  p.location = { x: 140, y: 64, z: 140 };
+  p.triggerEvent("st:morph_mutant_iskelet");
+  __sim.tick(6);
+  ok(p.effects.has("speed"), "Mutant Iskelet kiliginda hiz etkisi var");
+  const kurban3 = __sim.addMob("minecraft:zombie", { x: 140, y: 65, z: 148 });
+  const dostInek = __sim.addMob("minecraft:cow", { x: 140, y: 65, z: 144 });
+  dostInek.addTag("stnt_team:" + p.id);
+  p.isSneaking = true;
+  __sim.tick(5);
+  p.isSneaking = false;
+  __sim.tick(30);
+  ok(kurban3.health < 20 && (20 - kurban3.health) % 3 === 0,
+     "Mutant Iskelet kiliginda comelince ok yagmuru ok basi 1,5 kalp vuruyor", `can=${kurban3.health}`);
+  eq(dostInek.health, 20, "Mutant Iskelet kiliginin oku kendi takimindaki moba degmiyor");
+  kurban3.remove(); dostInek.remove();
+
+  // Mutant Enderman kiligi: bos elle blok alir, blok elde kalir, firlatinca yere oturur
+  settle();
+  p = fresh(); dim = p.dimension;
+  p.location = { x: 160, y: 64, z: 160 };
+  p.triggerEvent("st:morph_mutant_enderman");
+  __sim.tick(6);
+  __sim.setBlock(dim.id, 160, 64, 162, "minecraft:gold_block");
+  const evE = { player: p, block: dim.getBlock({ x: 160, y: 64, z: 162 }), itemStack: undefined, cancel: false };
+  __sim.fire("before", "playerInteractWithBlock", evE);
+  __sim.tick(2);
+  eq(dim.getBlock({ x: 160, y: 64, z: 162 }).typeId, "minecraft:air", "Mutant Enderman kiliginda bos elle dokunulan blok aliniyor");
+  const conE = p.getComponent("minecraft:inventory").container;
+  __sim.tick(20);
+  eq(conE.getItem(p.selectedSlotIndex)?.typeId, "stnt:robot_blogu", "Mutant Enderman kiliginda tutulan blok elde kaliyor");
+  __sim.fire("after", "itemUse", { itemStack: { typeId: "stnt:robot_blogu" }, source: p });
+  __sim.tick(40);
+  let altin = 0;
+  for (let z = 161; z <= 200; z++) for (let y = 60; y <= 72; y++)
+    if (dim.getBlock({ x: 160, y, z }).typeId === "minecraft:gold_block") altin++;
+  eq(altin, 1, "Mutant Enderman kiliginda firlatilan blok indigi yere oturuyor");
+  ok(__sim.errors.length === 0, "mutant senaryolari tick'te hata uretmiyor", __sim.errors[0]);
 }
 
 report();

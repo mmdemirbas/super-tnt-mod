@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 69, 2]
+VERSION = [1, 70, 0]
 MIN_ENGINE = [1, 21, 0]
 # Takim Asasi'nin takima aldigi HER mob'a eklenen ortak etiket. Takim
 # etiketi (stnt_team:<sahip>) sahibe gore degistigi icin davranis dosyasinin
@@ -94,6 +94,14 @@ TAKIMLI_TAG = "stnt_takimli"
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.70.0": [
+        "Dört yeni mutant: Mutant Zombi, Mutant Creeper, Mutant İskelet ve Mutant Enderman. Yumurtaları Süper TNT menüsünde.",
+        "Mutant Zombi yere vurup şok dalgası yapar; Mutant Creeper üstüne zıplayıp patlar, blok kırmaz.",
+        "Mutant İskelet ok yağmuru atar; Mutant Enderman yanına ışınlanıp blok fırlatır.",
+        "Dördüne de Dönüşüm Asası ile dönüşebilirsin: her birinin bir pasif gücü ve çömelince bir saldırısı var.",
+        "Mutant Enderman kılığında boş elle bloğa dokunup alabilir, boşluğa tıklayıp fırlatabilirsin.",
+        "Takım Asası ile takımına aldığın mutant tam dost olur: hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır.",
+    ],
     "1.69.2": [
         "Minecraft 1.26.70 ile uyum: birinci şahıs elinin baktığı yeni değişkenler oyuncu dosyasında da hesaplanıyor.",
     ],
@@ -688,7 +696,60 @@ BLOCK_MORPHS = [_block_morph(k, tr, tex, blocks)
 for _i, _m in enumerate(BLOCK_MORPHS):
     _m["n"] = len(MORPHS_VANILLA) + len(MORPHS_OWN) + 1 + _i
 
-MORPHS = MORPHS_VANILLA + MORPHS_OWN + BLOCK_MORPHS
+# ------------------------------------------------------------- MUTANTLAR
+# Dort mutant (1.70.0). Mob (MONSTERS), yumurta (ITEMS), donusum (MORPHS),
+# yumurta ipucundaki sayilar ve betikteki imza hareketi (MUTANT_MOB) HEP bu
+# tablodan uretilir: bir sayi degisince ipucu da degisir. Model, doku ve
+# yuruyus bedrock/tools/gen_mutants.py'den (custom/<id>.*, custom/<id>/).
+#   n      morph numarasi. DONDURULMUS, blok kiliklarindan SONRA (137..).
+#          MORPHS_OWN'a eklenseydi 48 blok kiliginin numarasi kayardi; 1.68.0
+#          tam bunu yapti ve kayitli dunyada cocuk tas blok olarak cizildi.
+#   scale  mob olcegi (model 2,6-3,6 blok -> mob 3,5-4,2 blok dev).
+#   morph_scale  donusmus oyuncunun olcegi; kamera govdenin icine girmesin
+#          diye mob'unkinden kucuk (bkz. MORPHS_OWN basindaki not).
+#   eye    gozun ayaktan yuksekligi (blok, olcekli) — ok ve blok buradan cikar.
+#   mob    betikteki imza hareketi; dmg hasar (2 = 1 kalp), cd bekleme (tick).
+#   pas/act/pow  donusumun pasif gucu ve comelince yetenegi (MORPH_ABIL).
+# Hepsi takim_dostu: Takim Asasi ile takima alinan mutant hicbir oyuncuya
+# saldirmaz, yalniz canavarlarla savasir (Lego Robot gibi, 1.69.0).
+MUTANTS = [
+    # Yere vurus: yakinina gelen oyuncunun dibinde 5 blokluk sok dalgasi.
+    dict(id="mutant_zombi", n=137, tr="Mutant Zombi", en="Mutant Zombie",
+         hp=150, dmg=9, scale=1.35, morph_scale=1.1, eye=2.9, color=(70, 120, 60),
+         mob=dict(kind="slam", reach=4.5, r=5, dmg=6, knock=1.6, cd=100),
+         pas=["strength", 1], act="smash", pow=dict(r=5, dmg=8, knock=1.8, cd=100)),
+    # Sicrayip patlama: 3-12 blok uzaktaki oyuncunun ustune zipar, inince
+    # patlar. Patlama ELLE hesaplanir (createExplosion degil): blok kirmaz,
+    # ates yakmaz, mutant kendi patlamasindan olmez.
+    dict(id="mutant_creeper", n=138, tr="Mutant Creeper", en="Mutant Creeper",
+         hp=120, dmg=5, scale=1.1, morph_scale=1.0, eye=3.2, color=(70, 170, 70),
+         mob=dict(kind="leap", near=3, far=12, r=4, dmg=8, knock=1.8, cd=140),
+         pas=["jump_boost", 2], act="leap_blast", pow=dict(r=5, dmg=10, knock=2.0, cd=120)),
+    # Ok yagmuru: yelpaze gibi acilan oklar. Oklar betikte izlenir (gercek ok
+    # varligi degil): hasar sabit, duvarda durur, takimli mutantin oku
+    # yolundaki oyuncuya degmez.
+    dict(id="mutant_iskelet", n=139, tr="Mutant İskelet", en="Mutant Skeleton",
+         hp=120, dmg=5, scale=1.05, morph_scale=1.0, eye=3.3, color=(200, 200, 190),
+         mob=dict(kind="volley", range=24, n=3, spread=9, dmg=3, cd=80),
+         pas=["speed", 0], act="arrow_volley", pow=dict(n=5, spread=7, dmg=3, cd=40)),
+    # Isinlanma + blok firlatma. Mob YERDEN BLOK SOKMEZ: firlattigi end tasi
+    # havada belirir, dusunce kaybolur — cocuklarin yapisi bozulmaz. Donusmus
+    # oyuncu ise Lego Robot gibi gercek blogu alip firlatir.
+    dict(id="mutant_enderman", n=140, tr="Mutant Enderman", en="Mutant Enderman",
+         hp=160, dmg=8, scale=1.15, morph_scale=1.0, eye=3.7, color=(30, 22, 40),
+         mob=dict(kind="ender", tp_far=10, tp_cd=160, throw=16, dmg=5, cd=60),
+         pas=["speed", 1], act="teleport", pow=dict(range=64, cd=30)),
+]
+MUTANT_BY_ID = {m["id"]: m for m in MUTANTS}
+MORPHS_MUTANT = [
+    dict(key=m["id"], n=m["n"], tr=m["tr"], cat="Süper TNT", ns="stnt",
+         geo=f"geometry.stnt_{m['id']}", tex=f"textures/entity/{m['id']}",
+         mat="entity_emissive_alpha", scale=m["morph_scale"],
+         anim=f"animation.stnt_{m['id']}.move",
+         pas=m["pas"], act=m["act"], pow=m["pow"])
+    for m in MUTANTS]
+
+MORPHS = MORPHS_VANILLA + MORPHS_OWN + BLOCK_MORPHS + MORPHS_MUTANT
 # Kirilan blok -> kilik olayi. Ayni bloga birden fazla girdi bakmasin.
 BLOCK_MORPH_MAP = {}
 for _m in BLOCK_MORPHS:
@@ -706,6 +767,8 @@ ACT_TIP = {
     "smash": "çömel → yer sarsıntısı",
     "float": "çömel → havaya süzül",
     "purple_laser": "çömel → gözden mor lazer",
+    "leap_blast": "çömel → sıçra, inince patla",
+    "arrow_volley": "çömel → ok yağmuru",
 }
 PAS_TIP = {
     "resistance": "dayanıklılık",
@@ -714,6 +777,7 @@ PAS_TIP = {
     "slow_falling": "yavaş düşüş",
     "fire_resistance": "ateşe dayanıklı",
     "water_breathing": "suda nefes",
+    "strength": "güç",
 }
 
 
@@ -1538,6 +1602,53 @@ GOLD_FIRE = dict(burn=8, damage=1, every=10)
 # isaretli yigini dolu, aleti yipranmamis tutar.
 UNENDING = dict(every=10, mark="§d✦ Tükenmez")
 
+def kalp(dmg, lang):
+    """Hasar -> kalp metni (2 hasar = 1 kalp): 6 -> '3 kalp' / '3 hearts'."""
+    v = f"{dmg / 2:g}"
+    return f"{v.replace('.', ',')} kalp" if lang == "tr" else f"{v} heart{'' if dmg == 2 else 's'}"
+
+
+def mutant_tip(m, lang):
+    """Mutant yumurtasinin ipucu, MUTANTS'taki sayilardan. Ipucu sozlesmesi:
+    sana saldirdigini, imza hareketini sayilariyla, blok kirip kirmadigini,
+    takimdaki halini ve donusumun guclerini soyler. check_pack sayilari
+    tablodan yeniden okuyup ipucunda arar."""
+    k = lambda d: kalp(d, lang)
+    mb, pw = m["mob"], m["pow"]
+    tr = lang == "tr"
+    if m["id"] == "mutant_zombi":
+        imza = (f"yakınına gelince yere vurup şok dalgası yapar: {mb['r']} blok içindekilere {k(mb['dmg'])} ve geri savurma. Bloklara dokunmaz."
+                if tr else f"up close it slams the ground in a shockwave: {k(mb['dmg'])} and knockback to everything within {mb['r']} blocks. It leaves blocks alone.")
+        morph = (f"güç kazanırsın, çömelince yere vurursun ({pw['r']} blok, {k(pw['dmg'])})."
+                 if tr else f"you get Strength; crouch to slam the ground ({pw['r']} blocks, {k(pw['dmg'])}).")
+    elif m["id"] == "mutant_creeper":
+        imza = (f"{mb['far']} bloğa kadar uzaktan üstüne zıplar, yere inince patlar: {mb['r']} blok içindekilere {k(mb['dmg'])} ve geri savurma. Patlaması blok kırmaz, ateş yakmaz; kendisi patlayıp ölmez."
+                if tr else f"leaps at you from up to {mb['far']} blocks and blasts on landing: {k(mb['dmg'])} and knockback within {mb['r']} blocks. The blast does not break blocks or start fires, and it does not blow itself up.")
+        morph = (f"yüksek zıplarsın; çömelince ileri sıçrar, yere inince patlarsın ({pw['r']} blok, {k(pw['dmg'])}; blok kırmaz, sana zarar vermez)."
+                 if tr else f"you jump high; crouch to leap forward and blast on landing ({pw['r']} blocks, {k(pw['dmg'])}; no blocks broken, it does not hurt you).")
+    elif m["id"] == "mutant_iskelet":
+        imza = (f"{mb['range']} bloktan ok yağmuru atar: her seferde {mb['n']} ok, her ok {k(mb['dmg'])}. Duvarın arkasına atmaz, oklar bloklara dokunmaz."
+                if tr else f"fires arrow volleys from {mb['range']} blocks: {mb['n']} arrows each time, {k(mb['dmg'])} per arrow. It does not shoot through walls, and the arrows leave blocks alone.")
+        morph = (f"hızlı koşarsın; çömelince baktığın yere {pw['n']} okluk yağmur atarsın (ok başı {k(pw['dmg'])})."
+                 if tr else f"you run fast; crouch to fire a {pw['n']}-arrow volley where you look ({k(pw['dmg'])} per arrow).")
+    elif m["id"] == "mutant_enderman":
+        imza = (f"uzaklaşırsan yanına ışınlanır, {mb['throw']} bloktan üstüne blok fırlatır: {k(mb['dmg'])}. Fırlattığı blok yere düşünce kaybolur; yerden blok sökmez, yapını bozmaz."
+                if tr else f"teleports next to you if you run, and hurls blocks at you from {mb['throw']} blocks: {k(mb['dmg'])}. The thrown block vanishes when it lands; it never digs up blocks or breaks your builds.")
+        morph = ("hızlısın; çömelince baktığın yere ışınlanırsın; boş elle bloğa dokun al, boşluğa tıkla fırlat!"
+                 if tr else "you are fast; crouch to teleport where you look; tap a block empty-handed to grab, click air to throw!")
+    else:
+        raise KeyError(m["id"])
+    if tr:
+        return (f"Sağ tıkla — {m['tr']} çağırır! DİKKAT: sana saldırır — {k(m['dmg'])} vurur, {imza} "
+                f"{m['hp']} can, üstte can çubuğu. "
+                "Takım Asası ile takımına al: artık hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır — hayvanlara ve köylülere dokunmaz! "
+                f"Dönüşüm Asası ile {m['tr']} ol: {morph}")
+    return (f"Right-click - summons a {m['en']}! WARNING: it attacks you - a {k(m['dmg'])} hit, and {imza} "
+            f"{m['hp']} HP, top boss bar. "
+            "Recruit it with the Team Wand: it never attacks players again and fights only monsters - animals and villagers are safe! "
+            f"Become the {m['en']} with the Morph Wand: {morph}")
+
+
 ITEMS = [
     dict(id="rehber", tr="Süper TNT Rehberi", en="Super TNT Guide", kind="raycast",
          trtip="Sağ tık — paketteki her şeyin listesi açılır: ne yaptığı ve nasıl "
@@ -1721,9 +1832,9 @@ ITEMS = [
     # dokunmak saldiri oldugundan hem interact hem entityHitEntity dinlenir.
     dict(id="takim_asasi", tr="Takım Asası", en="Team Wand", kind="raycast",
          trtip="Bir mob'a dokun ya da vur — takımına katılır. Takımdakiler birbirine ve sana yine vurur, ama can geri gelir (öldüren vuruş hariç). "
-               "Lego Robot ise takıma girince hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır.",
+               "Lego Robot ve dört mutant ise takıma girince hiçbir oyuncuya saldırmaz, yalnız canavarlarla savaşır.",
          entip="Tap or hit a mob - it joins your team. Teammates still swing at each other and you, but the damage heals back - except a killing blow. "
-               "The Lego Robot is different: once on your team it never attacks players and fights only monsters.",
+               "The Lego Robot and each of the four mutants is different: once on your team it never attacks players and fights only monsters.",
          color=(80, 200, 140), action=dict(type="team_wand")),
     # Donusum Asasi: bir mob'a dokun -> o mob'un gorunumune don. Bosluga sag
     # tik -> insana don. 15 mob (bkz MORPHS). Gorunum degisir, carpisma player.
@@ -1801,14 +1912,17 @@ ITEMS = [
                "200 HP, dragon-style top boss bar, 4-block jump, regenerates at half health. "
                "Become the Lego Robot with the Morph Wand: crouch to fire the purple laser, tap a block empty-handed to grab, click air to throw!",
          color=(104, 26, 26), spawn="stnt:lego_robot"),
+    *[dict(id=f"{m['id']}_yumurta", tr=f"{m['tr']} Yumurtası", en=f"{m['en']} Egg",
+           kind="spawn_egg", trtip=mutant_tip(m, "tr"), entip=mutant_tip(m, "en"),
+           color=m["color"], spawn=f"stnt:{m['id']}") for m in MUTANTS],
     # hidden: yaratici menude YOK. Kaydi olmayan (menuden alinmis) Tutulan Blok
     # firlatacak blok tasimaz; cocuk onu alip "kullanamiyoruz" diye bildirdi.
     dict(id="robot_blogu", tr="Tutulan Blok", en="Held Block", kind="raycast", hidden=True,
-         trtip="Lego Robot kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! "
-               "Yalnız Lego Robot fırlatır: insana dönünce blok eline geri gelir. "
+         trtip="Lego Robot ya da Mutant Enderman kılığındayken boş elle bloğa dokununca eline gelir; boşluğa tıkla, baktığın yere fırlat! "
+               "Yalnız Lego Robot ve Mutant Enderman fırlatır: insana dönünce blok eline geri gelir. "
                "Ana kaya ve sandık gibi blokları almaz.",
-         entip="Picked up empty-handed while morphed as the Lego Robot; click air to hurl it where you look! "
-               "Only the Lego Robot can throw: turn back to human and the block returns to your hand. "
+         entip="Picked up empty-handed while morphed as the Lego Robot or the Mutant Enderman; click air to hurl it where you look! "
+               "Only the Lego Robot and the Mutant Enderman can throw: turn back to human and the block returns to your hand. "
                "Does not grab bedrock or containers.",
          color=(132, 90, 210), action=dict(type="robot_throw")),
 ]
@@ -1957,6 +2071,17 @@ MONSTERS = [
              "minecraft:jump.static": {"jump_power": 0.82},
              "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
          }),
+    # Dort mutant (MUTANTS): OZGUN model (gen_mutants.py), Lego Robot'un
+    # custom_dir yolu. Ust can cubugu (minecraft:boss), takima alininca dost.
+    # Dusme hasari yok: Creeper sicrar, Enderman isinlanir; kendi hareketinden
+    # olmesinler.
+    *[dict(id=m["id"], custom_dir=m["id"], hp=m["hp"], scale=m["scale"], dmg=m["dmg"],
+           cw=1.6, ch=3.6, takim_dostu=True,
+           extra={
+               "minecraft:knockback_resistance": {"value": 0.8},
+               "minecraft:boss": {"should_darken_sky": False, "hud_range": 55, "name": m["tr"]},
+               "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": False}]},
+           }) for m in MUTANTS],
 ]
 
 
@@ -1989,6 +2114,8 @@ SPAWN_EGG_MASK = {2: (7, 8), 3: (6, 9), 4: (5, 10), 5: (5, 11), 6: (4, 11), 7: (
 # ciziminin de eklendigi RESIM DENETIMIYLE dogrulanir (check_pack: ikonlar).
 SYMBOL_IDS = (
     "dev_zombi_yumurta", "dev_creeper_yumurta", "mutant_warden_yumurta",
+    "mutant_zombi_yumurta", "mutant_creeper_yumurta", "mutant_iskelet_yumurta",
+    "mutant_enderman_yumurta",
     "blood_sword", "heart_axe", "dondurucu", "hiz_esyasi", "koku_bombasi",
     "end_pearl", "nether_pearl", "takim_asasi", "kopyalama_cubugu", "esya_calmaca",
     "rainbow_boots", "kurus", "iki_yuz_tl", "saglik_iksiri", "can_artirici",
@@ -2065,6 +2192,34 @@ def symbol_texture(path, item_id):
         rect(5, 6, 6, 8, (130, 255, 240)); rect(9, 6, 10, 8, (130, 255, 240))
         disc(8, 11, 2, (40, 150, 140)); rect(7, 11, 8, 11, (255, 95, 95))
         px(6, 4, (28, 115, 125)); px(9, 13, (28, 115, 125))
+    elif iid == "mutant_zombi_yumurta":
+        # yesil yumurta, mavi yirtik gomlek seridi, kirmizi gozler
+        egg((95, 145, 72))
+        rect(4, 10, 11, 12, (46, 118, 128)); px(6, 11, (95, 145, 72)); px(9, 12, (95, 145, 72))
+        rect(5, 6, 6, 7, (20, 26, 20)); rect(9, 6, 10, 7, (20, 26, 20))
+        px(6, 7, (170, 30, 30)); px(9, 7, (170, 30, 30))
+    elif iid == "mutant_creeper_yumurta":
+        # dev creeper yuzu, altta dort bacak izi
+        egg((88, 178, 76))
+        rect(5, 5, 6, 6, (15, 15, 15)); rect(9, 5, 10, 6, (15, 15, 15))
+        rect(7, 7, 8, 9, (15, 15, 15)); rect(6, 8, 9, 10, (15, 15, 15))
+        for bx in (4, 6, 9, 11):
+            px(bx, 13, (52, 110, 46))
+    elif iid == "mutant_iskelet_yumurta":
+        # kemik beyazi, kafatasi gozleri ve kaburga cizgileri
+        egg((212, 212, 202))
+        rect(5, 5, 6, 6, (40, 38, 36)); rect(9, 5, 10, 6, (40, 38, 36))
+        px(5, 5, (200, 50, 40)); px(10, 5, (200, 50, 40))
+        for ry in (9, 11):
+            hline(ry, 5, 10, (150, 150, 143))
+        vline(7, 8, 12, (150, 150, 143))
+    elif iid == "mutant_enderman_yumurta":
+        # siyah yumurta, parlayan mor goz cizgisi, mor benekler
+        egg((28, 22, 36))
+        hline(7, 4, 6, (224, 121, 250)); hline(7, 9, 11, (224, 121, 250))
+        px(5, 7, (255, 205, 255)); px(10, 7, (255, 205, 255))
+        for (sx, sy) in ((6, 11), (10, 12), (4, 10), (8, 4)):
+            px(sx, sy, (110, 60, 150))
     elif iid == "blood_sword":
         rect(7, 2, 8, 10, (205, 210, 220)); vline(7, 2, 10, (235, 240, 250))
         hline(11, 5, 10, (120, 120, 130)); rect(7, 12, 8, 14, (110, 70, 40))
@@ -3264,6 +3419,11 @@ RECIPES = {
                                   key={"G": "minecraft:green_wool", "A": "minecraft:amethyst_shard",
                                        "I": "minecraft:iron_ingot", "E": "minecraft:egg",
                                        "R": "minecraft:red_wool", "B": "minecraft:blue_wool"}),
+    # mutantlar: ortada yumurta, kenarda o canavarin maddesi + guclu bir ek
+    "mutant_zombi_yumurta":    dict(pattern=["RIR", "RER", "RIR"], key={"R": "minecraft:rotten_flesh", "I": "minecraft:iron_ingot", "E": "minecraft:egg"}),
+    "mutant_creeper_yumurta":  dict(pattern=["GTG", "GEG", "GTG"], key={"G": "minecraft:gunpowder", "T": "minecraft:tnt", "E": "minecraft:egg"}),
+    "mutant_iskelet_yumurta":  dict(pattern=["BAB", "BEB", "BAB"], key={"B": "minecraft:bone", "A": "minecraft:arrow", "E": "minecraft:egg"}),
+    "mutant_enderman_yumurta": dict(pattern=["POP", "PEP", "POP"], key={"P": "minecraft:ender_pearl", "O": "minecraft:obsidian", "E": "minecraft:egg"}),
     # --- sahte elmas takimi: tahta aleti camgobegi boyayla "elmas" gosteriyoruz
     "sahte_elmas_kilic":  dict(pattern=["WC"], key={"W": "minecraft:wooden_sword", "C": "minecraft:cyan_dye"}),
     "sahte_elmas_kazma":  dict(pattern=["WC"], key={"W": "minecraft:wooden_pickaxe", "C": "minecraft:cyan_dye"}),
@@ -3344,6 +3504,7 @@ for _row in ITEMS + BLOCKS:
 # duzelir ve yanlis malzeme sayan bir ipucu hic yazilamaz. check_pack her
 # tarifin her malzemesinin burada karsiligi oldugunu tutar.
 VANILLA = {
+    "minecraft:arrow":               ("ok", "arrow"),
     "minecraft:blue_wool":           ("mavi yün", "blue wool"),
     "minecraft:brown_wool":          ("kahverengi yün", "brown wool"),
     "minecraft:chest":               ("sandık", "chest"),
@@ -4231,6 +4392,9 @@ def _write_main_js():
                             .replace("__BLOCK_MORPH_BY_N__", json.dumps(
                                 {m["n"]: f"st:morph_{m['key']}" for m in BLOCK_MORPHS}, ensure_ascii=False)) \
                             .replace("__LEGO_ROBOT_N__", str(next(m["n"] for m in MORPHS_OWN if m["key"] == "lego_robot"))) \
+                            .replace("__MUTANT_ENDERMAN_N__", str(MUTANT_BY_ID["mutant_enderman"]["n"])) \
+                            .replace("__MUTANT_MOB__", json.dumps(
+                                {f"stnt:{m['id']}": dict(m["mob"], eye=m["eye"]) for m in MUTANTS})) \
                             .replace("__MORPH_MAP__", json.dumps(MORPH_MAP, ensure_ascii=False))
     os.makedirs(os.path.join(BP, "scripts"), exist_ok=True)
     open(os.path.join(BP, "scripts/main.js"), 'w', encoding='utf-8').write(script)
@@ -5136,6 +5300,8 @@ def _build_impl(no_zip=False, script_only=False):
                 lines.append(f"entity.stnt:{car['id']}.name=" + (f"{car['tr']} (Murat 131)" if lang == "tr_TR" else car["en"]))
                 lines.append(f"action.hint.exit.stnt:{car['id']}=" + ("İnmek için eğil" if lang == "tr_TR" else "Sneak to exit"))
             lines.append("entity.stnt:lego_robot.name=Lego Robot")
+            for m in MUTANTS:
+                lines.append(f"entity.stnt:{m['id']}.name=" + (m["tr"] if lang == "tr_TR" else m["en"]))
             lines.append("entity.stnt:lego_robot_hud.name=Lego Robot")
             open(os.path.join(pack, f"texts/{lang}.lang"), 'w',
                  encoding='utf-8').write("\n".join(lines) + "\n")
@@ -5323,6 +5489,8 @@ const BLOCK_MORPH_MAP = __BLOCK_MORPH_MAP__;   // kirilan blok -> blok kiligi ol
 const BLOCK_MORPH_EVENTS = new Set(Object.values(BLOCK_MORPH_MAP));
 const MORPH_MAP = __MORPH_MAP__;   // mob typeId -> st:morph_<key> olayi
 const LEGO_ROBOT_N = __LEGO_ROBOT_N__; // Lego Robot morph numarasi
+const MUTANT_ENDERMAN_N = __MUTANT_ENDERMAN_N__; // Mutant Enderman morph numarasi (blok alir/firlatir)
+const MUTANT_MOB = __MUTANT_MOB__;     // mutant typeId -> imza hareketi (build.py MUTANTS)
 const SIZE_SCALES = __SIZE_SCALES__;   // st:size kademe -> gorsel olcek
 const FUSE = __FUSE__;
 
@@ -6374,9 +6542,9 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 // takimdakiler birbirine vurunca hasar geri iyilestirilir (asagida
 // afterEvents.entityHurt; oldurucu vurus geri alinamaz). Script'ten mob AI
 // hedefi degistirilemedigi icin dostlugu boyle sagliyoruz. Etiket
-// save/reload'da mob'da kalir. Istisna Lego Robot: kendi davranis dosyasinda
-// dost bir hali var, betik takim etiketini gorunce ona gecirir (asagida
-// robot dongusu, "stnt:dost_ol").
+// save/reload'da mob'da kalir. Istisna Lego Robot ve dort mutant: kendi
+// davranis dosyalarinda dost bir hal var, betik takim etiketini gorunce ona
+// gecirir (asagida robot ve mutant donguleri, "stnt:dost_ol").
 const TEAM_PREFIX = "stnt_team:";
 const TAKIMLI_TAG = "__TAKIMLI_TAG__";   // takima alinmis her mob; build.py TAKIMLI_TAG
 function teamOf(e) {
@@ -6897,11 +7065,13 @@ function dropLegoRobotHud(pid) {
   try { hud.remove(); } catch (e) {}
 }
 
-function syncLegoRobotHud(pl, isRobot) {
+// tutabilir: kilik blok tasiyabiliyor mu (Lego Robot, Mutant Enderman). Degilse
+// tutulan blok eline geri gelir.
+function syncLegoRobotHud(pl, isRobot, tutabilir) {
   if (!isRobot) {
     dropLegoRobotHud(pl.id);
     robotRegenActive.delete(pl.id);
-    const geri = returnRobotCarry(pl);
+    const geri = tutabilir ? null : returnRobotCarry(pl);
     if (geri) {
       try { pl.onScreenDisplay.setActionBar("§7Tuttuğun blok eline geri geldi: §f" + geri.replace(/^(?:minecraft|stnt):/, "").replace(/_/g, " ")); } catch (e) {}
     }
@@ -6949,7 +7119,7 @@ system.runInterval(() => {
     try { if (p.nameTag !== wantTag) p.nameTag = wantTag; } catch (e) {}
     const isLegoRobot = (m === LEGO_ROBOT_N);
     if (isLegoRobot) activeRobotPids.add(p.id);
-    syncLegoRobotHud(p, isLegoRobot);
+    syncLegoRobotHud(p, isLegoRobot, blokTutanKilik(m));
     if (isLegoRobot) checkRobotRegen(p, now, true);
     if (typeof m !== "number" || m === 0) continue;
     const ab = MORPH_ABIL[m];
@@ -7060,6 +7230,275 @@ system.runInterval(() => {
   }
 }, 10);
 
+// ------------------------------------------------------------------ mutantlar
+// Dort mutantin imza hareketi (1.70.0). Sayilar build.py MUTANTS'tan gelir;
+// yumurta ipuclari da ayni sayilardan uretilir, elle yazilmaz.
+//
+// Kim vurulur (mutantVurur): takimsiz mutantin darbesi kendisi disindaki her
+// canliya isler (bir patlama gibi). Takim Asasi ile takima alinan mutantinki
+// yalniz robotHedefiMi'ye uyana: oyuncu, hayvan, koylu ve kendi takimi asla,
+// yalniz takimsiz canavar. Donusmus oyuncunun darbesi kendisine ve kendi
+// takimindaki moblara islemez.
+function canliMi(e) {
+  try { const h = e.getComponent("minecraft:health"); return !!h && h.currentValue > 0; }
+  catch (x) { return false; }
+}
+function mutantVurur(src, e) {
+  if (!e || e.id === src.id || SONIC_SKIP[e.typeId] || !canliMi(e)) return false;
+  if (src.typeId === "minecraft:player") return teamOf(e) !== TEAM_PREFIX + src.id;
+  const st = teamOf(src);
+  return st ? robotHedefiMi(st, e) : true;
+}
+function mutantDarbe(src, e, dmg, from, knock, up) {
+  try { e.applyDamage(dmg, { cause: "entityAttack", damagingEntity: src }); }
+  catch (x) { try { e.applyDamage(dmg); } catch (y) {} }
+  if (!knock) return;
+  const ax = e.location.x - from.x, az = e.location.z - from.z;
+  const len = Math.hypot(ax, az) || 1;
+  try { e.applyKnockback(ax / len, az / len, knock, up); }
+  catch (x) { try { e.applyImpulse({ x: (ax / len) * 0.6, y: up, z: (az / len) * 0.6 }); } catch (y) {} }
+}
+// Yere vurus ve patlamanin ortak hali: r blok icindeki vurulabilir herkese
+// dmg hasar ve merkezden disa savurma. Blok KIRMAZ (createExplosion degil).
+function sokDalgasi(src, c, r, dmg, knock) {
+  let n = 0, ents = [];
+  try { ents = src.dimension.getEntities({ location: c, maxDistance: r }) || []; } catch (x) {}
+  for (const e of ents) {
+    if (!mutantVurur(src, e)) continue;
+    mutantDarbe(src, e, dmg, c, knock, 0.6);
+    n++;
+  }
+  return n;
+}
+function gorusAcik(dim, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  for (let s = 1.0; s < d - 0.8; s += 1.0) {
+    try {
+      if (katiBlok(dim.getBlock({ x: a.x + (dx / d) * s, y: a.y + (dy / d) * s, z: a.z + (dz / d) * s }))) return false;
+    } catch (x) { return false; }
+  }
+  return true;
+}
+// En yakin hedef: takimsiz mutant icin oyuncu, takimli icin takimsiz canavar.
+// gorus: duvar arkasindaki sayilmaz (ok ve blok duvari delmez).
+function mutantHedefi(m, menzil, gorus, eye) {
+  const dim = m.dimension, l = m.location, st = teamOf(m);
+  let cands = [];
+  try {
+    cands = st ? dim.getEntities({ location: l, maxDistance: menzil, families: ["monster"] })
+               : dim.getPlayers({ location: l, maxDistance: menzil });
+  } catch (x) {}
+  let best = null, bd = menzil + 0.5;
+  const goz = { x: l.x, y: l.y + eye, z: l.z };
+  for (const e of cands || []) {
+    if (!mutantVurur(m, e)) continue;
+    const q = e.location;
+    const d = Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z);
+    if (d >= bd) continue;
+    if (gorus && !gorusAcik(dim, goz, { x: q.x, y: q.y + 1.0, z: q.z })) continue;
+    best = e; bd = d;
+  }
+  return best ? { e: best, d: bd } : null;
+}
+
+// Mutant Zombi: yakinina gelene yere vurus.
+function mutantYereVur(m, a) {
+  if (!mutantHedefi(m, a.reach, false, 0)) return 0;
+  const l = m.location, dim = m.dimension;
+  try { dim.playSound("mob.ravager.stun", l, { volume: 1.4, pitch: 0.7 }); } catch (x) {}
+  spray(dim, l, "minecraft:smash_ground_particle", 40, a.r * 0.6);
+  sokDalgasi(m, l, a.r, a.dmg, a.knock);
+  return a.cd;
+}
+
+// Havalanan (mob ya da oyuncu) yere inince patlar. isOnGround olan surumde
+// inisi bekler ('ilk' tick'ten sonra); hic inmezse 'son' tick'te patlar.
+function mutantPatlama(src, c, r, dmg, knock) {
+  const dim = src.dimension;
+  try { dim.playSound("random.explode", c, { volume: 1.4, pitch: 0.9 }); } catch (x) {}
+  try { dim.spawnParticle("minecraft:huge_explosion_emitter", { x: c.x, y: c.y + 0.5, z: c.z }); } catch (x) {}
+  spray(dim, c, "minecraft:large_explosion", 6, r * 0.5);
+  return sokDalgasi(src, c, r, dmg, knock);
+}
+function inisteePatla(src, a, ilk, son, sonra) {
+  let t = 0;
+  const job = system.runInterval(() => {
+    t++;
+    let c;
+    try { c = src.location; } catch (x) { system.clearRun(job); return; }   // varlik gitti
+    let indi = false;
+    try { indi = t >= ilk && src.isOnGround === true; } catch (x) {}
+    if (!indi && t < son) return;
+    system.clearRun(job);
+    if (!canliMi(src)) return;
+    try { mutantPatlama(src, c, a.r, a.dmg, a.knock); } catch (x) {}
+    if (sonra) { try { sonra(); } catch (x) {} }
+  }, 1);
+}
+// Mutant Creeper: uzaktaki hedefin ustune sicra, inince patla.
+function mutantSicra(m, a) {
+  const h = mutantHedefi(m, a.far, true, a.eye);
+  if (!h || h.d < a.near) return 0;
+  const l = m.location, t = h.e.location;
+  const dx = t.x - l.x, dz = t.z - l.z, len = Math.hypot(dx, dz) || 1;
+  const ileri = Math.min(1.6, 0.14 * len);          // uzaktakine daha guclu
+  try { m.applyImpulse({ x: (dx / len) * ileri, y: 0.95, z: (dz / len) * ileri }); } catch (x) { return 0; }
+  try { m.dimension.playSound("random.fuse", l, { volume: 1.2, pitch: 0.8 }); } catch (x) {}
+  inisteePatla(m, a, 6, 30);
+  return a.cd;
+}
+
+// Ok yagmuru: n ok, yatayda spread derece arayla yelpaze. Oklar betikte
+// izlenir: hasar sabit (dmg), duvarda durur, mutantVurur'a uymayana degmez.
+const OK_HIZ = 1.6;   // blok/tick; vanilla tam gerilmis yay ~3 — cocuk kacabilsin
+function okUcur(src, dim, pos, d, dmg) {
+  const vel = { x: d.x * OK_HIZ, y: d.y * OK_HIZ, z: d.z * OK_HIZ };
+  let t = 0;
+  const job = system.runInterval(() => {
+    t++;
+    let bitti = false;
+    try {
+      for (let sub = 0; sub < 2 && !bitti; sub++) {
+        pos.x += vel.x * 0.5; pos.y += vel.y * 0.5; pos.z += vel.z * 0.5;
+        const b = dim.getBlock(pos);
+        if (!b || katiBlok(b)) { bitti = true; break; }
+        let ents = [];
+        try { ents = dim.getEntities({ location: pos, maxDistance: 1.3 }) || []; } catch (x) {}
+        for (const e of ents) {
+          if (!mutantVurur(src, e)) continue;
+          mutantDarbe(src, e, dmg, { x: pos.x - vel.x, y: pos.y, z: pos.z - vel.z }, 0.4, 0.15);
+          bitti = true;
+          break;
+        }
+      }
+      vel.y -= 0.025;
+      try { dim.spawnParticle("minecraft:basic_crit_particle", pos); } catch (x) {}
+    } catch (x) { bitti = true; }
+    if (bitti || t >= 30) system.clearRun(job);
+  }, 1);
+}
+function okYagmuru(src, o, dir, a) {
+  const dim = src.dimension;
+  const dl = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  try { dim.playSound("random.bow", o, { volume: 1.2, pitch: 0.8 }); } catch (x) {}
+  for (let i = 0; i < a.n; i++) {
+    const yaw = (i - (a.n - 1) / 2) * a.spread * Math.PI / 180;
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const d = { x: (dir.x * c - dir.z * sn) / dl, y: dir.y / dl, z: (dir.x * sn + dir.z * c) / dl };
+    okUcur(src, dim, { x: o.x + d.x, y: o.y + d.y, z: o.z + d.z }, d, a.dmg);
+  }
+}
+// Mutant Iskelet: gorus hattindaki hedefe ok yagmuru.
+function mutantOkYagmuru(m, a) {
+  const h = mutantHedefi(m, a.range, true, a.eye);
+  if (!h || h.d < 2.5) return 0;
+  const l = m.location, t = h.e.location;
+  const o = { x: l.x, y: l.y + a.eye, z: l.z };
+  okYagmuru(m, o, { x: t.x - o.x, y: t.y + 1.0 - o.y, z: t.z - o.z }, a);
+  return a.cd;
+}
+
+// Mutant Enderman: uzaklasan hedefin 3-5 blok yanina isinlan. Ayagin alti
+// saglam, mutant uzun oldugu icin 4 hucre bos olmali; yoksa isinlanmaz.
+function mutantYanYeri(dim, t, from) {
+  const base = Math.atan2(from.z - t.z, from.x - t.x);
+  for (const r of [4, 3, 5]) {
+    for (const da of [0, 0.8, -0.8, 1.6, -1.6, Math.PI]) {
+      const x = Math.floor(t.x + Math.cos(base + da) * r), z = Math.floor(t.z + Math.sin(base + da) * r);
+      for (let dy = 2; dy >= -3; dy--) {
+        const y = Math.floor(t.y) + dy;
+        try {
+          if (!katiBlok(dim.getBlock({ x, y: y - 1, z }))) continue;
+          let bos = true;
+          for (let k = 0; k < 4 && bos; k++) {
+            const b = dim.getBlock({ x, y: y + k, z });
+            bos = !!b && gecilebilir(b.typeId);
+          }
+          if (bos) return { x: x + 0.5, y, z: z + 0.5 };
+        } catch (x2) {}
+      }
+    }
+  }
+  return null;
+}
+const mutantCd = new Map();     // mutant id -> sonraki imza hareketi (tick)
+const mutantTpCd = new Map();   // mutant enderman id -> sonraki isinlanma
+function mutantIsinlan(m, a, now) {
+  if ((mutantTpCd.get(m.id) || 0) > now) return;
+  const h = mutantHedefi(m, 40, false, 0);
+  if (!h || h.d <= a.tp_far) return;
+  const dim = m.dimension;
+  const yer = mutantYanYeri(dim, h.e.location, m.location);
+  if (!yer) return;
+  spray(dim, m.location, "minecraft:mob_portal", 20, 1.5);
+  try { m.teleport(yer); } catch (x) { return; }
+  try { dim.playSound("mob.endermen.portal", yer, { volume: 1.2, pitch: 0.8 }); } catch (x) {}
+  spray(dim, yer, "minecraft:mob_portal", 20, 1.5);
+  mutantTpCd.set(m.id, now + a.tp_cd);
+  // isinlanir isinlanmaz blok atmasin: cocuga kacacak an kalsin
+  mutantCd.set(m.id, Math.max(mutantCd.get(m.id) || 0, now + 30));
+}
+// Havada beliren end tasini hedefe firlatir. YERDEN BLOK SOKMEZ ve indigi
+// yere koymaz: blok kaybolur, dunya bozulmaz. Duvara carpinca hasar yok.
+function mutantBlokAt(m, a) {
+  const h = mutantHedefi(m, a.throw, true, a.eye);
+  if (!h || h.d < 3 || robotFlyingCount >= 8) return 0;
+  const dim = m.dimension, l = m.location, t = h.e.location;
+  const o = { x: l.x, y: l.y + a.eye - 0.6, z: l.z };
+  const dx = t.x - o.x, dy = t.y + 0.8 - o.y, dz = t.z - o.z;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  // blokUcur her tick 0.055 dusurur: yolun yarisi kadar yukari nisan
+  const vel = { x: (dx / d) * 1.35, y: (dy / d) * 1.35 + 0.02 * d, z: (dz / d) * 1.35 };
+  const pos = { x: o.x + (dx / d) * 1.2, y: o.y + (dy / d) * 1.2, z: o.z + (dz / d) * 1.2 };
+  let perm;
+  try { perm = BlockPermutation.resolve("minecraft:end_stone"); } catch (x) {}
+  try { dim.playSound("mob.endermen.portal", o, { volume: 1.0, pitch: 1.3 }); } catch (x) {}
+  blokUcur(m, dim, pos, vel, { typeId: "minecraft:end_stone", perm }, {
+    yerles: false, carpma: a.dmg, duvar: 0, iz: "minecraft:mob_portal",
+    vurur: (e) => mutantVurur(m, e),
+  });
+  return a.cd;
+}
+
+function mutantTur(m, a, now) {
+  if (!canliMi(m)) return;
+  // Takima alinan mutant dost olur: davranis dosyasindaki "stnt:dost" grubu
+  // yumrugu oyunculardan canavarlara cevirir (Lego Robot ile ayni olay).
+  if (teamOf(m)) {
+    try { if (m.getProperty("stnt:takimli") !== true) m.triggerEvent("stnt:dost_ol"); } catch (x) {}
+  }
+  if (a.kind === "ender") mutantIsinlan(m, a, now);
+  if ((mutantCd.get(m.id) || 0) > now) return;
+  let cd = 0;
+  if (a.kind === "slam") cd = mutantYereVur(m, a);
+  else if (a.kind === "leap") cd = mutantSicra(m, a);
+  else if (a.kind === "volley") cd = mutantOkYagmuru(m, a);
+  else if (a.kind === "ender") cd = mutantBlokAt(m, a);
+  if (cd) mutantCd.set(m.id, now + cd);
+}
+system.runInterval(() => {
+  const now = system.currentTick;
+  const dims = new Map();
+  for (const p of world.getPlayers()) {
+    try { dims.set(p.dimension.id, p.dimension); } catch (x) {}
+  }
+  const gorulen = new Set();
+  for (const dim of dims.values()) {
+    for (const tid in MUTANT_MOB) {
+      let ms = [];
+      try { ms = dim.getEntities({ type: tid }) || []; } catch (x) {}
+      for (const m of ms) {
+        gorulen.add(m.id);
+        try { mutantTur(m, MUTANT_MOB[tid], now); } catch (x) {}
+      }
+    }
+  }
+  for (const mp of [mutantCd, mutantTpCd]) {
+    for (const id of Array.from(mp.keys())) if (!gorulen.has(id)) mp.delete(id);
+  }
+}, 10);
+
 // Aktif morph yetenegi. Donen deger = bir sonraki kullanima kadar bekleme (tick).
 // pw = MORPH_ABIL[n].pow — paketin KENDI boss'lari vanilla esinden daha sert
 // vurur (Dev Creeper blok kirar, Mutant Warden 34 blok tarar). Vanilla morph'lar
@@ -7137,6 +7576,32 @@ function morphAct(p, act, pw) {
     }
     return pw.cd || 100;
   }
+  if (act === "leap_blast") {                 // Mutant Creeper: comel -> ileri sicra, inince patla
+    const v = p.getViewDirection();
+    const hl = Math.hypot(v.x, v.z) || 1;
+    // Kendi patlamandan zarar gormezsin (mutantVurur kaynagi atlar). Dusme
+    // hasari icin explode'daki yol: kalkistaki can, patlamadan 2 tick sonra
+    // geri konur.
+    let hp = null;
+    try { const h = p.getComponent("minecraft:health"); hp = h ? h.currentValue : null; } catch (e) {}
+    try { p.applyKnockback(v.x / hl, v.z / hl, pw.leap || 2.2, 0.95); } catch (e) {}
+    try { dim.playSound("random.fuse", p.location, { volume: 1.0, pitch: 0.9 }); } catch (e) {}
+    inisteePatla(p, pw, 6, 40, () => {
+      if (hp === null) return;
+      system.runTimeout(() => {
+        try {
+          const h = p.getComponent("minecraft:health");
+          if (h && h.currentValue > 0 && h.currentValue < hp) h.setCurrentValue(hp);
+        } catch (e) {}
+      }, 2);
+    });
+    return pw.cd || 120;
+  }
+  if (act === "arrow_volley") {               // Mutant Iskelet: comel -> baktigin yere ok yagmuru
+    const v = p.getViewDirection(), eye = p.getHeadLocation();
+    okYagmuru(p, { x: eye.x + v.x * 0.6, y: eye.y + v.y * 0.6, z: eye.z + v.z * 0.6 }, v, pw);
+    return pw.cd || 40;
+  }
   if (act === "float") {                      // ucan mob'lar: comel -> yukari suzul
     p.applyKnockback(0, 0, 0, 1.0);
     return pw.cd || 20;
@@ -7174,8 +7639,10 @@ const robotCarried = new Map();     // player.id -> { typeId, perm }
 const robotGrabCd = new Map();      // player.id -> tick (cift tetik engeli)
 let robotFlyingCount = 0;
 
-function isLegoRobotPlayer(pl) {
-  try { return pl && pl.typeId === "minecraft:player" && pl.getProperty("st:morph") === LEGO_ROBOT_N; }
+// Bos elle blok alip firlatan kiliklar: Lego Robot ve (1.70.0) Mutant Enderman.
+function blokTutanKilik(m) { return m === LEGO_ROBOT_N || m === MUTANT_ENDERMAN_N; }
+function blokTutarMi(pl) {
+  try { return !!pl && pl.typeId === "minecraft:player" && blokTutanKilik(pl.getProperty("st:morph")); }
   catch (e) { return false; }
 }
 
@@ -7239,7 +7706,7 @@ function returnRobotCarry(pl) {
 
 function robotPickupBlock(pl, block, perm, alreadyBroken) {
   const now = system.currentTick;
-  if (!isLegoRobotPlayer(pl)) return false;
+  if (!blokTutarMi(pl)) return false;
   if ((robotGrabCd.get(pl.id) || 0) > now) return false;
   if (robotCarried.has(pl.id)) return false;
   if (!alreadyBroken && !isEmptyMainhand(pl)) return false;
@@ -7282,13 +7749,13 @@ function robotPickupBlock(pl, block, perm, alreadyBroken) {
 }
 
 function robotThrowBlock(pl) {
-  if (!isLegoRobotPlayer(pl)) {
+  if (!blokTutarMi(pl)) {
     // Firlatmak robotun gucu; insanken blok kaybolmaz, eline geri gelir.
     const geri = returnRobotCarry(pl);
     try {
       pl.onScreenDisplay.setActionBar(geri
-        ? "§7Fırlatmak için Lego Robot ol — blok eline geri geldi"
-        : "§7Önce Lego Robot'a dönüşüp boş elle bir bloğa dokun");
+        ? "§7Fırlatmak için Lego Robot ya da Mutant Enderman ol — blok eline geri geldi"
+        : "§7Önce Lego Robot'a ya da Mutant Enderman'a dönüşüp boş elle bir bloğa dokun");
     } catch (e) {}
     return;
   }
@@ -7320,6 +7787,19 @@ function robotThrowBlock(pl) {
   const pos = { x: eye.x + ux * 1.4, y: eye.y + uy * 1.4, z: eye.z + uz * 1.4 };
   const vel = { x: ux * 1.35, y: uy * 1.35 + 0.16, z: uz * 1.35 };
   try { dim.playSound("random.bow", pos, { volume: 1.0, pitch: 0.72 }); } catch (e) {}
+  blokUcur(pl, dim, pos, vel, rec, {
+    yerles: true, carpma: 8, duvar: 6, iz: "stnt:purple_laser",
+    vurur: (e) => !!e && e.id !== pl.id && !SONIC_SKIP[e.typeId],
+  });
+}
+
+// Havada ucan blok. Her tick son bos hucreye gecici olarak blogun kendisi
+// konur (gorunen "ucan blok" budur), sonraki tick'te silinir. o.vurur(e):
+// carptigi canliya zarar verir mi. o.yerles: indigi yere oturur mu (Lego
+// Robot ve donusmus Mutant Enderman evet; Mutant Enderman mob'unun
+// havada beliren blogu hayir — dunyayi bozmaz). o.carpma: canliya carpinca,
+// o.duvar: duvara carpinca 2,2 blok icindekilere hasar (0 = yok).
+function blokUcur(src, dim, pos, vel, rec, o) {
   robotFlyingCount++;
   let ticks = 0;
   let tempCell = null;
@@ -7358,17 +7838,17 @@ function robotThrowBlock(pl) {
         let ents = [];
         try { ents = dim.getEntities({ location: pos, maxDistance: 1.45 }) || []; } catch (e) {}
         for (const e of ents) {
-          if (!e || e.id === pl.id || SONIC_SKIP[e.typeId]) continue;
-          try { e.applyDamage(8, { cause: "entityAttack", damagingEntity: pl }); }
-          catch (err) { try { e.applyDamage(8); } catch (err2) {} }
+          if (!o.vurur(e)) continue;
+          try { e.applyDamage(o.carpma, { cause: "entityAttack", damagingEntity: src }); }
+          catch (err) { try { e.applyDamage(o.carpma); } catch (err2) {} }
           const kl = Math.hypot(vel.x, vel.z) || 1;
           try { e.applyKnockback(vel.x / kl, vel.z / kl, 1.5, 0.45); }
           catch (err) { try { e.applyImpulse({ x: (vel.x / kl) * 0.7, y: 0.4, z: (vel.z / kl) * 0.7 }); } catch (err2) {} }
-          placeLand(lastAir);
+          if (o.yerles) placeLand(lastAir);
           try { dim.playSound("mob.irongolem.hit", pos, { volume: 1.0, pitch: 0.95 }); } catch (err) {}
           try { dim.playSound("dig.stone", pos, { volume: 1.0, pitch: 0.85 }); } catch (err) {}
           try { dim.spawnParticle("minecraft:smash_ground_particle", pos); } catch (err) {}
-          try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+          try { dim.spawnParticle(o.iz, pos); } catch (err) {}
           done = true;
           break;
         }
@@ -7377,17 +7857,19 @@ function robotThrowBlock(pl) {
         const b = dim.getBlock(cell);
         if (!b) { done = true; break; }
         if (katiBlok(b)) {
-          placeLand(lastAir);
+          if (o.yerles) placeLand(lastAir);
           let near = [];
-          try { near = dim.getEntities({ location: pos, maxDistance: 2.2 }) || []; } catch (e) {}
+          if (o.duvar) {
+            try { near = dim.getEntities({ location: pos, maxDistance: 2.2 }) || []; } catch (e) {}
+          }
           for (const e of near) {
-            if (!e || e.id === pl.id || SONIC_SKIP[e.typeId]) continue;
-            try { e.applyDamage(6, { cause: "entityAttack", damagingEntity: pl }); }
-            catch (err) { try { e.applyDamage(6); } catch (err2) {} }
+            if (!o.vurur(e)) continue;
+            try { e.applyDamage(o.duvar, { cause: "entityAttack", damagingEntity: src }); }
+            catch (err) { try { e.applyDamage(o.duvar); } catch (err2) {} }
           }
           try { dim.playSound("dig.stone", pos, { volume: 1.0, pitch: 0.8 }); } catch (err) {}
           try { dim.spawnParticle("minecraft:smash_ground_particle", pos); } catch (err) {}
-          try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+          try { dim.spawnParticle(o.iz, pos); } catch (err) {}
           done = true;
           break;
         }
@@ -7403,7 +7885,7 @@ function robotThrowBlock(pl) {
           else tb.setType(rec.typeId);
           tempCell = { ...lastAir };
         }
-        try { dim.spawnParticle("stnt:purple_laser", pos); } catch (err) {}
+        try { dim.spawnParticle(o.iz, pos); } catch (err) {}
       } else if (!done) {
         done = true;
       }
@@ -7421,7 +7903,7 @@ try {
   world.beforeEvents.playerInteractWithBlock.subscribe((ev) => {
     try {
       const pl = ev.player;
-      if (!isLegoRobotPlayer(pl)) return;
+      if (!blokTutarMi(pl)) return;
       if (ev.itemStack && ev.itemStack.typeId && ev.itemStack.typeId !== "minecraft:air") return;
       if (robotCarried.has(pl.id)) return;
       const b = ev.block;
@@ -7437,7 +7919,7 @@ try {
   world.afterEvents.entityHitBlock.subscribe((ev) => {
     try {
       const pl = ev.damagingEntity;
-      if (!isLegoRobotPlayer(pl)) return;
+      if (!blokTutarMi(pl)) return;
       if (robotCarried.has(pl.id) || !isEmptyMainhand(pl)) return;
       const b = ev.hitBlock;
       if (!b || !canRobotGrabId(b.typeId)) return;
@@ -7449,7 +7931,7 @@ try {
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
   try {
     const pl = ev.player;
-    if (!isLegoRobotPlayer(pl)) return;
+    if (!blokTutarMi(pl)) return;
     if (ev.itemStackBeforeBreak && ev.itemStackBeforeBreak.typeId && ev.itemStackBeforeBreak.typeId !== "minecraft:air") return;
     if (robotCarried.has(pl.id)) return;
     const perm = ev.brokenBlockPermutation;
