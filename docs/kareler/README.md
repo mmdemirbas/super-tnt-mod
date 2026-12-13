@@ -37,6 +37,13 @@ oyunda gör → iyi bir kare çek, buraya al → tablete gönder.
 | `gokkusagi_tnt` | yüksek kamera, `solo` | f08 | Bu uzaklıktan küçük kalıyor; alçak kamera ister — sitede kullanılmadı |
 | `patlayici_kum` | `stage`; `/setblock` ile x=-9..6 arası 3 aralıkla 6 `stnt:patlayici_kum` + x=9'a `stnt:diamond_tnt`; `cam 0 -50 -8 0 -59 8`; `fire -11 8`; `burst patlayici_kum 36 0.1` | f04, f05, f06, f07 | Zincir: f05 dalga sağdan sola, f06 Elmas TNT'nin fitili yanıyor — sitede f05, f06. 2026-09-23 |
 | `hero` | `stage; row lego_tnt gokkusagi_tnt pasta_tnt zumrut_yagmuru_tnt kalp_tnt dunya_tnt cizgi_tnt; cam 0 -52 -8 0 -58 8; line -6 6 8` | f08, f10, f12 | Yedi TNT birlikte; vanilya hat krater açtı — sitede yalnız f12 |
+| `mutant_zombi` | yumurtadan çağır, `/effect … slowness`, `/execute at @e[type=stnt:mutant_zombi] run tp @s ~-4 ~1 ~-5 facing ~0 ~2 ~0` | f01 | Kambur, uzun kollu; takımdayken |
+| `mutant_creeper` | yumurtadan çağır, `/effect … slowness`, `/execute at @e[type=stnt:mutant_creeper] run tp @s ~-4 ~1 ~-5 facing ~0 ~2 ~0` | f01 | Dört bacaklı, iri kafa |
+| `mutant_iskelet` | yumurtadan çağır, `/effect … slowness`, `/execute at @e[type=stnt:mutant_iskelet] run tp @s ~-4 ~1 ~-5 facing ~0 ~2 ~0` | f01 | Kaburga, yay, kırmızı göz |
+| `mutant_enderman` | yumurtadan çağır, `/effect … slowness`, `/execute at @e[type=stnt:mutant_enderman] run tp @s ~-4 ~1 ~-5 facing ~0 ~2 ~0` | f01 | Dört kol; gri kareler `mob_portal` parçacığı |
+
+Mutant kareleri (`mutant_*-f01.jpg`) `shots.sh` ile değil elle çekildi: 1280×720 emülatör ekranından
+1040×650 kırpıldı (16:10, HUD düğmeleri dışarıda), `web/` kopyası ve kontak sayfası yok; sitede kullanılmıyor.
 
 "Yüksek kamera" = `CAM="0 -50 -6 0 -59 8"`; `solo`nun varsayılanı alçak
 (`0 -56 -1 0 -58 8`). Çekim tarihi: 2026-09-22, paket v1.51.0.
