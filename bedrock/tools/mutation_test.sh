@@ -1043,6 +1043,20 @@ mut_build
 run "Yeni morph araya girip numaralari kaydiriyor" "morph blok_tas: numarasi 89 iken 90 oldu"
 cp "$BAK/b77.bak" bedrock/build.py
 
+# 78) Ilk sahis elinin 1.26.70'te baktigi degisken hesaplanmasin (taban 1.26.50'den kopyaydi)
+cp bedrock/build.py "$BAK/b78.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = "        \"v.mainhand_map_or_photo = q.get_equipped_item_name('main_hand') == 'filled_map' || q.get_equipped_item_name('main_hand') == 'photo_item';\",\n"
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, "", 1))
+PYX
+mut_build
+run "1.26.70 ilk sahis degiskeni eksik" "v.mainhand_map_or_photo'i hesaplamiyor"
+cp "$BAK/b78.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }

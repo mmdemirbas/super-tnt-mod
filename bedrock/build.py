@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 69, 1]
+VERSION = [1, 69, 2]
 MIN_ENGINE = [1, 21, 0]
 # Takim Asasi'nin takima aldigi HER mob'a eklenen ortak etiket. Takim
 # etiketi (stnt_team:<sahip>) sahibe gore degistigi icin davranis dosyasinin
@@ -94,6 +94,9 @@ TAKIMLI_TAG = "stnt_takimli"
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.69.2": [
+        "Minecraft 1.26.70 ile uyum: birinci şahıs elinin baktığı yeni değişkenler oyuncu dosyasında da hesaplanıyor.",
+    ],
     "1.69.1": [
         "Bir yaratığa dönüşünce de birinci şahısta sağ elin görünüyor.",
         "Warden, Mutant Warden, inek, örümcek... kolu bacağı olan her yaratığa dönüşünce yürürken kolların ve bacakların oynuyor.",
@@ -5168,6 +5171,19 @@ def _build_impl(no_zip=False, script_only=False):
         line.replace("'minecraft:minecart',", f"'minecraft:minecart', {car_ride_args},")
         if "riding_y_offset" in line else line
         for line in rp_desc["scripts"].get("pre_animation", [])
+    ] + [
+        # Bu dosya vanilla player.entity.json'un YERINE gecer; vanilla render
+        # controller'lari ve animasyonlari ise oyunun kendi surumunden gelir.
+        # Minecraft 1.26.70 (2026-12-08) ilk sahis controller'ini su
+        # degiskenlere bagladi (sag kol: "elin bos || v.mainhand_map_or_photo");
+        # vanilla bunlari kendi pre_animation'inda hesaplar, 1.26.50'den
+        # kopyalanan taban hesaplamiyordu. Yalniz eski surumlerde de var olan
+        # sorgular: 1.26.70'in mizrak blogundaki yeni sorgular (kinetic_weapon_*)
+        # eski cihazlarda bilinmez, alinmadi.
+        "v.mainhand_map_or_photo = q.get_equipped_item_name('main_hand') == 'filled_map' || q.get_equipped_item_name('main_hand') == 'photo_item';",
+        "v.offhand_map_or_photo = q.get_equipped_item_name('off_hand') == 'filled_map' || q.get_equipped_item_name('off_hand') == 'photo_item';",
+        "v.two_handed_map = v.mainhand_map_or_photo && q.get_equipped_item_name('off_hand') == '';",
+        "v.first_person_item_rotation_factor = math.sin((1 - v.attack_time) * 180.0);",
     ]
     # ---- morph gorunumleri: SADECE MORPHS doluysa (bossa vanilla korunur).
     if MORPHS:

@@ -484,6 +484,14 @@ def check_morphs(js):
         if n.startswith("controller.render.morph."):
             check("!variable.is_first_person" in c,
                   f"{n} ilk sahiste de ciziliyor — oyuncunun elinin yerine gecer")
+    # Paketin player.json'u vanilla'ninkinin YERINE gecer ama vanilla render
+    # controller'lari oyunun surumunden gelir. Minecraft 1.26.70 ilk sahis
+    # elini bu degiskenlere bagladi; vanilla onlari kendi pre_animation'inda
+    # hesaplar. Taban 1.26.50'den kopyaydi ve hesaplamiyordu.
+    atanan = {m.group(1) for line in rp["scripts"].get("pre_animation", []) + rp["scripts"].get("initialize", [])
+              for m in [re.match(r"\s*(?:v|variable)\.([a-z_0-9]+)\s*=", line)] if m}
+    for var in ("mainhand_map_or_photo", "offhand_map_or_photo", "two_handed_map"):
+        check(var in atanan, f"player.json v.{var}'i hesaplamiyor — Minecraft 1.26.70+ ilk sahis eli ona bakar")
 
     # 3d. betikteki tablolar
     mm = js_const(js, "MORPH_MAP")
