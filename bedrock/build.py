@@ -2199,12 +2199,15 @@ def symbol_texture(path, item_id):
         rect(5, 6, 6, 7, (20, 26, 20)); rect(9, 6, 10, 7, (20, 26, 20))
         px(6, 7, (170, 30, 30)); px(9, 7, (170, 30, 30))
     elif iid == "mutant_creeper_yumurta":
-        # dev creeper yuzu, altta dort bacak izi
-        egg((88, 178, 76))
-        rect(5, 5, 6, 6, (15, 15, 15)); rect(9, 5, 10, 6, (15, 15, 15))
-        rect(7, 7, 8, 9, (15, 15, 15)); rect(6, 8, 9, 10, (15, 15, 15))
+        # Dev Creeper yumurtasindan koyu yesil, acik benekli; altta dort
+        # ayri bacak (dort bacakli mutant), yuz yukarida
+        egg((50, 122, 46))
+        for (sx, sy) in ((5, 3), (10, 4), (4, 9), (11, 10), (8, 12)):
+            px(sx, sy, (120, 200, 105))
+        rect(5, 5, 6, 6, (12, 12, 12)); rect(9, 5, 10, 6, (12, 12, 12))
+        rect(7, 7, 8, 8, (12, 12, 12)); rect(6, 8, 9, 9, (12, 12, 12))
         for bx in (4, 6, 9, 11):
-            px(bx, 13, (52, 110, 46))
+            rect(bx, 12, bx, 14, (24, 64, 22))
     elif iid == "mutant_iskelet_yumurta":
         # kemik beyazi, kafatasi gozleri ve kaburga cizgileri
         egg((212, 212, 202))
