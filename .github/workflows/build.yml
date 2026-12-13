@@ -68,27 +68,56 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: SuperTNT.mcaddon
           path: dist
-      - name: surumu yayinla
+          merge-multiple: true
+      # Her paketin yanina "<dosya>.sha256" (shasum -a 256 bicimi) konur:
+      # Demirbas Dukkani indirmeyi onunla dogrular, GitHub API'sine gerek
+      # kalmadan (Worker'in paylasilan adresi API sinirina takiliyor).
+      # Super TNT disindaki paketler --latest=false ile yayinlanir: yoksa
+      # .../releases/latest/download/SuperTNT.mcaddon baglantisi kirilir.
+      - name: surumleri yayinla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          surum=$(python3 - <<'PY'
+          # yayinla <etiket> <dosya> <baslik> <notlar> <latest:true|false>
+          # Surumun release'i varsa yalniz eksik .sha256 tamamlanir; ozet
+          # release'teki dosyanin kendisinden hesaplanir, bu kosunun
+          # derlemesinden degil (zip baytlari kosudan kosuya degisebilir).
+          yayinla() {
+            local etiket=$1 dosya=$2 baslik=$3 notlar=$4 latest=$5 ad varlar
+            ad=$(basename "$dosya")
+            if gh release view "$etiket" >/dev/null 2>&1; then
+              varlar=$(gh release view "$etiket" --json assets -q '.assets[].name')
+              if grep -qx "$ad.sha256" <<<"$varlar"; then
+                echo "$etiket zaten yayinda, atlaniyor"; return 0
+              fi
+              mkdir -p "eski/$etiket"
+              gh release download "$etiket" -p "$ad" -D "eski/$etiket"
+              (cd "eski/$etiket" && sha256sum "$ad" > "$ad.sha256")
+              gh release upload "$etiket" "eski/$etiket/$ad.sha256"
+              echo "$etiket: $ad.sha256 eklendi"; return 0
+            fi
+            (cd "$(dirname "$dosya")" && sha256sum "$ad" > "$ad.sha256")
+            gh release create "$etiket" "$dosya" "$dosya.sha256" \
+              --title "$baslik" --notes-file "$notlar" --latest="$latest"
+          }
+          python3 - > surumler.txt <<'PY'
           import importlib.util
-          spec = importlib.util.spec_from_file_location("b", "bedrock/build.py")
-          b = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(b)          # build() yalniz __main__'de kosar
-          print(".".join(map(str, b.VERSION)))
+          def yukle(yol):
+              spec = importlib.util.spec_from_file_location("m", yol)
+              m = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(m)      # build() yalniz __main__'de kosar
+              return m
+          s = lambda v: ".".join(map(str, v))
+          o = yukle("olumcul/build.py")
+          for anahtar, renk in o.RENKLER.items():
+              print(f"olumcul-{anahtar}-v{s(renk['surum'])} {renk['dosya']} {renk['dil']['tr_TR'][0]}")
+          print(f"hepsi-benim-v{s(yukle('hepsibenim/build.py').VERSION)} HepsiBenim Hepsi Benim")
+          print(f"v{s(yukle('bedrock/build.py').VERSION)} SuperTNT Super TNT")
           PY
-          )
-          etiket="v$surum"
-          if gh release view "$etiket" >/dev/null 2>&1; then
-            echo "$etiket zaten yayinda, atlaniyor"
-            exit 0
-          fi
-          python3 - "$surum" > notlar.md <<'PY'
+          cat surumler.txt
+          python3 - "$(sed -n '$p' surumler.txt | cut -d' ' -f1 | cut -c2-)" > notlar-tnt.md <<'PY'
           import importlib.util, sys
           spec = importlib.util.spec_from_file_location("b", "bedrock/build.py")
           b = importlib.util.module_from_spec(spec)
@@ -108,5 +137,15 @@ jobs:
               for satir in notlar:
                   print(f"- {satir}")
           PY
-          gh release create "$etiket" dist/SuperTNT.mcaddon \
-            --title "Super TNT $etiket" --notes-file notlar.md
+          # Super TNT en son: "latest" o kalsin.
+          while read -r etiket dosya baslik; do
+            if [ "$dosya" = SuperTNT ]; then
+              yayinla "$etiket" "dist/$dosya.mcaddon" "Super TNT $etiket" notlar-tnt.md true
+            else
+              printf '%s\n\n%s\n' \
+                "Minecraft Bedrock eklentisi. **$dosya.mcaddon** dosyasini indir, tablette uzerine dokun; Minecraft ice aktarir." \
+                "Sonra dunyanin ayarlarinda **Davranis Paketleri** altinda $baslik paketini etkinlestir." \
+                > "notlar-$dosya.md"
+              yayinla "$etiket" "dist/$dosya.mcaddon" "$baslik $etiket" "notlar-$dosya.md" false
+            fi
+          done < surumler.txt
