@@ -484,6 +484,21 @@ def check_morphs(js):
         if n.startswith("controller.render.morph."):
             check("!variable.is_first_person" in c,
                   f"{n} ilk sahiste de ciziliyor — oyuncunun elinin yerine gecer")
+    # Her morph ucuncu sahiste GORUNMELI: kendi sayisiyla kapili bir controller,
+    # kemik gizlemeyen bir govde gecisi ve insanin o sayida cizilmemesi.
+    # Sahibin bildirimi (2026-12-13): "donusunce mob'un gorunusu gelmiyor,
+    # yalniz yetenekleri" — yetenek betikte, gorunus yalniz bu zincirde.
+    for m in morphs:
+        n3 = f"controller.render.morph.{m['key']}.third_person"
+        c3 = conds.get(n3, "")
+        check(f"query.property('st:morph') == {m['n']}" in c3,
+              f"morph {m['key']}: ucuncu sahis kosulu kendi sayisina ({m['n']}) bagli degil: {c3!r}")
+        pv = (rc.get(n3) or {}).get("part_visibility") or []
+        check(not any(list(p.values())[0] is False and list(p)[0] == "*" for p in pv),
+              f"morph {m['key']}: govde gecisi butun kemikleri gizliyor — mob gorunmez")
+    tp = conds.get("controller.render.player.third_person", "")
+    check("query.property('st:morph') == 0" in tp,
+          f"insanin ucuncu sahis govdesi st:morph == 0'a kapili degil — mob'un ustune insan cizilir: {tp!r}")
     # Paketin player.json'u vanilla'ninkinin YERINE gecer ama vanilla render
     # controller'lari oyunun surumunden gelir. Minecraft 1.26.70 ilk sahis
     # elini bu degiskenlere bagladi; vanilla onlari kendi pre_animation'inda

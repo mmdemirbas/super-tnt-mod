@@ -1057,6 +1057,20 @@ mut_build
 run "1.26.70 ilk sahis degiskeni eksik" "v.mainhand_map_or_photo'i hesaplamiyor"
 cp "$BAK/b78.bak" bedrock/build.py
 
+# 79) Morph'un ucuncu sahis govdesi butun kemikleri gizlesin (mob gorunmez, yalniz yetenek kalir)
+cp bedrock/build.py "$BAK/b79.bak"
+python3 - <<'PYX'
+import io
+p = "bedrock/build.py"
+s = io.open(p, encoding="utf-8").read()
+old = '                morph_rc[f"{name}.third_person"] = base\n'
+assert s.count(old) == 1
+io.open(p, "w", encoding="utf-8").write(s.replace(old, '                morph_rc[f"{name}.third_person"] = dict(base, part_visibility=[{"*": False}])\n', 1))
+PYX
+mut_build
+run "Morph govdesi gizli" "govde gecisi butun kemikleri gizliyor"
+cp "$BAK/b79.bak" bedrock/build.py
+
 cp "$BAK/build.bak" bedrock/build.py
 exec 3>&- 4>&-            # istek ucu kapaninca kuyruk sureci biter
 wait "$QPID" || { echo "kuyruk sureci hata ile bitti" >&2; exit 1; }
