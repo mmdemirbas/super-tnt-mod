@@ -36,9 +36,20 @@ that file in step with the script. The depot form shows a measurement line for
 reading speed problems off a tablet. Gate: `bash hepsibenim/tools/test.sh`;
 script API 2.3.0 plus `@minecraft/server-ui` 2.0.0.
 
+**"Error 404" lives in `error404/`**: a horror/glitch pack one of the kids
+designed (with a search AI's help; what he asked for and where we departed
+from it are in `error404/README.md`). Every 4th broken block triggers one of five
+random scares; standing on deepslate at y <= 15 brings a warning, then
+blindness; every Ender Dragon is replaced by a Warden named
+GLITCH_ENTITY_404, whose death opens the End exit portal (removing the
+dragon would otherwise trap the player in the End). One script
+(`error404/src/main.js`), one builder (`error404/build.py`, bump `VERSION`
+per tablet build), behaviour pack only. Gate: `bash error404/tools/test.sh`;
+script API 2.3.0. Not in the release workflow: publishing it is the owner's call.
+
 `./ctl`'s `MODLAR` table lists every mod (`tnt`, `yesil`, `gri`,
-`hepsibenim`), and deploy names one right after the verb:
-`./ctl deploy <tnt|yesil|gri|hepsibenim|all> <device>`.
+`hepsibenim`, `error404`), and deploy names one right after the verb:
+`./ctl deploy <tnt|yesil|gri|hepsibenim|error404|all> <device>`.
 
 ## Build, test, deploy
 

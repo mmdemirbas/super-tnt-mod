@@ -42,6 +42,13 @@ jobs:
         with:
           name: HepsiBenim.mcaddon
           path: hepsibenim/out/HepsiBenim.mcaddon
+      # Error 404 (error404/): korku ve glitch paketi.
+      - name: error 404 - build, simulate, mutate
+        run: bash error404/tools/test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Error404.mcaddon
+          path: error404/out/Error404.mcaddon
 
   # Kullanicilarin cogu gelistirici degil: depoyu klonlayip Python calistirmak
   # yerine tek bir dosyaya dokunabilmeliler. Yukaridaki artifact buna UYGUN

@@ -7,7 +7,7 @@
 # ajans/docs/project-contract.md). Hedefler: ./ctl deploy --list
 #
 # Gonderimde mod adi SARTTIR ve fiilden hemen sonra gelir:
-#     ./ctl deploy <tnt|yesil|gri|hepsibenim|all> <android|android-emu|icloud|ios-sim> [...]
+#     ./ctl deploy <tnt|yesil|gri|hepsibenim|error404|all> <android|android-emu|icloud|ios-sim> [...]
 #     android [tablet], android-emu [--avd <ad>], ios-sim [--sim <ad>]; icloud arguman almaz.
 # Her mod gonderimden once bir kez derlenir. Android tarafi deploy/deploy.sh'i
 # (push + dogrulama + Samsung MediaStore duzeltmesi) kullanir.
@@ -17,6 +17,7 @@
 #   ./ctl deploy yesil android zeynep   # Olumcul Yesil, yalniz Zeynep'in tableti
 #   ./ctl deploy gri android            # Olumcul Gri, iki tablete
 #   ./ctl deploy hepsibenim android     # Hepsi Benim, iki tablete
+#   ./ctl deploy error404 android       # Error 404, iki tablete
 #   ./ctl deploy all android            # butun modlar, iki tablete
 #   ./ctl deploy tnt android-emu        # emulatore (--avd bb_tablet ile baska AVD)
 #   ./ctl deploy tnt ios-sim --sim 'iPhone 17 Pro'
@@ -52,7 +53,8 @@ DEPLOY="$ROOT/deploy/deploy.sh"
 MODLAR='tnt|Super TNT|bedrock/build.py|bedrock/out/SuperTNT.mcaddon|bedrock/tools/test.sh
 yesil|Olumcul Yesil|olumcul/build.py yesil|olumcul/out/OlumculYesil.mcaddon|olumcul/tools/test.sh yesil
 gri|Olumcul Gri|olumcul/build.py gri|olumcul/out/OlumculGri.mcaddon|olumcul/tools/test.sh gri
-hepsibenim|Hepsi Benim|hepsibenim/build.py|hepsibenim/out/HepsiBenim.mcaddon|hepsibenim/tools/test.sh'
+hepsibenim|Hepsi Benim|hepsibenim/build.py|hepsibenim/out/HepsiBenim.mcaddon|hepsibenim/tools/test.sh
+error404|Error 404|error404/build.py|error404/out/Error404.mcaddon|error404/tools/test.sh'
 ADB="adb"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 EMU_BIN="$SDK/emulator/emulator"
