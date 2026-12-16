@@ -115,6 +115,9 @@ Sim'in göremediği, oyunda bakılması gerekenler:
   değil bu dosyayı düzenle.
 - `build.py` — paketi ve simgesini üretir. Tablete giden her derlemede
   `VERSION`'ı artır; yoksa Minecraft içe aktarmayı "zaten var" diye geçer.
+- Yeni bir `VERSION` `main`'e itilince CI onu GitHub'da `error-404-v<sürüm>`
+  sürümü olarak yayınlar. Demirbaş Dükkânı tabletlere oradan dağıtır: tek tek
+  tablete göndermek gerekmez.
 - Yeni bir kural bir sim senaryosu ve bir mutasyonla gelir. Yeni bir ses ya
   da parçacık adı önce örnek paketteki listede aranır, sonra
   `tools/fake-server.mjs`'teki listeye eklenir.

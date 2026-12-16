@@ -45,7 +45,9 @@ GLITCH_ENTITY_404, whose death opens the End exit portal (removing the
 dragon would otherwise trap the player in the End). One script
 (`error404/src/main.js`), one builder (`error404/build.py`, bump `VERSION`
 per tablet build), behaviour pack only. Gate: `bash error404/tools/test.sh`;
-script API 2.3.0. Not in the release workflow: publishing it is the owner's call.
+script API 2.3.0. Released like the others (tag `error-404-v<VERSION>`) and
+listed in Demirbaş Dükkânı (`~/dev/mmdemirbas/demirbas-dukkani`), which
+updates the tablets from that release.
 
 `./ctl`'s `MODLAR` table lists every mod (`tnt`, `yesil`, `gri`,
 `hepsibenim`, `error404`), and deploy names one right after the verb:

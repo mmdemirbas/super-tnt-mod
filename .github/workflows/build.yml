@@ -121,6 +121,7 @@ jobs:
           for anahtar, renk in o.RENKLER.items():
               print(f"olumcul-{anahtar}-v{s(renk['surum'])} {renk['dosya']} {renk['dil']['tr_TR'][0]}")
           print(f"hepsi-benim-v{s(yukle('hepsibenim/build.py').VERSION)} HepsiBenim Hepsi Benim")
+          print(f"error-404-v{s(yukle('error404/build.py').VERSION)} Error404 Error 404")
           print(f"v{s(yukle('bedrock/build.py').VERSION)} SuperTNT Super TNT")
           PY
           cat surumler.txt
