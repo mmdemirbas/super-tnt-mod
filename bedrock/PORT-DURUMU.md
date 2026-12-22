@@ -1,7 +1,37 @@
 # Super TNT — Bedrock Port Durumu
 
-Son sürüm: **v1.70.0** · Mobil sürüm ana odak; Super TNT tek başına yeterli
+Son sürüm: **v1.70.1** · Mobil sürüm ana odak; Super TNT tek başına yeterli
 olacak şekilde geliştiriliyor (MorphX / mutant paketine bağımlılık yok).
+
+## v1.70.1 — Lav ve Buz Küpü: açık hava dolmuyor, Buz Küpü'nün resmi
+
+Sahibin isteği (2026-12-03, kuyruktan düşmüştü, yol haritası L6): "Lav ve buz
+küpü TNT'lerinde de dandiklik varsa düzelt."
+
+**Açık hava dolmuyor.** İki TNT de küpteki HER havayı dolduruyordu; sim'in
+senaryosu bile küpü tamamen havada kuruyordu. Yamaca ya da uçurum kenarına atılan
+Lav Küpü küpün yokuş tarafında havada asılı bir lav duvarı kuruyor, o lav aşağı
+sel gibi akıyordu; Buz Küpü havada asılı bir kar tozu bloğu bırakıyordu; End
+adasında adanın altına lav perdesi iniyordu. Artık her kolon yukarıdan aşağı
+taranır: kolonun ilk dolu bloğundan önceki hava açık havadır ve hava kalır,
+sonrası (mağara, bodrum, tünel) eskisi gibi dolar. Düz zeminde sonuç aynıdır.
+Kalan: yamaçtaki kolonların yan yüzü açık havaya bakar, lav oradan dışarı akar
+(gerçek bir lav gölü de öyle taşar); köprü gibi ince bir zeminin altı mağara
+sayılır ve dolar.
+
+**Amblemler.** `draw_glyph` amblemin içinde kalan boşluğu boyamıyordu; şablonun
+"TNT" yazısı o delikten görünüyordu (Küp TNT'nin çerçevesinde bir "N", Buz
+Küpü'nde kırık harf parçaları). İçeride kalan boşluk artık kontur rengini alır;
+dokuz TNT'nin resmi temizlendi (Küp, Lav Küpü, Buz Küpü, Büyütme, Pırt, Mob
+Dondurucu, Nether, Gülen Yüz, Üreyen). Buz Küpü'nün amblemi tek tek noktalardan
+oluşuyordu ve 16 pikselde gürültüye dönüyordu; şimdi Lav Küpü'nün ikizi: aynı
+kutu, dalgalı sıvı yerine üstü taneli kar tozu.
+
+**Denetim:** sim senaryosu artık zemini TNT'nin hemen altında kurar; mağara
+dolar, yamaç kolonunun üstteki 4 havası ve uçurum kolonu boş kalır. Yeni
+mutasyon (açık havayı da doldur) bunu yakalar.
+
+**Oyunda görülmedi:** emülatörde ya da tablette denenmedi.
 
 ## v1.70.0 — Dört mutant: Zombi, Creeper, İskelet, Enderman
 

@@ -42,18 +42,15 @@ echo "sim mutasyonlari:"
 python3 - "$BAK" <<'PY'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-s = s.replace('''              d++;
-              try {
-                const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;''',
-              '''              try {
-                const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;''', 1)
-s = s.replace('''                b.setType("minecraft:air");
-              } catch (e) {}
-            }
-            bx++;''', '''                b.setType("minecraft:air"); d++;
-              } catch (e) {}
-            }
-            bx++;''', 1)
+a = '''                d++;
+                try {
+                  const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;'''
+assert s.count(a) == 1, s.count(a)
+s = s.replace(a, a.replace("                d++;\n", "", 1), 1)
+a = '''                  b.setType(yerine);
+                } catch (e) {}'''
+assert s.count(a) == 1, s.count(a)
+s = s.replace(a, a.replace("b.setType(yerine);", "b.setType(yerine); d++;", 1), 1)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s)
 PY
 run "tick butcesi sonucu sayiyor (donma)" "tick basina is sinirli"
@@ -588,9 +585,9 @@ run "Lav Kupu yukariyi da kaziyor" "ustune hic dokunmuyor"
 python3 - "$BAK" <<'PYX'
 import io, sys
 s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
-old = '                if (t === yerine) continue;'
+old = '                  if (t === yerine) continue;'
 assert s.count(old) == 1, s.count(old)
-io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '                if (t === yerine || t === "minecraft:air") continue;', 1))
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '                  if (t === yerine || t === "minecraft:air") continue;', 1))
 PYX
 run "Lav Kupu boslugu doldurmuyor" "boslugu da lavla dolduruyor"
 
@@ -603,6 +600,17 @@ assert s.count(old) == 1, s.count(old)
 io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, 'block="minecraft:snow"', 1))
 PYX
 run "Buz Kupu kar tozu yerine duz kar koyuyor" "kar tozuyla dolduruyor"
+
+# Lav Kupu acik havayi da doldursun -> yamaca atilinca havada asili lav duvari
+# kurulur ve asagiya lav seli akar
+python3 - "$BAK" <<'PYX'
+import io, sys
+s = io.open(sys.argv[1] + "/build.bak", encoding="utf-8").read()
+old = '              let zemin = !s.block;'
+assert s.count(old) == 1, s.count(old)
+io.open(sys.argv[1] + "/mutant.py", "w", encoding="utf-8").write(s.replace(old, '              let zemin = true;', 1))
+PYX
+run "Lav Kupu acik havayi da dolduruyor" "yamactaki acik havayi doldurmuyor"
 
 # Portal Silahi kapiyi oyuncuya cevirmesin -> hep ayni yone (kuzeye) bakar
 python3 - "$BAK" <<'PYX'

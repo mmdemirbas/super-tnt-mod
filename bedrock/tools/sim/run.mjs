@@ -946,65 +946,51 @@ const PASIF = new Set(["bleed", "heavy", "worn_wool", "held_fireproof"]);
   const b = __sim.state.blocks.get(`minecraft:overworld|${kose.x},${kose.y},${kose.z}`);
   eq(b, "minecraft:air", "Kup TNT kupun kosesini de kaziyor (kure degil)");
 }
-{
-  // Lav Kupu TNT yalniz ALTINA kazar ve kazdigi yeri lavla doldurur.
+// Lav Kupu ve Buz Kupu TNT yalniz ALTINA kazar ve kazdigi yeri doldurur.
+// Zemin TNT'nin hemen altinda baslar; kupun icinde bir magara, bir yamac
+// kolonu (ustten 4 blok acik hava) ve bir ucurum kolonu (bastan sona hava).
+function kupDoldurma(short, blok, ad, dolgu) {
   settle();
   const p = fresh();
-  const r = SPEC["lav_kup_tnt"].radius, n = 2 * r + 1, y = 100, dim = "minecraft:overworld";
-  const oku = (x, yy, z) => __sim.state.blocks.get(`${dim}|${x},${yy},${z}`);
+  const r = SPEC[short].radius, n = 2 * r + 1, y = 100, dim = "minecraft:overworld";
+  const oku = (x, yy, z) => __sim.state.blocks.get(`${dim}|${x},${yy},${z}`) ??
+    (yy <= __sim.state.ground ? "minecraft:stone" : "minecraft:air");
+  __sim.state.ground = y - 1;
   __sim.setBlock(dim, 0, y - 3, 0, "minecraft:air");            // kupun icinde bir magara
   __sim.setBlock(dim, 2, y - 5, 2, "minecraft:bedrock");
+  for (let k = 1; k <= 4; k++) __sim.setBlock(dim, -5, y - k, -5, "minecraft:air");  // yamac
+  for (let yy = y - n; yy < y; yy++) __sim.setBlock(dim, 7, yy, 7, "minecraft:air"); // ucurum
   __sim.setBlock(dim, 0, y, 3, "minecraft:oak_planks");         // TNT hizasinda bir duvar
   __sim.setBlock(dim, 0, y + 4, 0, "minecraft:oak_planks");     // ustunde bir tavan
-  __sim.setBlock(dim, r + 1, y - 1, 0, "minecraft:stone");      // kupun bir disi
   __sim.setBlock(dim, 0, y - n - 1, 0, "minecraft:stone");      // tabanin bir alti
   __sim.state.counters.maxGetBlockPerTick = 0;
-  detonateTnt("lav_kup_tnt", p, { x: 0, y, z: 0 });
+  detonateTnt(short, p, { x: 0, y, z: 0 });
   __sim.tick(200);
-  let lav = 0;
+  let dolu = 0;
   for (let x = -r; x <= r; x++) for (let yy = y - n; yy < y; yy++) for (let z = -r; z <= r; z++) {
-    if (oku(x, yy, z) === "minecraft:lava") lav++;
+    if (oku(x, yy, z) === blok) dolu++;
   }
-  eq(lav, n * n * n - 1, "Lav Kupu altindaki kupun tamamini lavla dolduruyor (bedrock haric)");
-  eq(oku(0, y - 3, 0), "minecraft:lava", "Lav Kupu kupun icindeki boslugu da lavla dolduruyor");
-  eq(oku(2, y - 5, 2), "minecraft:bedrock", "Lav Kupu bedrock'u birakiyor");
+  eq(dolu, n * n * n - 1 - 4 - n,
+     `${ad} altindaki kupun tamamini ${dolgu} dolduruyor (bedrock ve acik hava haric)`);
+  eq(oku(0, y - 3, 0), blok, `${ad} kupun icindeki boslugu da ${dolgu} dolduruyor`);
+  eq(oku(2, y - 5, 2), "minecraft:bedrock", `${ad} bedrock'u birakiyor`);
+  ok(oku(-5, y - 1, -5) === "minecraft:air" && oku(-5, y - 4, -5) === "minecraft:air" &&
+     oku(-5, y - 5, -5) === blok,
+     `${ad} yamactaki acik havayi doldurmuyor, altindaki zemini dolduruyor`,
+     `${oku(-5, y - 1, -5)} / ${oku(-5, y - 4, -5)} / ${oku(-5, y - 5, -5)}`);
+  ok(oku(7, y - 1, 7) === "minecraft:air" && oku(7, y - n, 7) === "minecraft:air",
+     `${ad} ucurumda havada asili ${blok} birakmiyor`, `${oku(7, y - 1, 7)} / ${oku(7, y - n, 7)}`);
   ok(oku(0, y, 3) === "minecraft:oak_planks" && oku(0, y + 4, 0) === "minecraft:oak_planks",
-     "Lav Kupu TNT hizasina ve ustune hic dokunmuyor", `${oku(0, y, 3)} / ${oku(0, y + 4, 0)}`);
+     `${ad} TNT hizasina ve ustune hic dokunmuyor`, `${oku(0, y, 3)} / ${oku(0, y + 4, 0)}`);
   ok(oku(r + 1, y - 1, 0) === "minecraft:stone" && oku(0, y - n - 1, 0) === "minecraft:stone",
-     "Lav Kupu kupun disina tasmiyor");
+     `${ad} kupun disina tasmiyor`);
   // Ilk tick'te dilime zincir taramasi da eklenir; iki dilim (2*n*n) asilmamali.
-  ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, "Lav Kupu tick'e bolunerek doluyor",
+  ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, `${ad} tick'e bolunerek doluyor`,
      `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
+  __sim.state.ground = 63;
 }
-{
-  // Buz Kupu TNT yalniz ALTINA kazar ve kazdigi yeri kar tozuyla doldurur.
-  settle();
-  const p = fresh();
-  const r = SPEC["buz_kup_tnt"].radius, n = 2 * r + 1, y = 100, dim = "minecraft:overworld";
-  const oku = (x, yy, z) => __sim.state.blocks.get(`${dim}|${x},${yy},${z}`);
-  __sim.setBlock(dim, 0, y - 3, 0, "minecraft:air");            // kupun icinde bir magara
-  __sim.setBlock(dim, 2, y - 5, 2, "minecraft:bedrock");
-  __sim.setBlock(dim, 0, y, 3, "minecraft:oak_planks");         // TNT hizasinda bir duvar
-  __sim.setBlock(dim, 0, y + 4, 0, "minecraft:oak_planks");     // ustunde bir tavan
-  __sim.setBlock(dim, r + 1, y - 1, 0, "minecraft:stone");      // kupun bir disi
-  __sim.setBlock(dim, 0, y - n - 1, 0, "minecraft:stone");      // tabanin bir alti
-  __sim.state.counters.maxGetBlockPerTick = 0;
-  detonateTnt("buz_kup_tnt", p, { x: 0, y, z: 0 });
-  __sim.tick(200);
-  let kar = 0;
-  for (let x = -r; x <= r; x++) for (let yy = y - n; yy < y; yy++) for (let z = -r; z <= r; z++) {
-    if (oku(x, yy, z) === "minecraft:powder_snow") kar++;
-  }
-  eq(kar, n * n * n - 1, "Buz Kupu altindaki kupun tamamini kar tozuyla dolduruyor (bedrock haric)");
-  eq(oku(0, y - 3, 0), "minecraft:powder_snow", "Buz Kupu kupun icindeki boslugu da kar tozuyla dolduruyor");
-  eq(oku(2, y - 5, 2), "minecraft:bedrock", "Buz Kupu bedrock'u birakiyor");
-  ok(oku(0, y, 3) === "minecraft:oak_planks" && oku(0, y + 4, 0) === "minecraft:oak_planks",
-     "Buz Kupu TNT hizasina ve ustune hic dokunmuyor", `${oku(0, y, 3)} / ${oku(0, y + 4, 0)}`);
-  ok(oku(r + 1, y - 1, 0) === "minecraft:stone" && oku(0, y - n - 1, 0) === "minecraft:stone",
-     "Buz Kupu kupun disina tasmiyor");
-  ok(__sim.state.counters.maxGetBlockPerTick < 2 * n * n, "Buz Kupu tick'e bolunerek doluyor",
-     `zirve ${__sim.state.counters.maxGetBlockPerTick}`);
-}
+kupDoldurma("lav_kup_tnt", "minecraft:lava", "Lav Kupu", "lavla");
+kupDoldurma("buz_kup_tnt", "minecraft:powder_snow", "Buz Kupu", "kar tozuyla");
 
 // ---- 23. ipucu sozlesmesinin DAVRANIS tarafi (2026-08-26 denetimi)
 {

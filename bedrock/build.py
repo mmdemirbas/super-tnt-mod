@@ -79,7 +79,7 @@ RP_MOD_UUID = "c409b083-2ea1-4ceb-9aed-0168efe05c98"
 # "ayni paket" sayar ve listede ikinci bir kopya gosterebilir. Surum
 # YUKSELTILIRSE guncelleme olarak alir ve o paketi kullanan dunyalar yeni
 # surume gecer. Bu yuzden her yeni .mcaddon'da burayi artir.
-VERSION = [1, 70, 0]
+VERSION = [1, 70, 1]
 MIN_ENGINE = [1, 21, 0]
 # Takim Asasi'nin takima aldigi HER mob'a eklenen ortak etiket. Takim
 # etiketi (stnt_team:<sahip>) sahibe gore degistigi icin davranis dosyasinin
@@ -94,6 +94,12 @@ TAKIMLI_TAG = "stnt_takimli"
 # uretmeye izin vermez — sessizce notsuz surum cikmasin diye.
 # Tablo bu surumde basladi; oncekilerin notlari bedrock/PORT-DURUMU.md'de.
 CHANGES = {
+    "1.70.1": [
+        "Lav Küpü ve Buz Küpü TNT yamaçta ya da uçurum kenarında havaya lav ve kar tozu koymuyor.",
+        "İkisi de yalnız kazdığı yeri dolduruyor; lav yokuştan aşağı sel gibi akmıyor.",
+        "Buz Küpü TNT'nin resmi yenilendi: Lav Küpü'nün ikizi, içi kar tozuyla dolu bir küp.",
+        "Küp TNT ve birkaç TNT'nin resminin içinden artık TNT yazısının parçaları görünmüyor.",
+    ],
     "1.70.0": [
         "Dört yeni mutant: Mutant Zombi, Mutant Creeper, Mutant İskelet ve Mutant Enderman. Yumurtaları Süper TNT menüsünde.",
         "Mutant Zombi yere vurup şok dalgası yapar; Mutant Creeper üstüne zıplayıp patlar, blok kırmaz.",
@@ -3175,12 +3181,15 @@ GLYPHS = {
                 "########",
                 "########",
                 ".######."),
+    # Lav Kupu'nun ikizi: ayni kutu, dalgali sivi yerine ustu taneli kar tozu.
+    # Eskisi kutuda tek tek noktalardi; her nokta kendi konturunu alinca
+    # 16 pikselde gurultuye donuyordu.
     "buz_kup": (".######.",
-                "#..#...#",
-                "#....#.#",
-                "#.#....#",
-                "#.##.#.#",
-                "##.#####",
+                "#......#",
+                "#......#",
+                "##.#.#.#",
+                "#.#.#.##",
+                "##.#.#.#",
                 "########",
                 ".######."),
     "kup": (".######.",
@@ -3903,6 +3912,19 @@ def draw_glyph(rows, glyph, base):
         for (nx, ny) in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
             if 0 <= nx < 16 and 0 <= ny < 16 and (nx, ny) not in fill:
                 edge.add((nx, ny))
+    # Amblemin ICINDE kalan bosluk (disaridan ulasilamayan) da kontur rengini
+    # alir. Almazsa sablonun "TNT" yazisi o delikten gorunuyordu: Kup TNT'nin
+    # cercevesinin icinde bir "N", Buz Kupu'nun icinde kirik harf parcalari.
+    disari, yigin = set(), [(ox - 1, oy - 1)]
+    while yigin:
+        p = yigin.pop()
+        x, y = p
+        if p in disari or p in fill or not (ox - 1 <= x <= ox + 8 and oy - 1 <= y <= oy + 8):
+            continue
+        disari.add(p)
+        yigin += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    edge |= {(ox + x, oy + y) for y in range(8) for x in range(8)
+             if (ox + x, oy + y) not in fill and (ox + x, oy + y) not in disari}
     area = fill | edge
     mean = sum(sum(rows[y][x]) for (x, y) in area) / (3 * 255 * len(area))
     light = tuple(int(0.86 * 255 + 0.14 * c) for c in base)
@@ -8649,34 +8671,48 @@ function detonate(dim, c, short, igniterId) {
         const cx = Math.floor(c.x), cy = Math.floor(c.y), cz = Math.floor(c.z);
         // s.down: kup merkezde degil, TNT'nin hemen ALTINDA (ayni kenar: 2r+1).
         const y0 = s.down ? -2 * r - 1 : -r, y1 = s.down ? -1 : r;
-        // s.block: kazilan yer buna doner (Lav Kupu). O zaman bosluk da dolar.
+        // s.block: kazilan yer buna doner (Lav/Buz Kupu). O zaman bosluk da dolar.
         const yerine = s.block || "minecraft:air";
         if (s.killPlayers) { for (const p of dim.getPlayers()) { try { p.applyDamage(1000); } catch (e) {} } }
         let bx = -r;
         const job = system.runInterval(() => {
           let d = 0;
           while (bx <= r && d < per) {
-            for (let by = y0; by <= y1; by++) for (let bz = -r; bz <= r; bz++) {
-              // s.cube: adi "Kup TNT" olan icin kure degil KUP. Digerleri kure.
-              if (!s.cube && bx * bx + by * by + bz * bz > r * r) continue;
-              // d, DEGISTIRILEN degil INCELENEN pozisyonu sayar. Eskiden
-              // yalnizca setType'in yanindaydi: filtreye uyan blok yoksa d sifirda
-              // kaliyor, while kosulu hic yanlislanmiyor ve TUM kure tek tick'te
-              // taraniyordu. Cam TNT (r=30) camsiz arazide 226 981 pozisyon,
-              // Kiyamet (r=35) havada patlayinca ~180 000 getBlock -> saniyelerce
-              // donma. Isi sayinca en kotu durum bir x-dilimi kadar olur.
-              d++;
-              try {
-                const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;
-                const t = b.typeId;
-                if (t === yerine) continue;
-                if (s.skipBedrock && t === "minecraft:bedrock") continue;
-                if (s.filter) {
-                  const ok = Array.isArray(s.filter) ? s.filter.some(f => t.includes(f)) : t.includes(s.filter);
-                  if (!ok) continue;
-                }
-                b.setType(yerine);
-              } catch (e) {}
+            for (let bz = -r; bz <= r; bz++) {
+              // Kolon YUKARIDAN asagi taranir. s.block'ta yalniz KAZILAN yer
+              // dolar: kolonun ilk dolu blogundan once gelen hava acik havadir
+              // (yamac, ucurum, kopru alti, End adasinin alti) ve hava kalir.
+              // Eskiden o da doluyordu: yamaca atilan Lav Kupu havada asili bir
+              // lav duvari kurup asagiya lav seli akitiyordu, Buz Kupu havada
+              // kar tozu blogu birakiyordu. Ilk dolu bloktan sonraki bosluk
+              // magaradir ve dolar.
+              let zemin = !s.block;
+              for (let by = y1; by >= y0; by--) {
+                // s.cube: adi "Kup TNT" olan icin kure degil KUP. Digerleri kure.
+                if (!s.cube && bx * bx + by * by + bz * bz > r * r) continue;
+                // d, DEGISTIRILEN degil INCELENEN pozisyonu sayar. Eskiden
+                // yalnizca setType'in yanindaydi: filtreye uyan blok yoksa d sifirda
+                // kaliyor, while kosulu hic yanlislanmiyor ve TUM kure tek tick'te
+                // taraniyordu. Cam TNT (r=30) camsiz arazide 226 981 pozisyon,
+                // Kiyamet (r=35) havada patlayinca ~180 000 getBlock -> saniyelerce
+                // donma. Isi sayinca en kotu durum bir x-dilimi kadar olur.
+                d++;
+                try {
+                  const b = dim.getBlock({ x: cx + bx, y: cy + by, z: cz + bz }); if (!b) continue;
+                  const t = b.typeId;
+                  if (!zemin) {
+                    if (t === "minecraft:air") continue;
+                    zemin = true;
+                  }
+                  if (t === yerine) continue;
+                  if (s.skipBedrock && t === "minecraft:bedrock") continue;
+                  if (s.filter) {
+                    const ok = Array.isArray(s.filter) ? s.filter.some(f => t.includes(f)) : t.includes(s.filter);
+                    if (!ok) continue;
+                  }
+                  b.setType(yerine);
+                } catch (e) {}
+              }
             }
             bx++;
           }
